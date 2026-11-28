@@ -1,7 +1,7 @@
 import type { Sql, TransactionSql } from 'postgres';
 import { can, isOwnOnly, type DocumentAction } from '../access';
 import { RESERVED_SLUGS, type CollectionConfig } from '../config';
-import { defaultValues, SLUG_PATTERN, tolerantRead, validate } from '../fields/schema';
+import { checkFields, defaultValues, SLUG_PATTERN, tolerantRead } from '../fields/schema';
 import { collectMediaIds, collectRelationIds } from '../populate';
 import { slugify } from '../slugify';
 import { isUuid } from '../uuid';
@@ -21,6 +21,8 @@ import { loadMediaMap } from './media';
 import { documentEvent } from './events';
 import { previewTarget } from './preview';
 import { invalidatePublished, referencingCollections, relatedRecord } from './relations';
+import { render, text, type LocalText } from '../i18n/messages';
+import type { Locale } from '../i18n';
 
 type DocumentRow = {
   id: string;
@@ -53,7 +55,7 @@ function statusOf(row: Pick<DocumentRow, 'published_version_id' | 'published_rev
 }
 
 function conflict(draftRev: number | null) {
-  return new GengaError(409, 'conflict', 'Ce document a changé depuis votre dernière lecture.', { draftRev });
+  return new GengaError(409, 'conflict', text('documentChanged'), { draftRev });
 }
 
 type ScheduleRow = { action: ScheduleAction; run_at: Date; failed_at: Date | null; last_error: string | null };
@@ -76,16 +78,14 @@ function toSchedule(rows: ScheduleRow[]): DocumentSchedule {
   return schedule;
 }
 
-function scheduleDate(value: unknown, label: string): Date | null | undefined {
+function scheduleDate(value: unknown, action: ScheduleAction): Date | null | undefined {
   if (value === undefined) return undefined;
   if (value === null || value === '') return null;
   // A date without a zone would be read in the zone of the server.
   const zoned = typeof value === 'string' && /(Z|[+-]\d\d:?\d\d)$/i.test(value.trim());
   const date = zoned ? new Date(value as string) : null;
   if (!date || Number.isNaN(date.getTime())) {
-    throw badRequest(
-      `Date de ${label} invalide : donnez une date ISO avec son fuseau, par exemple 2026-12-01T09:00:00Z.`,
-    );
+    throw badRequest(text('scheduleDateInvalid', action));
   }
   return date;
 }
@@ -140,14 +140,14 @@ export function createDocuments(ctx: GengaContext) {
           SELECT d.*, ${authorLabel()} AS author_name FROM genga_documents d
           LEFT JOIN genga_users u ON u.id = d.created_by
           WHERE d.id = ${id} AND d.deleted_at IS NULL`;
-    if (!rows[0]) throw notFound('Document introuvable.');
+    if (!rows[0]) throw notFound(text('documentNotFound'));
     return rows[0];
   }
 
   function checkSlug(value: unknown): string {
     const slug = typeof value === 'string' ? value.trim() : '';
-    if (!SLUG_PATTERN.test(slug)) throw badRequest('Slug invalide : minuscules, chiffres et tirets.');
-    if (RESERVED_SLUGS.has(slug)) throw badRequest(`Le slug « ${slug} » est réservé.`);
+    if (!SLUG_PATTERN.test(slug)) throw badRequest(text('slugInvalid'));
+    if (RESERVED_SLUGS.has(slug)) throw badRequest(text('slugReserved', slug));
     return slug;
   }
 
@@ -243,7 +243,7 @@ export function createDocuments(ctx: GengaContext) {
     if (can(user, 'publish', collectionOf(row.collection).access, { createdBy: row.created_by })) return;
     await tx`
       UPDATE genga_schedules SET failed_at = now(),
-        last_error = ${'Le brouillon a changé après la programmation, par une personne qui ne peut pas publier. Relisez-le, puis programmez à nouveau.'}
+        last_error = ${render(text('scheduleDraftChanged'), ctx.adminLocale)}
       WHERE document_id = ${row.id} AND action = 'publish' AND failed_at IS NULL
     `;
   }
@@ -281,7 +281,7 @@ export function createDocuments(ctx: GengaContext) {
     `;
     // A document that the user cannot read is not found: its slug stays private.
     if (!row || !can(user, 'read', collectionOf(row.collection).access, { createdBy: row.created_by })) {
-      throw notFound('Document introuvable.');
+      throw notFound(text('documentNotFound'));
     }
     return row.id;
   }
@@ -319,8 +319,13 @@ export function createDocuments(ctx: GengaContext) {
   async function create(user: PublicUser, collectionName: string, input: Record<string, unknown> = {}) {
     const collection = collectionOf(collectionName);
     assertCan(user, 'create', undefined, collectionName);
-    const checked = validate(collection.fields, { ...defaultValues(collection.fields), ...input }, 'draft', ctx.blocks);
-    if (!checked.ok) throw badRequest('Données invalides.', checked.issues);
+    const checked = checkFields(
+      collection.fields,
+      { ...defaultValues(collection.fields), ...input },
+      'draft',
+      ctx.blocks,
+    );
+    if (!checked.ok) throw badRequest(text('dataInvalid'), checked.issues);
     const data = checked.data;
     const title = typeof data[collection.titleField] === 'string' ? (data[collection.titleField] as string) : '';
     const slug = await uniqueSlug(collectionName, (data.slug as string) || slugify(title) || 'sans-titre');
@@ -335,34 +340,41 @@ export function createDocuments(ctx: GengaContext) {
   }
 
   /** The slug of a document that was ever published changes only at publish, with a redirect. */
-  async function saveDraft(user: PublicUser, id: string, input: unknown, draftRev: number) {
+  /** `locale` is the language of `slugError`. */
+  async function saveDraft(
+    user: PublicUser,
+    id: string,
+    input: unknown,
+    draftRev: number,
+    locale: Locale = ctx.adminLocale,
+  ) {
     if (!isUuid(id)) throw notFound();
     const result = await sql.begin(async (tx) => {
       const [row] = await tx<DocumentRow[]>`
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
-      if (!row) throw notFound('Document introuvable.');
+      if (!row) throw notFound(text('documentNotFound'));
       assertCan(user, 'update', row);
       if (row.draft_rev !== draftRev) throw conflict(row.draft_rev);
       await stopScheduleOnForeignChange(tx, user, row);
       const collection = collectionOf(row.collection);
-      const checked = validate(collection.fields, input, 'draft', ctx.blocks);
-      if (!checked.ok) throw badRequest('Données invalides.', checked.issues);
+      const checked = checkFields(collection.fields, input, 'draft', ctx.blocks);
+      if (!checked.ok) throw badRequest(text('dataInvalid'), checked.issues);
       const data = checked.data;
 
       let slug = row.slug;
-      let slugError: string | null = null;
+      let slugError: LocalText | null = null;
       const wanted = typeof data.slug === 'string' ? data.slug.trim() : '';
       if (!row.first_published_at && wanted && wanted !== row.slug) {
         if (RESERVED_SLUGS.has(wanted)) {
-          slugError = `Le slug « ${wanted} » est réservé.`;
+          slugError = text('slugReserved', wanted);
         } else {
           try {
             await tx.savepoint((sp) => sp`UPDATE genga_documents SET slug = ${wanted} WHERE id = ${id}`);
             slug = wanted;
           } catch (error) {
             if (!isUniqueViolation(error)) throw error;
-            slugError = `Le slug « ${wanted} » est déjà utilisé.`;
+            slugError = text('slugTaken', wanted);
           }
         }
       }
@@ -382,7 +394,7 @@ export function createDocuments(ctx: GengaContext) {
       draftRev: result.updated.draft_rev,
       status: statusOf(result.updated),
       slug: result.slug,
-      slugError: result.slugError,
+      slugError: result.slugError && render(result.slugError, locale),
       previewPath: result.collection.path(result.slug),
       savedAt: new Date().toISOString(),
     };
@@ -395,14 +407,13 @@ export function createDocuments(ctx: GengaContext) {
       const [row] = await tx<DocumentRow[]>`
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
-      if (!row) throw notFound('Document introuvable.');
+      if (!row) throw notFound(text('documentNotFound'));
       if (!(await consumeSchedule(tx, id, 'publish', options))) return NOT_DUE;
       assertCan(user, 'publish', row);
       if (draftRev !== null && row.draft_rev !== draftRev) throw conflict(row.draft_rev);
       const collection = collectionOf(row.collection);
-      const checked = validate(collection.fields, row.draft, 'publish', ctx.blocks);
-      if (!checked.ok)
-        throw new GengaError(422, 'invalid', 'Corrigez les champs signalés avant de publier.', checked.issues);
+      const checked = checkFields(collection.fields, row.draft, 'publish', ctx.blocks);
+      if (!checked.ok) throw new GengaError(422, 'invalid', text('fixFieldsBeforePublish'), checked.issues);
       const slug = checkSlug(checked.data.slug || row.slug);
       // FOR SHARE makes a concurrent media delete wait for this publish, then see the new reference.
       const mediaIds = [...new Set(collectMediaIds(collection.fields, checked.data, ctx.blocks).filter(isUuid))];
@@ -413,14 +424,9 @@ export function createDocuments(ctx: GengaContext) {
         const present = new Set(found.map((media) => media.id));
         const missing = mediaIds.filter((mediaId) => !present.has(mediaId));
         if (missing.length) {
-          throw new GengaError(
-            422,
-            'missing_media',
-            'Un média de ce document a été supprimé. Remplacez-le avant de publier.',
-            {
-              mediaIds: missing,
-            },
-          );
+          throw new GengaError(422, 'missing_media', text('mediaDeletedBeforePublish'), {
+            mediaIds: missing,
+          });
         }
       }
 
@@ -435,12 +441,9 @@ export function createDocuments(ctx: GengaContext) {
         const present = new Set(found.map((target) => `${target.collection}\u0000${target.id}`));
         const missing = relationRefs.filter((ref) => !present.has(`${ref.collection}\u0000${ref.id}`));
         if (missing.length) {
-          throw new GengaError(
-            422,
-            'missing_relation',
-            'Un document lié a été supprimé ou n’existe pas dans sa collection. Remplacez-le avant de publier.',
-            { documentIds: missing.map((ref) => ref.id) },
-          );
+          throw new GengaError(422, 'missing_relation', text('relationMissingBeforePublish'), {
+            documentIds: missing.map((ref) => ref.id),
+          });
         }
       }
 
@@ -448,8 +451,7 @@ export function createDocuments(ctx: GengaContext) {
         try {
           await tx`UPDATE genga_documents SET slug = ${slug} WHERE id = ${id}`;
         } catch (error) {
-          if (isUniqueViolation(error))
-            throw new GengaError(409, 'slug_taken', `Le slug « ${slug} » est déjà utilisé.`);
+          if (isUniqueViolation(error)) throw new GengaError(409, 'slug_taken', text('slugTaken', slug));
           throw error;
         }
         if (row.first_published_at) {
@@ -533,7 +535,7 @@ export function createDocuments(ctx: GengaContext) {
       const [row] = await tx<DocumentRow[]>`
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
-      if (!row) throw notFound('Document introuvable.');
+      if (!row) throw notFound(text('documentNotFound'));
       if (remove) await tx`DELETE FROM genga_schedules WHERE document_id = ${id}`;
       else if (!(await consumeSchedule(tx, id, 'unpublish', options))) return NOT_DUE;
       assertCan(user, action, row);
@@ -602,23 +604,23 @@ export function createDocuments(ctx: GengaContext) {
    */
   async function schedule(user: PublicUser, id: string, input: { publishAt?: unknown; unpublishAt?: unknown }) {
     if (!isUuid(id)) throw notFound();
-    const publishAt = scheduleDate(input.publishAt, 'publication');
-    const unpublishAt = scheduleDate(input.unpublishAt, 'dépublication');
+    const publishAt = scheduleDate(input.publishAt, 'publish');
+    const unpublishAt = scheduleDate(input.unpublishAt, 'unpublish');
     const result = await sql.begin(async (tx) => {
       const [row] = await tx<DocumentRow[]>`
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
-      if (!row) throw notFound('Document introuvable.');
+      if (!row) throw notFound(text('documentNotFound'));
       assertCan(user, 'publish', row);
       const [{ now }] = await tx<{ now: Date }[]>`SELECT now()`;
       const current = await scheduleOf(id, tx);
       const nextPublish = publishAt === undefined ? current.publish && new Date(current.publish.at) : publishAt;
       const nextUnpublish =
         unpublishAt === undefined ? current.unpublish && new Date(current.unpublish.at) : unpublishAt;
-      if (publishAt && publishAt <= now) throw badRequest('Choisissez une date de publication dans le futur.');
-      if (unpublishAt && unpublishAt <= now) throw badRequest('Choisissez une date de dépublication dans le futur.');
+      if (publishAt && publishAt <= now) throw badRequest(text('publishDateInPast'));
+      if (unpublishAt && unpublishAt <= now) throw badRequest(text('unpublishDateInPast'));
       if (nextPublish && nextUnpublish && nextUnpublish <= nextPublish) {
-        throw badRequest('La dépublication doit venir après la publication.');
+        throw badRequest(text('unpublishBeforePublish'));
       }
       for (const [action, date] of [
         ['publish', publishAt],
@@ -684,19 +686,19 @@ export function createDocuments(ctx: GengaContext) {
    * as a version first, so the restore loses no work.
    */
   async function restore(user: PublicUser, id: string, versionId: string, draftRev: number) {
-    if (!isUuid(id) || !isUuid(versionId)) throw notFound('Version introuvable.');
+    if (!isUuid(id) || !isUuid(versionId)) throw notFound(text('versionNotFound'));
     const result = await sql.begin(async (tx) => {
       const [row] = await tx<DocumentRow[]>`
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
-      if (!row) throw notFound('Document introuvable.');
+      if (!row) throw notFound(text('documentNotFound'));
       assertCan(user, 'update', row);
       if (row.draft_rev !== draftRev) throw conflict(row.draft_rev);
       await stopScheduleOnForeignChange(tx, user, row);
       const [version] = await tx<{ data: Record<string, unknown> }[]>`
         SELECT data FROM genga_versions WHERE id = ${versionId} AND document_id = ${id}
       `;
-      if (!version) throw notFound('Version introuvable.');
+      if (!version) throw notFound(text('versionNotFound'));
       const collection = collectionOf(row.collection);
       const data = tolerantRead(collection.fields, version.data, ctx.blocks);
       // now() is the same for the whole transaction: clock_timestamp() keeps the two versions in order.
@@ -714,7 +716,7 @@ export function createDocuments(ctx: GengaContext) {
       `;
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${`Restaurée depuis ${versionId.slice(0, 8)}`}, ${user.id}, clock_timestamp())
+        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', versionId.slice(0, 8)), ctx.adminLocale)}, ${user.id}, clock_timestamp())
       `;
       return { collection: row.collection, updated, data };
     });

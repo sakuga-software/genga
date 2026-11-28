@@ -2,7 +2,7 @@ import { McpError, ErrorCode, type CallToolResult } from '@modelcontextprotocol/
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { can, isOwnOnly, ROLE_LABELS, type ApiScope } from '../access';
+import { can, isOwnOnly, type ApiScope } from '../access';
 import { serializeSchema } from '../config';
 import type { Field } from '../fields/types';
 import type { PublicUser } from '../types';
@@ -115,9 +115,9 @@ function describeError(error: unknown, user: PublicUser): string {
     case 'conflict':
       return `Conflict: the document changed after your last read. The current draftRev is ${details?.draftRev}. Call get_document, merge your change, then retry with draftRev ${details?.draftRev}.`;
     case 'forbidden':
-      return `Forbidden: the role "${user.role}" (${ROLE_LABELS[user.role]}) of this token's user cannot do this action here. ${error.message}`;
+      return `Forbidden: the role "${user.role}" of this token's user cannot do this action here. ${error.message}`;
     default: {
-      const extra = error.details === undefined ? '' : ` Details: ${JSON.stringify(error.details)}`;
+      const extra = error.details === undefined ? '' : ` Details: ${JSON.stringify(error.localizedDetails('en'))}`;
       return `${error.message} (${error.code}, HTTP ${error.status}).${extra}`;
     }
   }
@@ -208,7 +208,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       const fix =
         token.kind === 'oauth'
           ? `Ask the human to connect this client again and allow the "${scope}" scope.`
-          : `Create a token with the "${scope}" scope in the admin (Jetons d'accès).`;
+          : `Create a token with the "${scope}" scope in the admin (Settings › Access tokens).`;
       return {
         isError: true,
         content: [
@@ -454,7 +454,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
           } else {
             collection = (await documents.get(user, args.id)).collection;
           }
-          const saved = await documents.saveDraft(user, args.id, next, args.draftRev);
+          const saved = await documents.saveDraft(user, args.id, next, args.draftRev, 'en');
           await audit(ctx, user.id, 'document.update', {
             collection,
             documentId: args.id,
@@ -753,7 +753,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       const presented = request.headers.has('authorization');
       const error = presented ? 'invalid_token' : undefined;
       const howTo = oauth
-        ? 'Connect with OAuth, or create a token in the admin (Jetons d’accès).'
+        ? 'Connect with OAuth, or create a token in the admin (Settings › Access tokens).'
         : 'Create a token in the admin (Jetons d’accès).';
       return jsonRpcError(
         401,

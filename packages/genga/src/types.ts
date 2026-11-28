@@ -1,3 +1,4 @@
+import type { Locale } from './i18n';
 import type { ApiScope, Role } from './access';
 import type { MediaObject, RelatedDocument } from './fields/types';
 
@@ -118,6 +119,8 @@ export type CollectionNav = {
 export type AppLayoutData = {
   /** Base path of the admin, for example `/admin`. */
   adminPath: string;
+  /** The language of the config (`adminLocale`). */
+  locale: Locale;
   /** The link "Voir le site", or null to hide it. */
   siteLink: string | null;
   user: PublicUser;
@@ -149,10 +152,10 @@ export type MediaPageData = { media: MediaItem[]; canDelete: boolean; canUpload:
 
 export type UsersPageData = { users: PublicUser[]; currentUserId: string };
 
-export type LoginPageData = { needsSetup: boolean; next: string; adminPath: string };
+export type LoginPageData = { needsSetup: boolean; next: string; adminPath: string; locale: Locale };
 
 /** The consent screen of an OAuth authorization request. */
-export type OAuthConsentPageData = { adminPath: string } & (
+export type OAuthConsentPageData = { adminPath: string; locale: Locale } & (
   | {
       valid: true;
       client: {
@@ -181,7 +184,7 @@ export type OAuthConsentPageData = { adminPath: string } & (
     }
 );
 
-export type SetupPageData = { adminPath: string } & (
+export type SetupPageData = { adminPath: string; locale: Locale } & (
   | { valid: true; kind: 'setup' | 'invite'; email: string | null; name: string; token: string }
   | { valid: false }
 );

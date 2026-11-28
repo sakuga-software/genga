@@ -26,7 +26,7 @@ describe('admin API for the admin app', () => {
   describe('sign-in routes', () => {
     it('describes the login page, with a safe next path only', async () => {
       const empty = await (await call('/session')).json();
-      expect(empty).toEqual({ signedIn: false, needsSetup: true, next: '/admin', adminPath: '/admin' });
+      expect(empty).toEqual({ signedIn: false, needsSetup: true, next: '/admin', adminPath: '/admin', locale: 'en' });
       await createUser(ctx.genga, 'admin');
       for (const [next, expected] of [
         ['/admin/media', '/admin/media'],
@@ -93,7 +93,11 @@ describe('admin API for the admin app', () => {
 
     it('describes and accepts a setup link', async () => {
       const token = (await ctx.genga.auth.ensureSetupToken()) as string;
-      expect(await (await call('/setup?token=wrong')).json()).toEqual({ valid: false, adminPath: '/admin' });
+      expect(await (await call('/setup?token=wrong')).json()).toEqual({
+        valid: false,
+        adminPath: '/admin',
+        locale: 'en',
+      });
       expect(await (await call(`/setup?token=${token}`)).json()).toMatchObject({ valid: true, kind: 'setup', token });
 
       const mismatch = await post('/setup', {
@@ -104,7 +108,7 @@ describe('admin API for the admin app', () => {
         confirm: 'other',
       });
       expect(mismatch.status).toBe(400);
-      expect((await mismatch.json()).message).toBe('Les deux mots de passe diffèrent.');
+      expect((await mismatch.json()).message).toBe('The two passwords are different.');
 
       const foreign = await post(
         '/setup',

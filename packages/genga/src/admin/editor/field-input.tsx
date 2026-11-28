@@ -18,6 +18,7 @@ import { defaultValues, newId } from '../../fields/schema';
 import type { ArrayField, Field, Fields, GroupField, TagsField } from '../../fields/types';
 import type { RichTextDoc } from '../../rich-text';
 import { isSafeUrl } from '../../rich-text';
+import { messages } from '../../i18n/admin';
 import { BlocksInput } from './blocks-input';
 import { pathKey, useEditor } from './editor-context';
 import { MediaInput } from './media-input';
@@ -41,21 +42,49 @@ function useFieldError(path: (string | number)[]) {
   return errors[pathKey(path)];
 }
 
+const text = messages({
+  en: {
+    unsafeUrl: 'Address refused: use http, https, mailto, tel or a relative path.',
+    choose: 'Choose…',
+    tagPlaceholder: 'Type, then press Enter',
+    tagHelp: 'Press Enter or type a comma to add a tag.',
+    removeTag: (tag: string) => `Remove ${tag}`,
+    defaultItemLabel: 'Item',
+    moveUp: (item: string, position: number) => `Move ${item.toLowerCase()} ${position} up`,
+    moveDown: (item: string, position: number) => `Move ${item.toLowerCase()} ${position} down`,
+    deleteItem: (item: string, position: number) => `Delete ${item.toLowerCase()} ${position}`,
+    addItem: (item: string) => `Add: ${item.toLowerCase()}`,
+  },
+  fr: {
+    unsafeUrl: 'Adresse refusée : http, https, mailto, tel ou chemin relatif.',
+    choose: 'Choisir…',
+    tagPlaceholder: 'Saisir puis Entrée',
+    tagHelp: 'Entrée ou virgule pour ajouter une étiquette.',
+    removeTag: (tag) => `Retirer ${tag}`,
+    defaultItemLabel: 'Élément',
+    moveUp: (item, position) => `Monter ${item.toLowerCase()} ${position}`,
+    moveDown: (item, position) => `Descendre ${item.toLowerCase()} ${position}`,
+    deleteItem: (item, position) => `Supprimer ${item.toLowerCase()} ${position}`,
+    addItem: (item) => `Ajouter : ${item.toLowerCase()}`,
+  },
+});
+
 const INPUT_TYPES: Partial<Record<Field['type'], string>> = { url: 'url', date: 'date' };
 
 function TextInput({ name, field, value, onChange, path }: FieldInputProps) {
   const error = useFieldError(path);
   const { readOnly } = useEditor();
-  const text = typeof value === 'string' ? value : '';
+  const t = text();
+  const current = typeof value === 'string' ? value : '';
   const isUrl = field.type === 'url';
-  const urlInvalid = isUrl && text !== '' && !isSafeUrl(text);
-  const message = urlInvalid ? 'Adresse refusée : http, https, mailto, tel ou chemin relatif.' : error;
+  const urlInvalid = isUrl && current !== '' && !isSafeUrl(current);
+  const message = urlInvalid ? t.unsafeUrl : error;
   const maxLength = field.type === 'text' || field.type === 'textarea' ? field.maxLength : undefined;
   const placeholder = field.type === 'text' || field.type === 'url' ? field.placeholder : undefined;
   return (
     <TextField
       name={pathKey(path)}
-      value={text}
+      value={current}
       onChange={onChange}
       isRequired={field.required}
       isInvalid={Boolean(message)}
@@ -71,7 +100,7 @@ function TextInput({ name, field, value, onChange, path }: FieldInputProps) {
         <Input placeholder={placeholder} />
       )}
       {field.description && <Description>{field.description}</Description>}
-      {maxLength && <Description>{`${text.length} / ${maxLength}`}</Description>}
+      {maxLength && <Description>{`${current.length} / ${maxLength}`}</Description>}
       <FieldError>{message}</FieldError>
     </TextField>
   );
@@ -80,15 +109,15 @@ function TextInput({ name, field, value, onChange, path }: FieldInputProps) {
 function NumberInput({ name, field, value, onChange, path }: FieldInputProps) {
   const error = useFieldError(path);
   const { readOnly } = useEditor();
-  const [text, setText] = useState(typeof value === 'number' ? String(value) : '');
+  const [draft, setDraft] = useState(typeof value === 'number' ? String(value) : '');
   return (
     <TextField
       name={pathKey(path)}
       type="number"
-      value={text}
+      value={draft}
       inputMode="numeric"
       onChange={(next) => {
-        setText(next);
+        setDraft(next);
         const parsed = next.trim() === '' ? null : Number(next);
         onChange(parsed === null || Number.isFinite(parsed) ? parsed : value);
       }}
@@ -122,6 +151,7 @@ function BooleanInput({ name, field, value, onChange }: FieldInputProps) {
 function SelectInput({ name, field, value, onChange, path }: FieldInputProps) {
   const error = useFieldError(path);
   const { readOnly } = useEditor();
+  const t = text();
   if (field.type !== 'select') return null;
   return (
     <Select
@@ -131,7 +161,7 @@ function SelectInput({ name, field, value, onChange, path }: FieldInputProps) {
       isInvalid={Boolean(error)}
       isDisabled={readOnly}
       fullWidth
-      placeholder="Choisir…"
+      placeholder={t.choose}
     >
       <Label>{labelOf(name, field)}</Label>
       <Select.Trigger>
@@ -157,6 +187,7 @@ function SelectInput({ name, field, value, onChange, path }: FieldInputProps) {
 function TagsInput({ name, field, value, onChange, path }: FieldInputProps & { field: TagsField }) {
   const error = useFieldError(path);
   const { readOnly } = useEditor();
+  const t = text();
   const [draft, setDraft] = useState('');
   const tags = Array.isArray(value) ? (value as string[]) : [];
   const labelId = useId();
@@ -181,8 +212,8 @@ function TagsInput({ name, field, value, onChange, path }: FieldInputProps & { f
         fullWidth
       >
         <Label id={labelId}>{labelOf(name, field)}</Label>
-        <Input placeholder="Saisir puis Entrée" />
-        <Description>{field.description ?? 'Entrée ou virgule pour ajouter une étiquette.'}</Description>
+        <Input placeholder={t.tagPlaceholder} />
+        <Description>{field.description ?? t.tagHelp}</Description>
         <FieldError>{error}</FieldError>
       </TextField>
       {tags.length > 0 && (
@@ -191,7 +222,7 @@ function TagsInput({ name, field, value, onChange, path }: FieldInputProps & { f
             {tags.map((tag) => (
               <Tag key={tag} id={tag} textValue={tag}>
                 {tag}
-                {!readOnly && <Tag.RemoveButton aria-label={`Retirer ${tag}`} />}
+                {!readOnly && <Tag.RemoveButton aria-label={t.removeTag(tag)} />}
               </Tag>
             ))}
           </TagGroup.List>
@@ -241,8 +272,9 @@ function GroupInput({ name, field, value, onChange, path }: FieldInputProps & { 
 function ArrayInput({ name, field, value, onChange, path }: FieldInputProps & { field: ArrayField }) {
   const { readOnly } = useEditor();
   const error = useFieldError(path);
+  const t = text();
   const items = Array.isArray(value) ? (value as ({ _id: string } & Record<string, unknown>)[]) : [];
-  const itemLabel = field.itemLabel ?? 'Élément';
+  const itemLabel = field.itemLabel ?? t.defaultItemLabel;
   const move = (from: number, to: number) => {
     const next = [...items];
     const [item] = next.splice(from, 1);
@@ -266,7 +298,7 @@ function ArrayInput({ name, field, value, onChange, path }: FieldInputProps & { 
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label={`Monter ${itemLabel.toLowerCase()} ${index + 1}`}
+                    aria-label={t.moveUp(itemLabel, index + 1)}
                     isDisabled={index === 0}
                     onPress={() => move(index, index - 1)}
                   >
@@ -276,7 +308,7 @@ function ArrayInput({ name, field, value, onChange, path }: FieldInputProps & { 
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label={`Descendre ${itemLabel.toLowerCase()} ${index + 1}`}
+                    aria-label={t.moveDown(itemLabel, index + 1)}
                     isDisabled={index === items.length - 1}
                     onPress={() => move(index, index + 1)}
                   >
@@ -286,7 +318,7 @@ function ArrayInput({ name, field, value, onChange, path }: FieldInputProps & { 
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    aria-label={`Supprimer ${itemLabel.toLowerCase()} ${index + 1}`}
+                    aria-label={t.deleteItem(itemLabel, index + 1)}
                     onPress={() => onChange(items.filter((_, position) => position !== index))}
                   >
                     <Trash2 aria-hidden className="size-4" />
@@ -312,7 +344,7 @@ function ArrayInput({ name, field, value, onChange, path }: FieldInputProps & { 
           variant="secondary"
           onPress={() => onChange([...items, { _id: newId(), ...defaultValues(field.fields) }])}
         >
-          <Plus aria-hidden className="size-4" /> Ajouter : {itemLabel.toLowerCase()}
+          <Plus aria-hidden className="size-4" /> {t.addItem(itemLabel)}
         </Button>
       )}
     </fieldset>

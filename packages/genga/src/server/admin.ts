@@ -29,6 +29,8 @@ import type { AuthorizeRequest, GengaOAuth } from './oauth';
 import { isNativeRedirect } from './oauth';
 import { isAllowedOrigin } from './origin';
 import type { GengaUsers } from './users';
+import { render, text, type LocalText } from '../i18n/messages';
+import type { Locale } from '../i18n';
 
 export type AdminServices = {
   ctx: GengaContext;
@@ -89,7 +91,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
   }
 
   function requireOAuth(): GengaOAuth {
-    if (!oauth) throw notFound('Introuvable.');
+    if (!oauth) throw notFound();
     return oauth;
   }
 
@@ -97,10 +99,12 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
     user: PublicUser,
     request: AuthorizeRequest,
     query: string,
-    error: string | null,
+    error: LocalText | string | null,
+    locale: Locale,
   ): OAuthConsentPageData {
     return {
       adminPath: ctx.adminPath,
+      locale: ctx.adminLocale,
       valid: true,
       client: {
         name: request.client.name,
@@ -113,19 +117,26 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       canPublish: canPublishSomewhere(user),
       user: { name: user.name, email: user.email },
       query,
-      error,
+      error: typeof error === 'object' && error !== null ? render(error, locale) : error,
     };
   }
 
   /** Checks the authorization request in `query`. An error gives the page that explains it. */
   async function checkAuthorization(
     query: string,
+    locale: Locale,
   ): Promise<{ ok: true; value: AuthorizeRequest } | { ok: false; page: OAuthConsentPageData }> {
     const check = await requireOAuth().checkAuthorize(new URLSearchParams(query));
     if (check.ok) return { ok: true, value: check.request };
     return {
       ok: false,
-      page: { adminPath: ctx.adminPath, valid: false, message: check.page, returnUrl: check.returnUrl },
+      page: {
+        adminPath: ctx.adminPath,
+        locale: ctx.adminLocale,
+        valid: false,
+        message: render(check.page, locale),
+        returnUrl: check.returnUrl,
+      },
     };
   }
 
@@ -135,6 +146,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
     layout(user: SessionUser): AppLayoutData {
       return {
         adminPath: ctx.adminPath,
+        locale: ctx.adminLocale,
         siteLink: ctx.siteLink,
         user,
         collections: navFor(user),
@@ -156,7 +168,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
 
     async collection(user: PublicUser, name: string, params: URLSearchParams): Promise<CollectionPageData> {
       const collection = navFor(user).find((item) => item.name === name);
-      if (!collection) throw notFound('Collection inconnue.');
+      if (!collection) throw notFound(text('unknownCollection'));
       const search = params.get('q') ?? '';
       const statusParam = params.get('status') ?? 'all';
       const status = (STATUSES.has(statusParam) ? statusParam : 'all') as DocumentStatus | 'all';
@@ -197,10 +209,10 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
      * The consent screen of an MCP client. The caller checks the session first: without it, Genga
      * reads no client and downloads no metadata document.
      */
-    async consent(user: PublicUser, query: string): Promise<OAuthConsentPageData> {
-      const checked = await checkAuthorization(query);
+    async consent(user: PublicUser, query: string, locale: Locale): Promise<OAuthConsentPageData> {
+      const checked = await checkAuthorization(query, locale);
       if (!checked.ok) return checked.page;
-      return consentData(user, checked.value, query, null);
+      return consentData(user, checked.value, query, null, locale);
     },
 
     /** Checks the request again, then gives the client URL with a code or `access_denied`. */
@@ -208,18 +220,21 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       user: PublicUser,
       query: string,
       answer: { decision: unknown; scopes: unknown[] },
+      locale: Locale,
     ): Promise<ConsentDecision> {
-      const checked = await checkAuthorization(query);
+      const checked = await checkAuthorization(query, locale);
       if (!checked.ok) return { page: checked.page };
       const { decision } = answer;
       if (decision !== 'allow' && decision !== 'deny') {
-        return { page: consentData(user, checked.value, query, 'Choisissez « Autoriser » ou « Refuser ».') };
+        return { page: consentData(user, checked.value, query, text('chooseAllowOrDeny'), locale) };
       }
       const scopes: ApiScope[] = answer.scopes.filter(isApiScope);
       try {
         return { location: await requireOAuth().decide(user, checked.value, { allow: decision === 'allow', scopes }) };
       } catch (error) {
-        if (error instanceof GengaError) return { page: consentData(user, checked.value, query, error.message) };
+        if (error instanceof GengaError) {
+          return { page: consentData(user, checked.value, query, error.text ?? error.message, locale) };
+        }
         throw error;
       }
     },
@@ -227,8 +242,9 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
     /** The login page. `signedIn` is true when the request already has a session: the page then opens `next`. */
     async login(request: Request, nextParam: string | null): Promise<LoginPageData & { signedIn: boolean }> {
       const next = safeNext(nextParam, ctx.adminPath);
-      if (await auth.getUser(request)) return { signedIn: true, needsSetup: false, next, adminPath: ctx.adminPath };
-      return { signedIn: false, needsSetup: (await auth.userCount()) === 0, next, adminPath: ctx.adminPath };
+      const page = { next, adminPath: ctx.adminPath, locale: ctx.adminLocale };
+      if (await auth.getUser(request)) return { signedIn: true, needsSetup: false, ...page };
+      return { signedIn: false, needsSetup: (await auth.userCount()) === 0, ...page };
     },
 
     /** Checks the password. Throws a `GengaError` with the message for the form. */
@@ -239,9 +255,9 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
 
     async setup(token: string): Promise<SetupPageData> {
       const described = token ? await auth.describeToken(token) : null;
-      const { adminPath } = ctx;
-      if (!described) return { valid: false, adminPath };
-      return { valid: true, kind: described.kind, email: described.email, name: described.name, token, adminPath };
+      const page = { adminPath: ctx.adminPath, locale: ctx.adminLocale };
+      if (!described) return { valid: false, ...page };
+      return { valid: true, kind: described.kind, email: described.email, name: described.name, token, ...page };
     },
 
     /** Accepts a setup or invitation link. Throws a `GengaError` with the message for the form. */
@@ -249,7 +265,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       request: Request,
       input: { token: unknown; name: unknown; email: unknown; password: unknown; confirm: unknown },
     ): Promise<SignedIn> {
-      if (input.password !== input.confirm) throw new GengaError(400, 'invalid', 'Les deux mots de passe diffèrent.');
+      if (input.password !== input.confirm) throw new GengaError(400, 'invalid', text('passwordsDiffer'));
       const { cookie } = await auth.acceptToken(request, typeof input.token === 'string' ? input.token : '', {
         name: input.name,
         email: input.email,
@@ -292,17 +308,17 @@ export function createAdmin(services: AdminServices) {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof GengaError) throw jsonError(error.message, error.status);
+      if (error instanceof GengaError) throw jsonError(error.localized(ctx.adminLocale), error.status);
       throw error;
     }
   }
 
   function checkOrigin(request: Request) {
-    if (!isAllowedOrigin(request, ctx.allowedOrigins)) throw jsonError('Origine refusée.', 403);
+    if (!isAllowedOrigin(request, ctx.allowedOrigins)) throw jsonError(render(text('badOrigin'), ctx.adminLocale), 403);
   }
 
   function requireOAuth() {
-    if (!views.hasOAuth) throw jsonError('Introuvable.', 404);
+    if (!views.hasOAuth) throw jsonError(render(text('notFound'), ctx.adminLocale), 404);
   }
 
   async function formResult(run: () => Promise<SignedIn>): Promise<FormResult> {
@@ -310,7 +326,7 @@ export function createAdmin(services: AdminServices) {
     try {
       signedIn = await run();
     } catch (error) {
-      if (error instanceof GengaError) return { error: error.message };
+      if (error instanceof GengaError) return { error: error.localized(ctx.adminLocale) };
       throw error;
     }
     throw redirectTo(signedIn.location, { 'Set-Cookie': signedIn.cookie });
@@ -354,7 +370,7 @@ export function createAdmin(services: AdminServices) {
     async oauthAuthorizeLoader(request: Request): Promise<OAuthConsentPageData> {
       requireOAuth();
       const user = await requireUser(request);
-      return views.consent(user, new URL(request.url).search.slice(1));
+      return views.consent(user, new URL(request.url).search.slice(1), ctx.adminLocale);
     },
 
     /** The answer of the consent screen: a redirect to the client, with a code or `access_denied`. */
@@ -364,7 +380,12 @@ export function createAdmin(services: AdminServices) {
       const user = await requireUser(request);
       const query = new URL(request.url).search.slice(1);
       const form = await asLoader(() => readForm(request, AUTH_FORM_BYTES));
-      const result = await views.decide(user, query, { decision: form.get('decision'), scopes: form.getAll('scope') });
+      const result = await views.decide(
+        user,
+        query,
+        { decision: form.get('decision'), scopes: form.getAll('scope') },
+        ctx.adminLocale,
+      );
       if ('page' in result) return result.page;
       throw redirectTo(result.location);
     },

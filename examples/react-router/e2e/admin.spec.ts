@@ -54,29 +54,29 @@ test('the shell has no inline script and a strict CSP', async ({ request }) => {
 test('the setup link creates the first admin', async () => {
   expect(SETUP_URL, 'E2E_SETUP_URL').not.toBe('');
   await page.goto(SETUP_URL);
-  await expect(page.getByRole('heading', { name: 'Créer le premier administrateur' })).toBeVisible();
-  await page.getByLabel('Nom').fill('Admin');
+  await expect(page.getByRole('heading', { name: 'Create the first administrator' })).toBeVisible();
+  await page.getByLabel('Name').fill('Admin');
   await expect(page.getByLabel('Email')).toHaveValue(EMAIL);
-  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
-  await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Créer le compte' }).click();
-  await expect(page.getByRole('heading', { name: 'Bonjour' })).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Confirm the password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create the account' }).click();
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/admin');
 });
 
 test('the login page refuses a wrong password, then opens the page in next', async () => {
-  await page.getByRole('button', { name: /Se déconnecter/ }).click();
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
+  await page.getByRole('button', { name: /Sign out/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.goto(`${SITE}/admin/media`);
   await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin%2Fmedia$/);
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Mot de passe').fill('not-the-password');
-  await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByText('Email ou mot de passe incorrect.')).toBeVisible();
-  await page.getByLabel('Mot de passe').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.getByLabel('Password').fill('not-the-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Wrong email or password.')).toBeVisible();
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin\/media$/);
-  await expect(page.getByRole('heading', { name: 'Médias', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Media', level: 1 })).toBeVisible();
 });
 
 test('a media file uploads in the library', async () => {
@@ -94,10 +94,10 @@ test('a media file uploads in the library', async () => {
 
 test('the editor saves the draft and the preview follows the title', async () => {
   await page.goto(`${SITE}/admin/collections/posts`);
-  await page.getByRole('button', { name: /Nouveau : post/ }).click();
-  await expect(page.getByLabel('Title')).toBeVisible();
+  await page.getByRole('button', { name: /New post/ }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toBeVisible();
   editorUrl = page.url();
-  await page.getByLabel('Title').fill('Hello from the end-to-end test');
+  await page.getByLabel('Title', { exact: true }).fill('Hello from the end-to-end test');
   await page.getByLabel('Slug', { exact: true }).fill(SLUG);
   await page.getByLabel('Publication date').fill('2026-11-28');
   const preview = page.frameLocator('iframe[title]').first();
@@ -105,28 +105,28 @@ test('the editor saves the draft and the preview follows the title', async () =>
   const autosave = page.waitForResponse(
     (response) => response.url().endsWith('/draft') && response.request().method() === 'PUT' && response.ok(),
   );
-  await page.getByLabel('Title').fill('Hello, live preview');
+  await page.getByLabel('Title', { exact: true }).fill('Hello, live preview');
   await expect(preview.getByRole('heading', { name: 'Hello, live preview' })).toBeVisible();
   const saved = await (await autosave).json();
   expect(saved.draftRev).toBeGreaterThan(0);
-  await expect(page.getByText('Enregistré', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
 });
 
 test('publish puts the post on the site, and the versions list it', async ({ request }) => {
-  await page.getByRole('button', { name: 'Publier', exact: true }).click();
-  await expect(page.getByText('Publié sur le site.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published on the site.').first()).toBeVisible();
   const published = await request.get(`${SITE}/blog/${SLUG}`);
   expect(published.status()).toBe(200);
   expect(await published.text()).toContain('Hello, live preview');
   await page.getByRole('button', { name: 'Versions' }).click();
   const drawer = page.getByRole('dialog', { name: 'Versions' });
-  await expect(drawer.getByText('En ligne')).toBeVisible();
+  await expect(drawer.getByText('Live')).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
 test('a reload keeps the editor, and the collection lists the post', async () => {
   await page.goto(editorUrl);
-  await expect(page.getByLabel('Title')).toHaveValue('Hello, live preview');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Hello, live preview');
   await page.goto(`${SITE}/admin/collections/posts?status=published`);
   await expect(page.getByRole('link', { name: /Hello, live preview/ })).toBeVisible();
 });
@@ -134,15 +134,15 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
 test('an invitation gives a one-time link', async () => {
   await page.goto(`${SITE}/admin/users`);
   await page.getByLabel('Email').fill('author@example.com');
-  await page.getByRole('button', { name: 'Créer le lien d’invitation' }).click();
+  await page.getByRole('button', { name: 'Create the invitation link' }).click();
   await expect(page.getByText(/\/admin\/setup\?token=/)).toBeVisible();
 });
 
 test('a personal token shows once', async () => {
   await page.goto(`${SITE}/admin/tokens`);
-  await page.getByLabel('Nom').fill('e2e');
-  await page.getByRole('button', { name: /Créer le jeton/ }).click();
-  await expect(page.getByText('Jeton créé')).toBeVisible();
+  await page.getByLabel('Name').fill('e2e');
+  await page.getByRole('button', { name: /Create the token/ }).click();
+  await expect(page.getByText('Token created')).toBeVisible();
   await expect(page.getByText(/^gga_/)).toBeVisible();
 });
 
@@ -166,13 +166,38 @@ test('the OAuth consent page gives a code to the client', async ({ request }) =>
   });
   const response = await page.goto(`${SITE}/admin/oauth/authorize?${query}`);
   expect(response?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
-  await expect(page.getByRole('heading', { name: 'Autoriser l’accès' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Allow access' })).toBeVisible();
   await expect(page.getByText('E2E client')).toBeVisible();
   // The client app: a page at the callback URL.
   await page.route(`${callback}?**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
-  await page.getByRole('button', { name: 'Autoriser' }).click();
+  await page.getByRole('button', { name: 'Allow' }).click();
   await page.waitForURL(`${callback}?**`);
   const target = new URL(page.url());
   expect(target.searchParams.get('code')).toBeTruthy();
   expect(target.searchParams.get('state')).toBe('e2e-state');
+});
+
+test('the language menu turns the admin French for this browser, with French dates', async () => {
+  await page.goto(`${SITE}/admin`);
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
+  await page
+    .getByRole('button', { name: /Language/ })
+    .first()
+    .click();
+  await page.getByRole('option', { name: 'Français' }).click();
+  await expect(page.getByRole('heading', { name: /^Bonjour/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tableau de bord' }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('fr');
+  await expect(page.getByText(/\d{1,2} [a-zéû]+\.? \d{4}/).first()).toBeVisible();
+  const wrong = await page.request.post(`${SITE}/admin/api/session`, {
+    headers: { origin: SITE, 'accept-language': 'fr' },
+    data: { email: EMAIL, password: 'not-the-password' },
+  });
+  expect((await wrong.json()).message).toBe('Email ou mot de passe incorrect.');
+  await page
+    .getByRole('button', { name: /Langue/ })
+    .first()
+    .click();
+  await page.getByRole('option', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
 });

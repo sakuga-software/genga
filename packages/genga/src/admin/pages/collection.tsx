@@ -6,9 +6,46 @@ import { ApiError, apiRequest } from '../../client/api';
 import type { CollectionPageData } from '../../types';
 import { formatDateTime } from '../components/format';
 import { PageHeader } from '../components/page-header';
-import { STATUS_LABELS, StatusChip } from '../components/status-chip';
+import { StatusChip } from '../components/status-chip';
+import { labels } from '../labels';
 import { EmptyState } from '../ui/empty-state';
 import { adminPath } from '../../client/admin-path';
+import { messages } from '../../i18n/admin';
+
+const text = messages({
+  en: {
+    createFailed: 'Could not create the document.',
+    documentCount: (n: number) => `${n} document${n === 1 ? '' : 's'}`,
+    newDocument: (label: string) => `New ${label}`,
+    search: 'Search',
+    searchPlaceholder: 'Title or slug',
+    status: 'Status',
+    all: 'All',
+    noResults: 'No results',
+    noDocuments: 'No documents',
+    changeSearch: 'Change the search or the filter.',
+    createFirst: 'Create the first document of this collection.',
+    title: 'Title',
+    author: 'Author',
+    updated: 'Updated',
+  },
+  fr: {
+    createFailed: 'Création impossible.',
+    documentCount: (n) => `${n} document${n > 1 ? 's' : ''}`,
+    newDocument: (label) => `Nouveau : ${label}`,
+    search: 'Rechercher',
+    searchPlaceholder: 'Titre ou slug',
+    status: 'Statut',
+    all: 'Tous',
+    noResults: 'Aucun résultat',
+    noDocuments: 'Aucun document',
+    changeSearch: 'Modifiez la recherche ou le filtre.',
+    createFirst: 'Créez le premier document de cette collection.',
+    title: 'Titre',
+    author: 'Auteur',
+    updated: 'Modifié',
+  },
+});
 
 export function CollectionPage() {
   const { collection, documents, search, status } = useLoaderData() as CollectionPageData;
@@ -18,6 +55,8 @@ export function CollectionPage() {
   const [loadedSearch, setLoadedSearch] = useState(search);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = text();
+  const statuses = labels().statuses;
 
   if (search !== loadedSearch) {
     setLoadedSearch(search);
@@ -45,7 +84,7 @@ export function CollectionPage() {
       });
       navigate(`${adminPath()}/collections/${collection.name}/${created.id}`);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Création impossible.');
+      setError(caught instanceof ApiError ? caught.message : t.createFailed);
       setCreating(false);
     }
   }
@@ -54,11 +93,11 @@ export function CollectionPage() {
     <div className="p-6 md:p-10">
       <PageHeader
         title={collection.label}
-        description={`${documents.length} document${documents.length > 1 ? 's' : ''}`}
+        description={t.documentCount(documents.length)}
         actions={
           collection.canCreate && (
             <Button variant="primary" onPress={create} isPending={creating}>
-              <Plus aria-hidden className="size-4" /> Nouveau : {collection.labelSingular.toLowerCase()}
+              <Plus aria-hidden className="size-4" /> {t.newDocument(collection.labelSingular.toLowerCase())}
             </Button>
           )
         }
@@ -70,10 +109,10 @@ export function CollectionPage() {
       )}
       <div role="search" className="mb-6 flex flex-wrap items-end gap-3">
         <SearchField value={query} onChange={setQuery} className="w-full max-w-sm">
-          <Label>Rechercher</Label>
+          <Label>{t.search}</Label>
           <SearchField.Group>
             <SearchField.SearchIcon />
-            <SearchField.Input placeholder="Titre ou slug" />
+            <SearchField.Input placeholder={t.searchPlaceholder} />
             <SearchField.ClearButton />
           </SearchField.Group>
         </SearchField>
@@ -87,7 +126,7 @@ export function CollectionPage() {
             setParams(next, { replace: true });
           }}
         >
-          <Label>Statut</Label>
+          <Label>{t.status}</Label>
           <Select.Trigger>
             <Select.Value />
             <Select.Indicator />
@@ -95,8 +134,8 @@ export function CollectionPage() {
           <Select.Popover>
             <ListBox>
               {(['all', 'draft', 'published', 'changed'] as const).map((key) => (
-                <ListBox.Item key={key} id={key} textValue={key === 'all' ? 'Tous' : STATUS_LABELS[key]}>
-                  {key === 'all' ? 'Tous' : STATUS_LABELS[key]}
+                <ListBox.Item key={key} id={key} textValue={key === 'all' ? t.all : statuses[key]}>
+                  {key === 'all' ? t.all : statuses[key]}
                   <ListBox.ItemIndicator />
                 </ListBox.Item>
               ))}
@@ -107,22 +146,18 @@ export function CollectionPage() {
       {documents.length === 0 ? (
         <EmptyState
           icon={<FileText className="size-5" />}
-          title={search || status !== 'all' ? 'Aucun résultat' : 'Aucun document'}
-          description={
-            search || status !== 'all'
-              ? 'Modifiez la recherche ou le filtre.'
-              : 'Créez le premier document de cette collection.'
-          }
+          title={search || status !== 'all' ? t.noResults : t.noDocuments}
+          description={search || status !== 'all' ? t.changeSearch : t.createFirst}
         />
       ) : (
         <Table>
           <Table.ScrollContainer>
             <Table.Content aria-label={collection.label} className="min-w-[640px]">
               <Table.Header>
-                <Table.Column isRowHeader>Titre</Table.Column>
-                <Table.Column>Statut</Table.Column>
-                <Table.Column>Auteur</Table.Column>
-                <Table.Column>Modifié</Table.Column>
+                <Table.Column isRowHeader>{t.title}</Table.Column>
+                <Table.Column>{t.status}</Table.Column>
+                <Table.Column>{t.author}</Table.Column>
+                <Table.Column>{t.updated}</Table.Column>
               </Table.Header>
               <Table.Body>
                 {documents.map((doc) => (

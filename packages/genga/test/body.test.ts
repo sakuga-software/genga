@@ -95,8 +95,8 @@ describe('form size on the admin routes', () => {
         body: streamOf(200_000),
         duplex: 'half',
       } as RequestInit);
-    await expect(ctx.genga.admin.loginAction(big())).resolves.toEqual({ error: 'Requête trop volumineuse.' });
-    await expect(ctx.genga.admin.setupAction(big())).resolves.toEqual({ error: 'Requête trop volumineuse.' });
+    await expect(ctx.genga.admin.loginAction(big())).resolves.toEqual({ error: 'The request is too large.' });
+    await expect(ctx.genga.admin.setupAction(big())).resolves.toEqual({ error: 'The request is too large.' });
   });
 
   it('rejects an upload over the cap before it parses the form', async () => {

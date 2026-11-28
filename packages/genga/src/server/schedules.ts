@@ -3,6 +3,7 @@ import { toPublicUser } from './auth';
 import type { GengaContext } from './context';
 import type { GengaDocuments } from './documents';
 import { GengaError } from './errors';
+import { render, text } from '../i18n/messages';
 
 // Any constant works: all Genga processes must use the same one.
 const SCHEDULES_LOCK_ID = 7_310_442_120;
@@ -59,7 +60,7 @@ export function createScheduler(
         row.document_id,
         row.action,
         row.run_at,
-        'La personne qui a programmé cette action n’a plus de compte actif. Programmez-la à nouveau.',
+        render(text('scheduleNoAccount'), ctx.adminLocale),
       );
       return false;
     }
@@ -67,7 +68,7 @@ export function createScheduler(
       return await documents.runScheduled(user, row.document_id, row.action);
     } catch (error) {
       if (!isRefusal(error)) throw error;
-      await documents.failSchedule(row.document_id, row.action, row.run_at, error.message);
+      await documents.failSchedule(row.document_id, row.action, row.run_at, error.localized(ctx.adminLocale));
       return false;
     }
   }
@@ -78,7 +79,7 @@ export function createScheduler(
         row.document_id,
         row.action,
         row.run_at,
-        `L’action a échoué ${MAX_ATTEMPTS} fois sur une erreur du serveur. Programmez-la à nouveau.`,
+        render(text('scheduleFailed', MAX_ATTEMPTS), ctx.adminLocale),
       );
       return;
     }

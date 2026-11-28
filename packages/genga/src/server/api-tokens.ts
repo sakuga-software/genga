@@ -6,6 +6,7 @@ import { audit, clientAddress, hashToken, toPublicUser } from './auth';
 import type { GengaContext } from './context';
 import { badRequest, GengaError, notFound } from './errors';
 import { RateLimiter } from './rate-limit';
+import { text } from '../i18n/messages';
 
 /** Secret scanners can find a leaked token by this prefix. */
 export const API_TOKEN_PREFIX = 'gga_';
@@ -60,7 +61,7 @@ function toItem(row: TokenRow): ApiTokenItem {
 
 function checkScopes(value: unknown): ApiScope[] {
   if (!Array.isArray(value) || !value.length || !value.every(isApiScope)) {
-    throw badRequest('Choisissez au moins une portée : read, write ou publish.');
+    throw badRequest(text('tokenScopesMissing'));
   }
   return API_SCOPES.filter((scope) => value.includes(scope));
 }
@@ -69,8 +70,8 @@ function checkExpiry(value: unknown): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const date = typeof value === 'string' ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) throw badRequest("Date d'expiration invalide.");
-  if (date.getTime() <= Date.now()) throw badRequest("La date d'expiration doit être dans le futur.");
-  if (date.getTime() > Date.now() + MAX_LIFETIME_MS) throw badRequest("L'expiration ne peut pas dépasser 5 ans.");
+  if (date.getTime() <= Date.now()) throw badRequest(text('tokenExpiryInPast'));
+  if (date.getTime() > Date.now() + MAX_LIFETIME_MS) throw badRequest(text('tokenExpiryTooFar'));
   return date;
 }
 
@@ -97,7 +98,7 @@ export function createApiTokens(ctx: GengaContext) {
     input: { name?: unknown; scopes?: unknown; expiresAt?: unknown },
   ): Promise<{ token: string; item: ApiTokenItem }> {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
-    if (!name || name.length > 100) throw badRequest('Donnez un nom de 1 à 100 caractères au jeton.');
+    if (!name || name.length > 100) throw badRequest(text('tokenNameInvalid'));
     const scopes = checkScopes(input.scopes);
     const expiresAt = checkExpiry(input.expiresAt);
     const token = `${API_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
@@ -109,7 +110,7 @@ export function createApiTokens(ctx: GengaContext) {
         WHERE user_id = ${user.id} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
       `;
       if (count >= MAX_ACTIVE_TOKENS) {
-        throw badRequest(`Vous avez déjà ${MAX_ACTIVE_TOKENS} jetons actifs. Révoquez-en un d'abord.`);
+        throw badRequest(text('tooManyTokens', MAX_ACTIVE_TOKENS));
       }
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO genga_api_tokens (user_id, name, token_hash, scopes, expires_at)
@@ -136,14 +137,14 @@ export function createApiTokens(ctx: GengaContext) {
 
   /** A user revokes its own tokens. A user manager revokes any token. */
   async function revoke(user: PublicUser, id: string): Promise<void> {
-    if (!isUuid(id)) throw notFound('Jeton introuvable.');
+    if (!isUuid(id)) throw notFound(text('tokenNotFound'));
     const [row] = await sql<{ user_id: string }[]>`
       UPDATE genga_api_tokens SET revoked_at = now()
       WHERE id = ${id} AND revoked_at IS NULL
         ${can(user, 'users.manage') ? sql`` : sql`AND user_id = ${user.id}`}
       RETURNING user_id
     `;
-    if (!row) throw notFound('Jeton introuvable.');
+    if (!row) throw notFound(text('tokenNotFound'));
     await audit(ctx, user.id, 'token.revoke', { detail: { tokenId: id, ownerId: row.user_id } });
   }
 

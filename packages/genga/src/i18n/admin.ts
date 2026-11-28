@@ -1,0 +1,55 @@
+import { DEFAULT_LOCALE, intlLocale, isLocale, type Catalog, type Locale } from './index';
+
+const STORAGE_KEY = 'genga-admin-locale';
+
+let configured: Locale = DEFAULT_LOCALE;
+let chosen: Locale | null = null;
+
+/**
+ * Sets the language of the config (`adminLocale`). The pages call it with their loader data, as
+ * they call `setAdminPath`. The value is the same for every request, so a server render can share it.
+ */
+export function setConfiguredLocale(locale: Locale) {
+  configured = locale;
+}
+
+/** The language of the admin: the choice of the person in the admin app, else the config. */
+export function adminLocale(): Locale {
+  return chosen ?? configured;
+}
+
+/** The BCP 47 tag of the language of the admin, for `Intl` and React Aria. */
+export function adminIntlLocale(): string {
+  return intlLocale(adminLocale());
+}
+
+/**
+ * Gives the messages of a catalog in the language of the admin. Call the result at render time,
+ * not at import: the language is known only after the first loader data.
+ */
+export function messages<T>(catalog: Catalog<T>): () => T {
+  return () => catalog[adminLocale()];
+}
+
+/**
+ * Reads the choice of the person from the browser. Only the admin app calls it: the route modules
+ * render on the server, which cannot read it.
+ */
+export function restoreChosenLocale() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    chosen = isLocale(stored) ? stored : null;
+  } catch {
+    chosen = null;
+  }
+}
+
+/** Keeps the choice in the browser and loads the page again in that language. */
+export function chooseLocale(locale: Locale) {
+  try {
+    localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    // Without storage, the choice lasts until the reload only.
+  }
+  window.location.reload();
+}

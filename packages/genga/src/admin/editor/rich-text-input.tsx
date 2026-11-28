@@ -18,8 +18,60 @@ import {
   Underline,
   Undo2,
 } from 'lucide-react';
+import { messages } from '../../i18n/admin';
 import { isSafeUrl, type RichTextDoc } from '../../rich-text';
 import { pathKey, useEditor as useDocumentEditor } from './editor-context';
+
+const text = messages({
+  en: {
+    formats: {
+      'heading-2': 'Heading',
+      'heading-3': 'Subheading',
+      bold: 'Bold',
+      italic: 'Italic',
+      underline: 'Underline',
+      strike: 'Strikethrough',
+      code: 'Code',
+      bulletList: 'Bulleted list',
+      orderedList: 'Numbered list',
+      blockquote: 'Quote',
+    },
+    unsafeUrl: 'Address refused. Use http, https, mailto, tel or a relative path.',
+    link: 'Link',
+    linkAddress: 'Link address',
+    linkPlaceholder: 'https://… or /page',
+    remove: 'Remove',
+    apply: 'Apply',
+    placeholder: 'Write here…',
+    toolbar: (label: string) => `Formatting: ${label}`,
+    undo: 'Undo',
+    redo: 'Redo',
+  },
+  fr: {
+    formats: {
+      'heading-2': 'Titre',
+      'heading-3': 'Sous-titre',
+      bold: 'Gras',
+      italic: 'Italique',
+      underline: 'Souligné',
+      strike: 'Barré',
+      code: 'Code',
+      bulletList: 'Liste à puces',
+      orderedList: 'Liste numérotée',
+      blockquote: 'Citation',
+    },
+    unsafeUrl: 'Adresse refusée. Utilisez http, https, mailto, tel ou un chemin relatif.',
+    link: 'Lien',
+    linkAddress: 'Adresse du lien',
+    linkPlaceholder: 'https://… ou /page',
+    remove: 'Retirer',
+    apply: 'Appliquer',
+    placeholder: 'Écrivez ici…',
+    toolbar: (label) => `Mise en forme : ${label}`,
+    undo: 'Annuler',
+    redo: 'Rétablir',
+  },
+});
 
 type RichTextInputProps = {
   label: string;
@@ -29,9 +81,10 @@ type RichTextInputProps = {
   path: (string | number)[];
 };
 
+type FormatId = keyof ReturnType<typeof text>['formats'];
+
 type Format = {
-  id: string;
-  label: string;
+  id: FormatId;
   icon: ReactNode;
   isActive: (editor: Editor) => boolean;
   toggle: (editor: Editor) => void;
@@ -42,14 +95,12 @@ const ICON = 'size-4';
 const BLOCK_FORMATS: Format[] = [
   {
     id: 'heading-2',
-    label: 'Titre',
     icon: <Heading2 aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('heading', { level: 2 }),
     toggle: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run(),
   },
   {
     id: 'heading-3',
-    label: 'Sous-titre',
     icon: <Heading3 aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('heading', { level: 3 }),
     toggle: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
@@ -59,35 +110,30 @@ const BLOCK_FORMATS: Format[] = [
 const MARK_FORMATS: Format[] = [
   {
     id: 'bold',
-    label: 'Gras',
     icon: <Bold aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('bold'),
     toggle: (editor) => editor.chain().focus().toggleBold().run(),
   },
   {
     id: 'italic',
-    label: 'Italique',
     icon: <Italic aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('italic'),
     toggle: (editor) => editor.chain().focus().toggleItalic().run(),
   },
   {
     id: 'underline',
-    label: 'Souligné',
     icon: <Underline aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('underline'),
     toggle: (editor) => editor.chain().focus().toggleUnderline().run(),
   },
   {
     id: 'strike',
-    label: 'Barré',
     icon: <Strikethrough aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('strike'),
     toggle: (editor) => editor.chain().focus().toggleStrike().run(),
   },
   {
     id: 'code',
-    label: 'Code',
     icon: <Code aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('code'),
     toggle: (editor) => editor.chain().focus().toggleCode().run(),
@@ -97,21 +143,18 @@ const MARK_FORMATS: Format[] = [
 const LIST_FORMATS: Format[] = [
   {
     id: 'bulletList',
-    label: 'Liste à puces',
     icon: <List aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('bulletList'),
     toggle: (editor) => editor.chain().focus().toggleBulletList().run(),
   },
   {
     id: 'orderedList',
-    label: 'Liste numérotée',
     icon: <ListOrdered aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('orderedList'),
     toggle: (editor) => editor.chain().focus().toggleOrderedList().run(),
   },
   {
     id: 'blockquote',
-    label: 'Citation',
     icon: <Quote aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('blockquote'),
     toggle: (editor) => editor.chain().focus().toggleBlockquote().run(),
@@ -125,20 +168,21 @@ function ToolbarSeparator() {
 }
 
 function FormatButton({ format, editor, isSelected }: { format: Format; editor: Editor; isSelected: boolean }) {
+  const label = text().formats[format.id];
   return (
     <Tooltip delay={500}>
       <ToggleButton
         isIconOnly
         size="sm"
         variant="ghost"
-        aria-label={format.label}
+        aria-label={label}
         isSelected={isSelected}
         isDisabled={!editor.isEditable}
         onChange={() => format.toggle(editor)}
       >
         {format.icon}
       </ToggleButton>
-      <Tooltip.Content>{format.label}</Tooltip.Content>
+      <Tooltip.Content>{label}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -165,6 +209,7 @@ function ActionButton({
 }
 
 function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }) {
+  const t = text();
   const [isOpen, setOpen] = useState(false);
   const [href, setHref] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -181,7 +226,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
     const value = href.trim();
     if (!value) return remove();
     if (!isSafeUrl(value)) {
-      setError('Adresse refusée. Utilisez http, https, mailto, tel ou un chemin relatif.');
+      setError(t.unsafeUrl);
       return;
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run();
@@ -199,7 +244,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
         isIconOnly
         size="sm"
         variant="ghost"
-        aria-label="Lien"
+        aria-label={t.link}
         aria-pressed={isActive}
         isDisabled={!editor.isEditable}
         className={isActive ? 'bg-[var(--default)]' : undefined}
@@ -207,7 +252,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
         <Link2 aria-hidden className={ICON} />
       </Button>
       <Popover.Content placement="bottom start" className="w-80">
-        <Popover.Dialog aria-label="Lien">
+        <Popover.Dialog aria-label={t.link}>
           <form
             className="flex flex-col gap-3 p-1"
             onSubmit={(event) => {
@@ -227,8 +272,8 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
               autoFocus
               fullWidth
             >
-              <Label>Adresse du lien</Label>
-              <Input placeholder="https://… ou /page" className="genga-mono" />
+              <Label>{t.linkAddress}</Label>
+              <Input placeholder={t.linkPlaceholder} className="genga-mono" />
             </TextField>
             {error && (
               <p role="alert" className="text-xs text-[var(--danger)]">
@@ -238,11 +283,11 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
             <div className="flex justify-end gap-2">
               {isActive && (
                 <Button size="sm" variant="tertiary" onPress={remove}>
-                  Retirer
+                  {t.remove}
                 </Button>
               )}
               <Button size="sm" variant="primary" type="submit">
-                Appliquer
+                {t.apply}
               </Button>
             </div>
           </form>
@@ -264,6 +309,7 @@ export function RichTextInput(props: RichTextInputProps) {
 
 function RichTextEditor({ label, required, value, onChange, path }: RichTextInputProps) {
   const { errors, readOnly } = useDocumentEditor();
+  const t = text();
   const labelId = useId();
   const errorId = useId();
   const error = errors[pathKey(path)];
@@ -288,7 +334,7 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
           isAllowedUri: (url) => isSafeUrl(url),
         },
       }),
-      Placeholder.configure({ placeholder: 'Écrivez ici…' }),
+      Placeholder.configure({ placeholder: t.placeholder }),
     ],
     onUpdate: ({ editor: current }) => onChangeRef.current(current.isEmpty ? null : (current.getJSON() as RichTextDoc)),
   });
@@ -339,7 +385,7 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
       >
         {editor && state && (
           <Toolbar
-            aria-label={`Mise en forme : ${label}`}
+            aria-label={t.toolbar(label)}
             className="flex flex-wrap items-center gap-0.5 border-b border-[var(--separator)] px-1.5 py-1"
           >
             {BLOCK_FORMATS.map((format) => (
@@ -356,13 +402,13 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
             <LinkPopover editor={editor} isActive={state.link} />
             <ToolbarSeparator />
             <ActionButton
-              label="Annuler"
+              label={t.undo}
               icon={<Undo2 aria-hidden className={ICON} />}
               isDisabled={!state.canUndo}
               onPress={() => editor.chain().focus().undo().run()}
             />
             <ActionButton
-              label="Rétablir"
+              label={t.redo}
               icon={<Redo2 aria-hidden className={ICON} />}
               isDisabled={!state.canRedo}
               onPress={() => editor.chain().focus().redo().run()}

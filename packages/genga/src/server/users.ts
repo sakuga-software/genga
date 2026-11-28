@@ -4,6 +4,7 @@ import { isUuid } from '../uuid';
 import { audit, toPublicUser, type GengaAuth } from './auth';
 import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, isUniqueViolation, notFound } from './errors';
+import { text } from '../i18n/messages';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,14 +31,14 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
     assertManager(user);
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
     const name = typeof input.name === 'string' ? input.name.trim().slice(0, 120) : '';
-    if (!EMAIL_PATTERN.test(email)) throw badRequest('Adresse email invalide.');
-    if (!isRole(input.role)) throw badRequest('Rôle inconnu.');
+    if (!EMAIL_PATTERN.test(email)) throw badRequest(text('emailInvalid'));
+    if (!isRole(input.role)) throw badRequest(text('roleUnknown'));
     try {
       const { user: invited, token } = await auth.invite(email, name, input.role);
       await audit(ctx, user.id, 'user.invite', { detail: { userId: invited.id, role: invited.role } });
       return { user: invited, link: inviteUrl(token) };
     } catch (error) {
-      if (isUniqueViolation(error)) throw new GengaError(409, 'email_taken', 'Un compte existe déjà avec cet email.');
+      if (isUniqueViolation(error)) throw new GengaError(409, 'email_taken', text('emailTaken'));
       throw error;
     }
   }
@@ -48,8 +49,8 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
    */
   async function update(user: PublicUser, id: string, input: { role?: unknown; disabled?: unknown }) {
     assertManager(user);
-    if (!isUuid(id)) throw notFound('Utilisateur introuvable.');
-    if (input.role !== undefined && !isRole(input.role)) throw badRequest('Rôle inconnu.');
+    if (!isUuid(id)) throw notFound(text('userNotFound'));
+    if (input.role !== undefined && !isRole(input.role)) throw badRequest(text('roleUnknown'));
     const row = await sql.begin(async (tx) => {
       const locked = await tx<{ id: string; role: string; disabled_at: Date | null }[]>`
         SELECT id, role, disabled_at FROM genga_users
@@ -66,15 +67,15 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
         throw forbidden();
       }
       const target = locked.find((candidate) => candidate.id === id);
-      if (!target) throw notFound('Utilisateur introuvable.');
+      if (!target) throw notFound(text('userNotFound'));
       const demotes = input.role !== undefined && input.role !== 'admin' && target.role === 'admin';
       const disables = input.disabled === true && !target.disabled_at;
       if (id === user.id && (demotes || disables)) {
-        throw badRequest('Vous ne pouvez pas retirer vos propres droits.');
+        throw badRequest(text('cannotRemoveOwnRights'));
       }
       const activeAdmins = locked.filter((candidate) => candidate.role === 'admin' && !candidate.disabled_at).length;
       if ((demotes || disables) && target.role === 'admin' && !target.disabled_at && activeAdmins <= 1) {
-        throw badRequest('Il faut garder au moins un administrateur actif.');
+        throw badRequest(text('keepOneAdmin'));
       }
       if (input.role !== undefined) await tx`UPDATE genga_users SET role = ${input.role as string} WHERE id = ${id}`;
       if (typeof input.disabled === 'boolean') {
@@ -96,9 +97,9 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
 
   async function resetLink(user: PublicUser, id: string) {
     assertManager(user);
-    if (!isUuid(id)) throw notFound('Utilisateur introuvable.');
+    if (!isUuid(id)) throw notFound(text('userNotFound'));
     const [target] = await sql`SELECT id FROM genga_users WHERE id = ${id}`;
-    if (!target) throw notFound('Utilisateur introuvable.');
+    if (!target) throw notFound(text('userNotFound'));
     return { link: inviteUrl(await auth.resetLink(id)) };
   }
 

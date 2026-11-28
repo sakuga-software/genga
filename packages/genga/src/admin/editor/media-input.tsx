@@ -1,9 +1,35 @@
 import { useId, useState } from 'react';
 import { Button } from '@heroui/react';
 import { ImagePlus, X } from 'lucide-react';
+import { messages } from '../../i18n/admin';
 import { MediaPicker } from '../components/media-picker';
 import { MediaThumb } from '../components/media-thumb';
 import { pathKey, useEditor } from './editor-context';
+
+const text = messages({
+  en: {
+    notFound: 'Media not found',
+    empty: 'No media',
+    missingAlt: 'No alternative text: add it in the media library.',
+    replace: 'Replace',
+    choose: 'Choose',
+    remove: 'Remove',
+    replaceField: (label: string) => `Replace: ${label}`,
+    chooseField: (label: string) => `Choose: ${label}`,
+    removeField: (label: string) => `Remove: ${label}`,
+  },
+  fr: {
+    notFound: 'Média introuvable',
+    empty: 'Aucun média',
+    missingAlt: 'Sans texte alternatif : ajoutez-le dans la médiathèque.',
+    replace: 'Remplacer',
+    choose: 'Choisir',
+    remove: 'Retirer',
+    replaceField: (label) => `Remplacer : ${label}`,
+    chooseField: (label) => `Choisir : ${label}`,
+    removeField: (label) => `Retirer : ${label}`,
+  },
+});
 
 type MediaInputProps = {
   label: string;
@@ -16,6 +42,7 @@ type MediaInputProps = {
 
 export function MediaInput({ label, required, description, value, onChange, path }: MediaInputProps) {
   const { media, rememberMedia, errors, readOnly } = useEditor();
+  const t = text();
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const current = value ? media.get(value) : undefined;
@@ -40,9 +67,9 @@ export function MediaInput({ label, required, description, value, onChange, path
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm">{current?.filename ?? (value ? 'Média introuvable' : 'Aucun média')}</p>
+          <p className="truncate text-sm">{current?.filename ?? (value ? t.notFound : t.empty)}</p>
           {current && !current.alt && current.mime.startsWith('image/') && (
-            <p className="text-xs text-[var(--warning)]">Sans texte alternatif : ajoutez-le dans la médiathèque.</p>
+            <p className="text-xs text-[var(--warning)]">{t.missingAlt}</p>
           )}
           {description && <p className="text-xs text-[var(--muted)]">{description}</p>}
           {!readOnly && (
@@ -51,13 +78,13 @@ export function MediaInput({ label, required, description, value, onChange, path
                 size="sm"
                 variant="secondary"
                 onPress={() => setOpen(true)}
-                aria-label={`${current ? 'Remplacer' : 'Choisir'} : ${label}`}
+                aria-label={current ? t.replaceField(label) : t.chooseField(label)}
               >
-                {current ? 'Remplacer' : 'Choisir'}
+                {current ? t.replace : t.choose}
               </Button>
               {value && (
-                <Button size="sm" variant="ghost" onPress={() => onChange(null)} aria-label={`Retirer : ${label}`}>
-                  <X aria-hidden className="size-4" /> Retirer
+                <Button size="sm" variant="ghost" onPress={() => onChange(null)} aria-label={t.removeField(label)}>
+                  <X aria-hidden className="size-4" /> {t.remove}
                 </Button>
               )}
             </div>

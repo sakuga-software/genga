@@ -6,6 +6,7 @@ import type { PublicUser } from '../types';
 import type { GengaContext } from './context';
 import { badRequest, GengaError } from './errors';
 import { RateLimiter } from './rate-limit';
+import { text } from '../i18n/messages';
 
 const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60_000;
@@ -95,9 +96,9 @@ export function hashToken(token: string): string {
 
 export function checkPassword(password: unknown): string {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    throw badRequest(`Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`);
+    throw badRequest(text('passwordTooShort', MIN_PASSWORD_LENGTH));
   }
-  if (password.length > 256) throw badRequest('Le mot de passe est trop long.');
+  if (password.length > 256) throw badRequest(text('passwordTooLong'));
   return password;
 }
 
@@ -148,7 +149,7 @@ function sleep(ms: number) {
 }
 
 function rateLimited() {
-  return new GengaError(429, 'rate_limited', 'Trop de tentatives. Réessayez dans quelques minutes.');
+  return new GengaError(429, 'rate_limited', text('tooManyAttempts'));
 }
 
 export function createAuth(ctx: GengaContext) {
@@ -219,7 +220,7 @@ export function createAuth(ctx: GengaContext) {
       row?.password_hash ?? (await dummyHash),
     );
     if (!row || !valid || row.disabled_at || !row.password_hash) {
-      throw new GengaError(401, 'invalid_credentials', 'Email ou mot de passe incorrect.');
+      throw new GengaError(401, 'invalid_credentials', text('invalidCredentials'));
     }
     pairLimiter.reset(pair);
     emailLimiter.release(email);
@@ -301,7 +302,7 @@ export function createAuth(ctx: GengaContext) {
     setupLimiter.hit(ip);
     const password = checkPassword(input.password);
     const name = typeof input.name === 'string' ? input.name.trim().slice(0, 120) : '';
-    if (!(await findToken(token))) throw new GengaError(410, 'token_invalid', 'Ce lien a expiré ou a déjà servi.');
+    if (!(await findToken(token))) throw new GengaError(410, 'token_invalid', text('linkInvalid'));
     const passwordHash = await hashPassword(password);
     const { userId, cookie } = await ctx.sql.begin(async (tx) => {
       const [row] = await tx<TokenRow[]>`
@@ -309,7 +310,7 @@ export function createAuth(ctx: GengaContext) {
         WHERE token_hash = ${hashToken(token)} AND used_at IS NULL AND expires_at > now()
         FOR UPDATE
       `;
-      if (!row) throw new GengaError(410, 'token_invalid', 'Ce lien a expiré ou a déjà servi.');
+      if (!row) throw new GengaError(410, 'token_invalid', text('linkInvalid'));
       await tx`UPDATE genga_tokens SET used_at = now() WHERE id = ${row.id}`;
       if (row.kind === 'invite' && row.user_id) {
         await tx`
@@ -322,9 +323,9 @@ export function createAuth(ctx: GengaContext) {
       const [{ count }] = await tx<{ count: number }[]>`
         SELECT count(*)::int AS count FROM genga_users WHERE role = 'admin' AND disabled_at IS NULL
       `;
-      if (count > 0) throw new GengaError(410, 'token_invalid', 'Un administrateur existe déjà.');
+      if (count > 0) throw new GengaError(410, 'token_invalid', text('adminExists'));
       const email = (row.email ?? (typeof input.email === 'string' ? input.email : '')).trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest('Adresse email invalide.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest(text('emailInvalid'));
       const [user] = await tx<{ id: string }[]>`
         INSERT INTO genga_users (email, name, password_hash, role)
         VALUES (${email}, ${name}, ${passwordHash}, 'admin') RETURNING id

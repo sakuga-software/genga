@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import { RouterProvider } from 'react-aria-components';
 import { Link, useHref, useLocation, useNavigate } from 'react-router';
-import { ROLE_LABELS } from '../../access';
 import type { AppLayoutData } from '../../types';
 import { CommandPalette } from './command-palette';
 import { adminPath, setAdminPath } from '../../client/admin-path';
 import { useBrowserValue } from '../ui/use-browser-value';
+import { messages, setConfiguredLocale } from '../../i18n/admin';
+import { LocaleMenu } from '../components/locale-menu';
+import { labels } from '../labels';
 
 const AdminLayoutContext = createContext<AppLayoutData | null>(null);
 const COLLAPSED_KEY = 'genga:sidebar-collapsed';
@@ -48,25 +50,71 @@ function initials(name: string, email: string) {
     .join('');
 }
 
+const text = messages({
+  en: {
+    dashboard: 'Dashboard',
+    content: 'Content',
+    media: 'Media',
+    users: 'Users',
+    tokens: 'Access tokens',
+    settings: 'Settings',
+    brandHome: 'Genga, dashboard',
+    signOut: 'Sign out',
+    skipToContent: 'Skip to content',
+    sidebar: 'Sidebar',
+    menu: 'Menu',
+    closeMenu: 'Close the menu',
+    openMenu: 'Open the menu',
+    expandMenu: 'Expand the menu',
+    collapseMenu: 'Collapse the menu',
+    search: 'Search',
+    viewSite: 'View the site',
+    newTab: '(new tab)',
+    authorMode: 'Author mode',
+  },
+  fr: {
+    dashboard: 'Tableau de bord',
+    content: 'Contenu',
+    media: 'Médias',
+    users: 'Utilisateurs',
+    tokens: 'Jetons d’accès',
+    settings: 'Réglages',
+    brandHome: 'Genga, tableau de bord',
+    signOut: 'Se déconnecter',
+    skipToContent: 'Aller au contenu',
+    sidebar: 'Menu latéral',
+    menu: 'Menu',
+    closeMenu: 'Fermer le menu',
+    openMenu: 'Ouvrir le menu',
+    expandMenu: 'Déplier le menu',
+    collapseMenu: 'Replier le menu',
+    search: 'Rechercher',
+    viewSite: 'Voir le site',
+    newTab: '(nouvel onglet)',
+    authorMode: 'Mode auteur',
+  },
+});
+
 function navGroups(data: AppLayoutData): NavGroup[] {
+  const t = text();
   const groups: NavGroup[] = [
-    { label: null, items: [{ href: adminPath(), label: 'Tableau de bord', icon: LayoutDashboard }] },
+    { label: null, items: [{ href: adminPath(), label: t.dashboard, icon: LayoutDashboard }] },
     {
-      label: 'Contenu',
+      label: t.content,
       items: [
         ...data.collections.map((collection) => ({
           href: `${adminPath()}/collections/${collection.name}`,
           label: collection.label,
           icon: FileText,
         })),
-        { href: adminPath('/media'), label: 'Médias', icon: Image },
+        { href: adminPath('/media'), label: t.media, icon: Image },
       ],
     },
   ];
   const settings: NavItem[] = [];
-  if (data.canManageUsers) settings.push({ href: adminPath('/users'), label: 'Utilisateurs', icon: Users });
-  settings.push({ href: adminPath('/tokens'), label: 'Jetons d’accès', icon: KeyRound });
-  groups.push({ label: 'Réglages', items: settings });
+  if (data.canManageUsers) settings.push({ href: adminPath('/users'), label: t.users, icon: Users });
+  settings.push({ href: adminPath('/tokens'), label: t.tokens, icon: KeyRound });
+  groups.push({ label: t.settings, items: settings });
   return groups;
 }
 
@@ -91,7 +139,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
     <Link
       to={adminPath()}
       className="flex items-center gap-2 rounded-lg px-2 py-1"
-      aria-label={collapsed ? 'Genga, tableau de bord' : undefined}
+      aria-label={collapsed ? text().brandHome : undefined}
     >
       <span
         aria-hidden
@@ -170,27 +218,30 @@ function SidebarNav({
 function UserFooter({ data, collapsed }: { data: AppLayoutData; collapsed: boolean }) {
   const name = data.user.name || data.user.email;
   return (
-    <div
-      className={`flex items-center gap-3 border-t border-[var(--separator)] px-3 py-3 ${collapsed ? 'flex-col' : ''}`}
-    >
-      <Avatar size="sm" aria-label={name}>
-        <Avatar.Fallback>{initials(data.user.name, data.user.email)}</Avatar.Fallback>
-      </Avatar>
-      {!collapsed && (
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{name}</p>
-          <p className="truncate text-xs text-[var(--muted)]">{ROLE_LABELS[data.user.role]}</p>
-        </div>
-      )}
-      <form method="post" action={adminPath('/api/logout')}>
-        <Tooltip delay={300}>
-          <Button type="submit" isIconOnly size="sm" variant="ghost" aria-label="Se déconnecter">
-            <LogOut aria-hidden className="size-4" />
-          </Button>
-          <Tooltip.Content>Se déconnecter</Tooltip.Content>
-        </Tooltip>
-      </form>
-    </div>
+    <>
+      {!collapsed && <LocaleMenu className="px-3 pt-3" />}
+      <div
+        className={`flex items-center gap-3 border-t border-[var(--separator)] px-3 py-3 ${collapsed ? 'flex-col' : ''}`}
+      >
+        <Avatar size="sm" aria-label={name}>
+          <Avatar.Fallback>{initials(data.user.name, data.user.email)}</Avatar.Fallback>
+        </Avatar>
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{name}</p>
+            <p className="truncate text-xs text-[var(--muted)]">{labels().roles[data.user.role]}</p>
+          </div>
+        )}
+        <form method="post" action={adminPath('/api/logout')}>
+          <Tooltip delay={300}>
+            <Button type="submit" isIconOnly size="sm" variant="ghost" aria-label={text().signOut}>
+              <LogOut aria-hidden className="size-4" />
+            </Button>
+            <Tooltip.Content>{text().signOut}</Tooltip.Content>
+          </Tooltip>
+        </form>
+      </div>
+    </>
   );
 }
 
@@ -200,6 +251,8 @@ function UserFooter({ data, collapsed }: { data: AppLayoutData; collapsed: boole
  */
 export function AppShell({ data, children }: AppShellProps) {
   setAdminPath(data.adminPath);
+  setConfiguredLocale(data.locale);
+  const t = text();
   const navigate = useNavigate();
   const location = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -238,12 +291,12 @@ export function AppShell({ data, children }: AppShellProps) {
     <RouterProvider navigate={navigate} useHref={useHref}>
       <AdminLayoutContext.Provider value={data}>
         <a href="#genga-main" className="genga-skip-link">
-          Aller au contenu
+          {t.skipToContent}
         </a>
         <div className="flex h-dvh overflow-hidden">
           <aside
             id={SIDEBAR_ID}
-            aria-label="Menu latéral"
+            aria-label={t.sidebar}
             className={`hidden shrink-0 flex-col border-r border-[var(--separator)] bg-[var(--surface)] transition-[width] duration-200 md:flex ${
               collapsed ? 'w-16' : 'w-64'
             }`}
@@ -257,10 +310,10 @@ export function AppShell({ data, children }: AppShellProps) {
 
           <Drawer.Backdrop isOpen={drawerOpen} onOpenChange={setDrawerOpen}>
             <Drawer.Content placement="left" className="w-72 max-w-[85vw]">
-              <Drawer.Dialog aria-label="Menu" className="flex h-full flex-col p-0">
+              <Drawer.Dialog aria-label={t.menu} className="flex h-full flex-col p-0">
                 <div className="flex h-16 items-center justify-between px-3">
                   <Brand collapsed={false} />
-                  <Drawer.CloseTrigger aria-label="Fermer le menu" />
+                  <Drawer.CloseTrigger aria-label={t.closeMenu} />
                 </div>
                 <SidebarNav
                   groups={groups}
@@ -280,7 +333,7 @@ export function AppShell({ data, children }: AppShellProps) {
                 size="sm"
                 variant="ghost"
                 className="md:hidden"
-                aria-label="Ouvrir le menu"
+                aria-label={t.openMenu}
                 onPress={() => setDrawerOpen(true)}
               >
                 <MenuIcon aria-hidden className="size-4" />
@@ -291,7 +344,7 @@ export function AppShell({ data, children }: AppShellProps) {
                   size="sm"
                   variant="ghost"
                   className="hidden md:inline-flex"
-                  aria-label="Menu latéral"
+                  aria-label={t.sidebar}
                   aria-controls={SIDEBAR_ID}
                   aria-expanded={!collapsed}
                   aria-keyshortcuts="Meta+B Control+B"
@@ -303,7 +356,7 @@ export function AppShell({ data, children }: AppShellProps) {
                     <PanelLeftClose aria-hidden className="size-4" />
                   )}
                 </Button>
-                <Tooltip.Content>{collapsed ? 'Déplier le menu' : 'Replier le menu'} (⌘B)</Tooltip.Content>
+                <Tooltip.Content>{collapsed ? t.expandMenu : t.collapseMenu} (⌘B)</Tooltip.Content>
               </Tooltip>
               <span className="flex-1" />
               <Button
@@ -313,7 +366,7 @@ export function AppShell({ data, children }: AppShellProps) {
                 aria-keyshortcuts="Meta+K Control+K"
               >
                 <Search aria-hidden className="size-4" />
-                <span>Rechercher</span>
+                <span>{t.search}</span>
                 <Kbd className="ml-2 hidden sm:inline-flex">⌘K</Kbd>
               </Button>
               {data.siteLink && (
@@ -323,16 +376,16 @@ export function AppShell({ data, children }: AppShellProps) {
                   rel="noopener noreferrer"
                   className="ml-1 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
                 >
-                  <span className="hidden sm:inline">Voir le site</span>
+                  <span className="hidden sm:inline">{t.viewSite}</span>
                   <ExternalLink aria-hidden className="size-3.5" />
                   <span className="sr-only">
-                    <span className="sm:hidden">Voir le site</span> (nouvel onglet)
+                    <span className="sm:hidden">{t.viewSite}</span> {t.newTab}
                   </span>
                 </a>
               )}
               {data.user.role === 'author' && (
                 <Chip size="sm" variant="soft" color="warning" className="ml-1">
-                  Mode auteur
+                  {t.authorMode}
                 </Chip>
               )}
             </header>

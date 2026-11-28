@@ -3,16 +3,77 @@ import { Button, Description, Input, Label, Popover, TextField } from '@heroui/r
 import { CalendarClock, CircleAlert } from 'lucide-react';
 import { ApiError, apiRequest } from '../../client/api';
 import type { DocumentSchedule, ScheduleAction } from '../../types';
+import { messages } from '../../i18n/admin';
 import { formatDateTime } from '../components/format';
 
-const ACTION_LABELS: Record<ScheduleAction, { field: string; planned: string; failed: string }> = {
-  publish: { field: 'Publier le', planned: 'Publication prévue le', failed: 'La publication programmée a échoué' },
-  unpublish: {
-    field: 'Dépublier le',
-    planned: 'Dépublication prévue le',
-    failed: 'La dépublication programmée a échoué',
+const text = messages<{
+  actions: Record<
+    ScheduleAction,
+    { field: string; planned: (date: string) => string; failed: (error: string) => string }
+  >;
+  incompleteDate: string;
+  futureDate: string;
+  saved: string;
+  cleared: string;
+  saveFailed: string;
+  schedule: string;
+  scheduleWithDates: string;
+  dialog: string;
+  publishHint: string;
+  clearAll: string;
+  save: string;
+}>({
+  en: {
+    actions: {
+      publish: {
+        field: 'Publish on',
+        planned: (date) => `Publish planned on ${date}`,
+        failed: (error) => `The scheduled publish failed: ${error}`,
+      },
+      unpublish: {
+        field: 'Unpublish on',
+        planned: (date) => `Unpublish planned on ${date}`,
+        failed: (error) => `The scheduled unpublish failed: ${error}`,
+      },
+    },
+    incompleteDate: 'This date is incomplete.',
+    futureDate: 'Choose a date in the future.',
+    saved: 'Schedule saved.',
+    cleared: 'Schedule canceled.',
+    saveFailed: 'Could not save the schedule.',
+    schedule: 'Schedule',
+    scheduleWithDates: 'Schedule (dates saved)',
+    dialog: 'Schedule the publish',
+    publishHint: 'The draft as of this date gets published.',
+    clearAll: 'Cancel all',
+    save: 'Save',
   },
-};
+  fr: {
+    actions: {
+      publish: {
+        field: 'Publier le',
+        planned: (date) => `Publication prévue le ${date}`,
+        failed: (error) => `La publication programmée a échoué : ${error}`,
+      },
+      unpublish: {
+        field: 'Dépublier le',
+        planned: (date) => `Dépublication prévue le ${date}`,
+        failed: (error) => `La dépublication programmée a échoué : ${error}`,
+      },
+    },
+    incompleteDate: 'Cette date est incomplète.',
+    futureDate: 'Choisissez une date dans le futur.',
+    saved: 'Programmation enregistrée.',
+    cleared: 'Programmation annulée.',
+    saveFailed: 'La programmation n’a pas pu être enregistrée.',
+    schedule: 'Programmer',
+    scheduleWithDates: 'Programmer (dates enregistrées)',
+    dialog: 'Programmer la publication',
+    publishHint: 'Le brouillon de cette date sera publié.',
+    clearAll: 'Tout annuler',
+    save: 'Enregistrer',
+  },
+});
 
 const ACTIONS: ScheduleAction[] = ['publish', 'unpublish'];
 
@@ -37,6 +98,7 @@ function hasSchedule(schedule: DocumentSchedule) {
 
 /** The planned dates and the errors of a failed run, under the title of the editor. */
 export function ScheduleSummary({ schedule }: { schedule: DocumentSchedule }) {
+  const t = text();
   return ACTIONS.map((action) => {
     const entry = schedule[action];
     if (!entry) return null;
@@ -44,14 +106,14 @@ export function ScheduleSummary({ schedule }: { schedule: DocumentSchedule }) {
       return (
         <span key={action} className="inline-flex items-center gap-1 text-xs text-[var(--danger)]">
           <CircleAlert aria-hidden className="size-3.5" />
-          {ACTION_LABELS[action].failed} : {entry.error}
+          {t.actions[action].failed(entry.error ?? '')}
         </span>
       );
     }
     return (
       <span key={action} className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
         <CalendarClock aria-hidden className="size-3.5" />
-        {ACTION_LABELS[action].planned} {formatDateTime(entry.at)}
+        {t.actions[action].planned(formatDateTime(entry.at))}
       </span>
     );
   });
@@ -65,6 +127,7 @@ type ScheduleControlProps = {
 
 /** Sets or clears the dates of a scheduled publish and unpublish. */
 export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleControlProps) {
+  const t = text();
   const [isOpen, setOpen] = useState(false);
   const [values, setValues] = useState<Record<ScheduleAction, string>>({ publish: '', unpublish: '' });
   const [initial, setInitial] = useState<Record<ScheduleAction, string>>({ publish: '', unpublish: '' });
@@ -88,11 +151,11 @@ export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleContr
       if (next[action] === initial[action]) continue;
       const value = fromLocalInput(next[action]);
       if (value === undefined) {
-        setError('Cette date est incomplète.');
+        setError(t.incompleteDate);
         return;
       }
       if (value && new Date(value).getTime() <= Date.now()) {
-        setError('Choisissez une date dans le futur.');
+        setError(t.futureDate);
         return;
       }
       body[`${action}At`] = value;
@@ -108,9 +171,9 @@ export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleContr
         json: body,
       });
       setOpen(false);
-      onSaved(result.schedule, hasSchedule(result.schedule) ? 'Programmation enregistrée.' : 'Programmation annulée.');
+      onSaved(result.schedule, hasSchedule(result.schedule) ? t.saved : t.cleared);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'La programmation n’a pas pu être enregistrée.');
+      setError(caught instanceof ApiError ? caught.message : t.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -118,16 +181,12 @@ export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleContr
 
   return (
     <Popover isOpen={isOpen} onOpenChange={open}>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={hasSchedule(schedule) ? 'Programmer (dates enregistrées)' : 'Programmer'}
-      >
-        <CalendarClock aria-hidden className="size-4" /> Programmer
+      <Button variant="ghost" size="sm" aria-label={hasSchedule(schedule) ? t.scheduleWithDates : t.schedule}>
+        <CalendarClock aria-hidden className="size-4" /> {t.schedule}
         {hasSchedule(schedule) && <span aria-hidden className="size-1.5 rounded-full bg-[var(--accent)]" />}
       </Button>
       <Popover.Content placement="bottom end" className="w-80">
-        <Popover.Dialog aria-label="Programmer la publication">
+        <Popover.Dialog aria-label={t.dialog}>
           <form
             className="flex flex-col gap-3 p-1"
             onSubmit={(event) => {
@@ -146,9 +205,9 @@ export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleContr
                 }}
                 fullWidth
               >
-                <Label>{ACTION_LABELS[action].field}</Label>
+                <Label>{t.actions[action].field}</Label>
                 <Input type="datetime-local" />
-                {action === 'publish' && <Description>Le brouillon de cette date sera publié.</Description>}
+                {action === 'publish' && <Description>{t.publishHint}</Description>}
               </TextField>
             ))}
             {error && (
@@ -164,11 +223,11 @@ export function ScheduleControl({ documentId, schedule, onSaved }: ScheduleContr
                   isDisabled={busy}
                   onPress={() => void save({ publish: '', unpublish: '' })}
                 >
-                  Tout annuler
+                  {t.clearAll}
                 </Button>
               )}
               <Button size="sm" variant="primary" type="submit" isPending={busy}>
-                Enregistrer
+                {t.save}
               </Button>
             </div>
           </form>

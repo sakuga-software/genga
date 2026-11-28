@@ -246,7 +246,7 @@ describe('MCP server', () => {
         data: { title: 'x', body: [{ _type: 'unknown-block' }] },
       });
       expect(result.isError).toBe(true);
-      expect(text(result)).toContain('Bloc inconnu');
+      expect(text(result)).toContain('Unknown block');
       expect(text(result)).toContain('"path":["body",0,"_type"]');
     });
 
@@ -300,7 +300,7 @@ describe('MCP server', () => {
       const byId = await call(client, 'get_document', { id: other.id });
       expect(byId.isError).toBe(true);
       const bySlug = await call(client, 'get_document', { collection: 'journal', slug: 'editor-draft' });
-      expect(text(bySlug)).toContain('Document introuvable');
+      expect(text(bySlug)).toContain('Document not found');
       const update = await call(client, 'update_draft', { id: other.id, draftRev: 1, data: { title: 'Hacked' } });
       expect(update.isError).toBe(true);
       const replace = await call(client, 'update_draft', {

@@ -9,6 +9,50 @@ import { MediaThumb } from '../components/media-thumb';
 import { MediaUpload } from '../components/media-upload';
 import { PageHeader } from '../components/page-header';
 import { EmptyState } from '../ui/empty-state';
+import { messages } from '../../i18n/admin';
+
+const text = messages({
+  en: {
+    altSaved: 'Alt text saved',
+    saveFailed: 'Could not save.',
+    deleted: 'Media deleted',
+    deleteFailed: 'Could not delete.',
+    title: 'Media',
+    fileCount: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
+    emptyTitle: 'The media library is empty',
+    emptyDescription: 'Uploaded images show here.',
+    files: 'Files',
+    noAlt: 'No alt text',
+    details: 'Media details',
+    close: 'Close',
+    addedOn: (date: string) => `added on ${date}`,
+    altText: 'Alt text',
+    altDescription: 'Describes the image for screen readers. Leave empty if the image is decorative.',
+    delete: 'Delete',
+    cancel: 'Cancel',
+    save: 'Save',
+  },
+  fr: {
+    altSaved: 'Texte alternatif enregistré',
+    saveFailed: 'Enregistrement impossible.',
+    deleted: 'Média supprimé',
+    deleteFailed: 'Suppression impossible.',
+    title: 'Médias',
+    fileCount: (n) => `${n} fichier${n > 1 ? 's' : ''}`,
+    emptyTitle: 'Médiathèque vide',
+    emptyDescription: 'Les images envoyées apparaissent ici.',
+    files: 'Fichiers',
+    noAlt: 'Sans texte alternatif',
+    details: 'Détails du média',
+    close: 'Fermer',
+    addedOn: (date) => `ajouté le ${date}`,
+    altText: 'Texte alternatif',
+    altDescription: 'Décrit l’image pour les lecteurs d’écran. Laissez vide si l’image est décorative.',
+    delete: 'Supprimer',
+    cancel: 'Annuler',
+    save: 'Enregistrer',
+  },
+});
 
 export function MediaPage() {
   const { media, canDelete, canUpload } = useLoaderData() as MediaPageData;
@@ -18,6 +62,7 @@ export function MediaPage() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = text();
 
   function open(item: MediaItem) {
     setSelected(item);
@@ -30,11 +75,11 @@ export function MediaPage() {
     setSaving(true);
     try {
       await apiRequest(`media/${selected.id}`, { method: 'PATCH', json: { alt } });
-      toast.success('Texte alternatif enregistré');
+      toast.success(t.altSaved);
       setSelected(null);
       revalidator.revalidate();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Enregistrement impossible.');
+      setError(caught instanceof ApiError ? caught.message : t.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -46,11 +91,11 @@ export function MediaPage() {
     setError(null);
     try {
       await apiRequest(`media/${selected.id}`, { method: 'DELETE' });
-      toast('Média supprimé');
+      toast(t.deleted);
       setSelected(null);
       revalidator.revalidate();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Suppression impossible.');
+      setError(caught instanceof ApiError ? caught.message : t.deleteFailed);
     } finally {
       setDeleting(false);
     }
@@ -58,20 +103,16 @@ export function MediaPage() {
 
   return (
     <div className="p-6 md:p-10">
-      <PageHeader title="Médias" description={`${media.length} fichier${media.length > 1 ? 's' : ''}`} />
+      <PageHeader title={t.title} description={t.fileCount(media.length)} />
       {canUpload && (
         <div className="mb-8">
           <MediaUpload onUploaded={() => revalidator.revalidate()} />
         </div>
       )}
       {media.length === 0 ? (
-        <EmptyState
-          icon={<Image className="size-5" />}
-          title="Médiathèque vide"
-          description="Les images envoyées apparaissent ici."
-        />
+        <EmptyState icon={<Image className="size-5" />} title={t.emptyTitle} description={t.emptyDescription} />
       ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label="Fichiers">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-label={t.files}>
           {media.map((item) => (
             <li key={item.id}>
               <button
@@ -87,7 +128,7 @@ export function MediaPage() {
                     {formatBytes(item.size)}
                   </span>
                   {!item.alt && item.mime.startsWith('image/') && (
-                    <span className="block text-xs text-[var(--warning)]">Sans texte alternatif</span>
+                    <span className="block text-xs text-[var(--warning)]">{t.noAlt}</span>
                   )}
                 </span>
               </button>
@@ -98,8 +139,8 @@ export function MediaPage() {
 
       <Modal.Backdrop isOpen={selected !== null} onOpenChange={(isOpen) => !isOpen && setSelected(null)}>
         <Modal.Container size="md">
-          <Modal.Dialog aria-label="Détails du média">
-            <Modal.CloseTrigger aria-label="Fermer" />
+          <Modal.Dialog aria-label={t.details}>
+            <Modal.CloseTrigger aria-label={t.close} />
             <Modal.Header>
               <Modal.Heading className="genga-display truncate">{selected?.filename}</Modal.Heading>
             </Modal.Header>
@@ -108,14 +149,12 @@ export function MediaPage() {
                 <>
                   <MediaThumb media={selected} className="max-h-72 w-full rounded-lg object-contain" />
                   <p className="text-xs text-[var(--muted)]">
-                    {selected.mime} · {formatBytes(selected.size)} · ajouté le {formatDate(selected.createdAt)}
+                    {selected.mime} · {formatBytes(selected.size)} · {t.addedOn(formatDate(selected.createdAt))}
                   </p>
                   <TextField value={alt} onChange={setAlt} maxLength={500} fullWidth>
-                    <Label>Texte alternatif</Label>
+                    <Label>{t.altText}</Label>
                     <Input />
-                    <Description>
-                      Décrit l’image pour les lecteurs d’écran. Laissez vide si l’image est décorative.
-                    </Description>
+                    <Description>{t.altDescription}</Description>
                   </TextField>
                   {error && (
                     <Alert status="danger">
@@ -130,14 +169,14 @@ export function MediaPage() {
             <Modal.Footer>
               {canDelete && (
                 <Button variant="danger-soft" onPress={remove} isPending={deleting} className="mr-auto">
-                  Supprimer
+                  {t.delete}
                 </Button>
               )}
               <Button slot="close" variant="tertiary">
-                Annuler
+                {t.cancel}
               </Button>
               <Button variant="primary" onPress={saveAlt} isPending={saving}>
-                Enregistrer
+                {t.save}
               </Button>
             </Modal.Footer>
           </Modal.Dialog>

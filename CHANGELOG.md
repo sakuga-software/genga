@@ -25,6 +25,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   violation (`pnpm test:e2e:admin`).
 - `genga.getUser(request)`: the signed-in admin user of a request, for the site in embedded
   mode. See `docs/configuration.md#embedded-mode`.
+- The admin in English and French (GNG-12). English is the default; `adminLocale` (or
+  `GENGA_ADMIN_LOCALE` on the server image) sets the language of the config, and the language
+  menu of the admin app lets each person choose for their browser. Dates, times, numbers and
+  file sizes follow the language. The admin API translates its error and validation messages
+  with `Accept-Language`. See `docs/configuration.md#the-admin-language`.
+- `validate()` takes an optional `locale`. `GengaError` has `localized(locale)`.
 
 ### Deprecated
 
@@ -34,6 +40,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The admin is in English by default** (GNG-12). A site that wants the French admin of 0.3
+  sets `adminLocale: 'fr'` (or `GENGA_ADMIN_LOCALE=fr`). The deprecated route modules follow
+  this setting. The messages of `GengaError` (`error.message`), of MCP and of `validate()` are in
+  English; the admin API answers in the language of the request.
 - The admin is a prebuilt single-page app (GNG-27). `genga.handle` serves its HTML shell on
   every path under `adminPath`, and its hashed assets under `<adminPath>/_app/` with a cache of
   one year. The shell has no inline script, and reads the admin path from a meta tag, so

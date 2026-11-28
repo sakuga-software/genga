@@ -1,24 +1,38 @@
 import { data, redirect } from 'react-router';
 import { adminPath } from '../../client/admin-path';
+import { adminLocale, messages } from '../../i18n/admin';
 
-const NETWORK_ERROR = 'Connexion perdue. Vérifiez votre réseau.';
+const text = messages({
+  en: {
+    networkError: 'Connection lost. Check your network.',
+    error: (status: number) => `Error ${status}`,
+  },
+  fr: {
+    networkError: 'Connexion perdue. Vérifiez votre réseau.',
+    error: (status) => `Erreur ${status}`,
+  },
+});
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   try {
     return await fetch(`${adminPath()}/api/${path}`, {
       ...init,
       credentials: 'same-origin',
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': adminLocale(),
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      },
     });
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw data({ message: NETWORK_ERROR }, { status: 503 });
+    throw data({ message: text().networkError }, { status: 503 });
   }
 }
 
 async function messageOf(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
-  return typeof body?.message === 'string' ? body.message : `Erreur ${response.status}`;
+  return typeof body?.message === 'string' ? body.message : text().error(response.status);
 }
 
 function loginUrl(request: Request): string {
@@ -51,7 +65,7 @@ export async function send<T>(
   try {
     response = await call(path, { method: 'POST', body: JSON.stringify(body), signal: request.signal });
   } catch {
-    return { ok: false, error: NETWORK_ERROR, status: 503 };
+    return { ok: false, error: text().networkError, status: 503 };
   }
   if (session && response.status === 401) throw redirect(loginUrl(request));
   if (!response.ok) return { ok: false, error: await messageOf(response), status: response.status };

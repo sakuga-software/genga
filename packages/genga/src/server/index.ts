@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { blockSchemas, type GengaConfig } from '../config';
 import type { PublicUser } from '../types';
+import { normalizeLocale, type Locale } from '../i18n';
 import { createAdmin, createAdminViews } from './admin';
 import { createAdminApp } from './admin-app';
 import { createApiTokens } from './api-tokens';
@@ -51,6 +52,11 @@ export type GengaOptions = {
    * an object turns it on. The server image turns it on.
    */
   publicApi?: boolean | PublicApiOptions;
+  /**
+   * The language of the admin: `en` or `fr`. Each person can choose another one in the admin
+   * app. Default: `GENGA_ADMIN_LOCALE`, else `en`.
+   */
+  adminLocale?: Locale;
   /** Directory of the prebuilt admin app. Default: `dist/admin-app` of the `genga` package. */
   adminAssetsDir?: string;
   /**
@@ -170,6 +176,7 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     log,
     siteUrl: options.siteUrl.replace(/\/+$/, ''),
     adminPath: normalizeAdminPath(options.adminPath ?? process.env.GENGA_ADMIN_PATH),
+    adminLocale: normalizeLocale(options.adminLocale ?? process.env.GENGA_ADMIN_LOCALE, 'admin locale'),
     mediaPath: normalizeBasePath(options.mediaPath, DEFAULT_MEDIA_PATH, 'media path'),
     siteLink: options.siteLink === undefined ? '/' : options.siteLink,
     allowedOrigins,
