@@ -78,11 +78,19 @@ packages/genga/src/i18n/locales/
 - **Do not write in `fr/` or another target.** The translations go through
   [git8n](https://git8n.sakuga.dev): translators propose the texts in the editor, a reviewer
   publishes them, and each publication is a commit of the git8n GitHub App on this repository.
+- **To remove or rename a key**, change `en/` and remove or rename the same key in each target in
+  the same pull request: a target key that the source does not have fails the tests.
 - A key that a target does not hold yet shows in English: the admin never shows a key name.
 - `pnpm i18n:check` runs `git8n check`, as CI does: a file that does not parse, or a translation
-  that loses or adds a placeholder of its source, fails. A missing translation is a warning.
-- A new language needs a folder, a value of `Locale` in `src/i18n/index.ts`, and the language in
-  the git8n settings of the repository.
+  that loses or adds a placeholder of its source, fails. A missing translation is only a warning,
+  on purpose: a new English text must not block a pull request, and English shows until the
+  translation arrives.
+- git8n reads this repository with these settings (kept in git8n, not in the repository): the
+  locales folder `packages/genga/src/i18n/locales`, the languages `en` (the source, first) and
+  `fr`, the base branch `main`, and the publication mode `pull_request`.
+- A new language needs a folder, a value of `Locale` in `src/i18n/index.ts`, its files passed to
+  `messages()` in `src/i18n/admin.ts` and in each component (they import `fr/*.json` today), and
+  the language in the git8n settings.
 
 ## Conventions
 

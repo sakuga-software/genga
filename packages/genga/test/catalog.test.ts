@@ -30,11 +30,15 @@ describe('locale catalogs', () => {
     expect(catalog('en')('count', { count: 1234 })).toBe('1,234 files');
     expect(catalog('fr')('count', { count: 1234 })).toBe('1 234 fichiers');
     expect(formatMessage('{n, number}', 'fr', { n: 1.5 })).toBe('1,5');
+    expect(formatMessage('{size, number, ::.0} MB', 'en', { size: 2 })).toBe('2.0 MB');
+    expect(formatMessage('{size, number, ::.0} Mo', 'fr', { size: 1.25 })).toBe('1,3 Mo');
   });
 
   it('falls back to English for a key that a target does not hold, or holds empty', () => {
     expect(catalog('fr')('title')).toBe('Médias');
     expect(catalog('fr')('nested.hi', { name: 'Ada' })).toBe('Hello Ada');
+    const broken = createCatalog(source, { fr: { ...french, title: 'Médias {' } });
+    expect(broken('fr')('title')).toBe('Media');
     const sparse = createCatalog(source, { fr: {} });
     expect(sparse('fr')('nested.hi', { name: 'Ada' })).toBe('Hello Ada');
   });

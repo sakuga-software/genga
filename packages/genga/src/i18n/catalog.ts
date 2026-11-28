@@ -28,23 +28,28 @@ function lookup(tree: LocaleTree, key: string): string | undefined {
 
 const compiled = new Map<string, IntlMessageFormat>();
 
-/** Formats one ICU message. A message that does not parse gives its own text, never an exception. */
-export function formatMessage(message: string, locale: Locale, values?: MessageValues): string {
+/** Formats one ICU message, or gives null when it does not parse or lacks a value. */
+function tryFormat(message: string, locale: Locale, values?: MessageValues): string | null {
   const cacheKey = `${locale}\u0000${message}`;
   let format = compiled.get(cacheKey);
   if (!format) {
     try {
       format = new IntlMessageFormat(message, intlLocale(locale));
     } catch {
-      return message;
+      return null;
     }
     compiled.set(cacheKey, format);
   }
   try {
     return String(format.format(values as Record<string, string | number>));
   } catch {
-    return message;
+    return null;
   }
+}
+
+/** Formats one ICU message. A message that does not parse, or lacks a value, gives its own text. */
+export function formatMessage(message: string, locale: Locale, values?: MessageValues): string {
+  return tryFormat(message, locale, values) ?? message;
 }
 
 /**
@@ -62,7 +67,10 @@ export function createCatalog<T extends LocaleTree>(
       const target = locale === 'en' ? undefined : targets[locale];
       translate = (key, values) => {
         const translated = target ? lookup(target, key) : undefined;
-        if (translated) return formatMessage(translated, locale, values);
+        if (translated) {
+          const formatted = tryFormat(translated, locale, values);
+          if (formatted !== null) return formatted;
+        }
         return formatMessage(lookup(source, key) ?? key, 'en', values);
       };
       translators.set(locale, translate);

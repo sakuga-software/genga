@@ -190,7 +190,7 @@ function blocksSchema(allowed: string[] | undefined, mode: SchemaMode, blocks: B
         }
         context.addIssue({
           code: 'custom',
-          message: issueMessage('blockUnknown', { type: type || '—' }),
+          message: issueMessage('blockUnknown', { type: type || text('blockTypeMissing') }),
           path: [index, '_type'],
         });
         return;

@@ -79,5 +79,7 @@
   "addOneTag": "Ajoutez au moins une étiquette.",
   "blockUnknown": "Bloc inconnu : {type}",
   "untitled": "Sans titre",
-  "untitledSlug": "sans-titre"
+  "untitledSlug": "sans-titre",
+  "blockTypeMissing": "(vide)",
+  "tokenExpiryInvalid": "Date d'expiration invalide."
 }

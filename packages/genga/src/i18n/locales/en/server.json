@@ -79,5 +79,7 @@
   "addOneTag": "Add at least one tag.",
   "blockUnknown": "Unknown block: {type}",
   "untitled": "Untitled",
-  "untitledSlug": "untitled"
+  "untitledSlug": "untitled",
+  "blockTypeMissing": "(empty)",
+  "tokenExpiryInvalid": "The expiry date is not valid."
 }

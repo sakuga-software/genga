@@ -38,5 +38,5 @@ export function formatBytes(size: number) {
   const t = text();
   if (size < 1024) return t('bytes', { size });
   if (size < 1024 * 1024) return t('kilobytes', { size: Math.round(size / 1024) });
-  return t('megabytes', { size: Math.round((size / 1024 / 1024) * 10) / 10 });
+  return t('megabytes', { size: size / 1024 / 1024 });
 }

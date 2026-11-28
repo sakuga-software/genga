@@ -69,7 +69,7 @@ function checkScopes(value: unknown): ApiScope[] {
 function checkExpiry(value: unknown): Date | null {
   if (value === null || value === undefined || value === '') return null;
   const date = typeof value === 'string' ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) throw badRequest("Date d'expiration invalide.");
+  if (!date || Number.isNaN(date.getTime())) throw badRequest(text('tokenExpiryInvalid'));
   if (date.getTime() <= Date.now()) throw badRequest(text('tokenExpiryInPast'));
   if (date.getTime() > Date.now() + MAX_LIFETIME_MS) throw badRequest(text('tokenExpiryTooFar'));
   return date;

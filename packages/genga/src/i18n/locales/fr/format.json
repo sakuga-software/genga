@@ -1,5 +1,5 @@
 {
   "bytes": "{size, number} o",
   "kilobytes": "{size, number} Ko",
-  "megabytes": "{size, number} Mo"
+  "megabytes": "{size, number, ::.0} Mo"
 }
