@@ -84,6 +84,7 @@ The images are for `linux/amd64` and `linux/arm64`, with provenance and SBOM att
 | `GENGA_CONFIG`           | `/config/genga.config.json`, then `.mjs` | The [config file](#the-config-file).                                                                                                     |
 | `GENGA_PUBLIC_URL`       | `http://localhost:$PORT`                 | The origin of this server, as browsers see it. Media URLs and setup links start with it. With `https`, the session cookie is `Secure`.   |
 | `GENGA_ADMIN_PATH`       | `/admin`                                 | The admin path, one segment. The admin API is under `<path>/api`.                                                                        |
+| `GENGA_ADMIN_LOCALE`     | `en`                                     | The language of the admin: `en` or `fr`. Each person can choose another one in the admin.                                                |
 | `GENGA_MEDIA_DIR`        | `/data/media`                            | The media directory.                                                                                                                     |
 | `GENGA_CORS_ORIGINS`     | none                                     | Comma-separated origins that can read the public API from a browser, or `*`.                                                             |
 | `GENGA_PREVIEW_ORIGINS`  | none                                     | Comma-separated origins of the preview pages. Each `previewUrl` on another origin must be in this list.                                  |

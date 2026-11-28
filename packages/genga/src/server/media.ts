@@ -12,6 +12,7 @@ import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, notFound } from './errors';
 import { DEFAULT_MEDIA_PATH } from '../paths';
 import { mediaEvent } from './events';
+import { render, text as localText } from '../i18n/messages';
 
 export const ALLOWED_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -145,8 +146,8 @@ export function createMedia(ctx: GengaContext) {
 
   async function upload(user: PublicUser, file: File, alt = ''): Promise<{ media: MediaItem; deduplicated: boolean }> {
     if (!can(user, 'media.upload')) throw forbidden();
-    if (!(file instanceof Blob)) throw badRequest('Aucun fichier reçu.');
-    if (file.size === 0) throw badRequest('Le fichier est vide.');
+    if (!(file instanceof Blob)) throw badRequest(localText('noFile'));
+    if (file.size === 0) throw badRequest(localText('emptyFile'));
     if (file.size > ctx.maxUploadBytes) {
       throw new GengaError(
         413,
@@ -158,11 +159,7 @@ export function createMedia(ctx: GengaContext) {
     const detected = await fileTypeFromBuffer(input);
     const extension = detected ? ALLOWED_MIME[detected.mime] : undefined;
     if (!detected || !extension) {
-      throw new GengaError(
-        415,
-        'unsupported_type',
-        'Type de fichier refusé. Formats acceptés : JPEG, PNG, WebP, AVIF, GIF, PDF.',
-      );
+      throw new GengaError(415, 'unsupported_type', localText('fileTypeRefused'));
     }
     const hash = createHash('sha256').update(input).digest('hex');
     const existing = await sql.begin(async (tx) => {
@@ -183,7 +180,7 @@ export function createMedia(ctx: GengaContext) {
         processed = await processImage(input, detected.mime);
       } catch (error) {
         ctx.log.warn('[genga] Image processing failed:', error);
-        throw new GengaError(415, 'unsupported_type', "Cette image n'a pas pu être lue.");
+        throw new GengaError(415, 'unsupported_type', localText('imageUnreadable'));
       }
       body = processed.original;
       width = processed.width;
@@ -221,15 +218,15 @@ export function createMedia(ctx: GengaContext) {
 
   async function updateAlt(user: PublicUser, id: string, alt: unknown): Promise<MediaItem> {
     if (!can(user, 'media.upload')) throw forbidden();
-    if (!isUuid(id)) throw notFound('Média introuvable.');
+    if (!isUuid(id)) throw notFound(localText('mediaNotFound'));
     const text = typeof alt === 'string' ? alt.trim().slice(0, 500) : '';
     const [current] = await sql<MediaRow[]>`SELECT created_by FROM genga_media WHERE id = ${id}`;
-    if (!current) throw notFound('Média introuvable.');
+    if (!current) throw notFound(localText('mediaNotFound'));
     // The alt text shows on every published page that uses the media.
     if (current.created_by !== user.id && !canPublishSomewhere(user)) throw forbidden();
     const { row, events } = await sql.begin(async (tx) => {
       const [row] = await tx<MediaRow[]>`UPDATE genga_media SET alt = ${text} WHERE id = ${id} RETURNING *`;
-      if (!row) throw notFound('Média introuvable.');
+      if (!row) throw notFound(localText('mediaNotFound'));
       const events = [mediaEvent('media.updated', new Date().toISOString())];
       await ctx.events.record(tx, events);
       return { row, events };
@@ -258,7 +255,7 @@ export function createMedia(ctx: GengaContext) {
       return {
         id: row.id,
         collection: row.collection,
-        title: typeof title === 'string' && title ? title : 'Sans titre',
+        title: typeof title === 'string' && title ? title : render(localText('untitled'), ctx.adminLocale),
       };
     });
   }
@@ -266,19 +263,21 @@ export function createMedia(ctx: GengaContext) {
   /** The media row stays locked while the references are checked, so a publish cannot add one in between. */
   async function remove(user: PublicUser, id: string) {
     if (!can(user, 'media.delete')) throw forbidden();
-    if (!isUuid(id)) throw notFound('Média introuvable.');
+    if (!isUuid(id)) throw notFound(localText('mediaNotFound'));
     const deleted = mediaEvent('media.deleted', new Date().toISOString());
     const row = await sql.begin(async (tx) => {
       const [row] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE id = ${id} FOR UPDATE`;
-      if (!row) throw notFound('Média introuvable.');
+      if (!row) throw notFound(localText('mediaNotFound'));
       await lockHash(tx, row.hash);
       const used = await references(id, tx);
       if (used.length) {
         throw new GengaError(
           409,
           'media_in_use',
-          `Ce média est utilisé par : ${used.map((doc) => doc.title).join(', ')}. Retirez-le de ces documents avant de le supprimer.`,
-          { documents: used },
+          localText('mediaInUse', { titles: used.map((doc) => doc.title).join(', ') }),
+          {
+            documents: used,
+          },
         );
       }
       await tx`DELETE FROM genga_media WHERE id = ${id}`;

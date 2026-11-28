@@ -1,0 +1,15 @@
+{
+  "greeting": "Bonjour",
+  "greetingWithName": "Bonjour, {firstName}",
+  "description": "Ce qui se passe sur le site.",
+  "keyFigures": "Chiffres clés",
+  "livePages": "Pages en ligne",
+  "toPublish": "À publier",
+  "media": "Médias",
+  "recentlyUpdated": "Modifié récemment",
+  "nothingYet": "Rien pour l’instant",
+  "createFirst": "Créez un premier document.",
+  "collections": "Collections",
+  "collectionCounts": "{live, number} en ligne · {drafts, plural, one {# brouillon} many {# brouillons} other {# brouillons}}",
+  "changedCount": "{n, plural, one {# modifié} many {# modifiés} other {# modifiés}}"
+}

@@ -1,0 +1,25 @@
+{
+  "actions": {
+    "publish": {
+      "field": "Publier le",
+      "planned": "Publication prévue le {date}",
+      "failed": "La publication programmée a échoué : {error}"
+    },
+    "unpublish": {
+      "field": "Dépublier le",
+      "planned": "Dépublication prévue le {date}",
+      "failed": "La dépublication programmée a échoué : {error}"
+    }
+  },
+  "incompleteDate": "Cette date est incomplète.",
+  "futureDate": "Choisissez une date dans le futur.",
+  "saved": "Programmation enregistrée.",
+  "cleared": "Programmation annulée.",
+  "saveFailed": "La programmation n’a pas pu être enregistrée.",
+  "schedule": "Programmer",
+  "scheduleWithDates": "Programmer (dates enregistrées)",
+  "dialog": "Programmer la publication",
+  "publishHint": "Le brouillon de cette date sera publié.",
+  "clearAll": "Tout annuler",
+  "save": "Enregistrer"
+}

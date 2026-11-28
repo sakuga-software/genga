@@ -13,6 +13,8 @@ import { isAllowedOrigin } from './origin';
 import type { GengaOAuth } from './oauth';
 import { loadRelationResolver, relationOptions } from './relations';
 import type { GengaUsers } from './users';
+import { render, text } from '../i18n/messages';
+import { DEFAULT_LOCALE, localeFromHeader, type Locale } from '../i18n';
 
 export const ADMIN_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
@@ -27,16 +29,22 @@ export function json(body: unknown, status = 200, headers?: HeadersInit) {
   return new Response(JSON.stringify(body), { status, headers: result });
 }
 
-export function errorResponse(error: unknown, log: GengaContext['log']) {
+/** The language of the messages of an admin API answer: `Accept-Language`, else the admin locale. */
+export function requestLocale(request: Request, ctx: Pick<GengaContext, 'adminLocale'>): Locale {
+  return localeFromHeader(request.headers.get('accept-language'), ctx.adminLocale);
+}
+
+export function errorResponse(error: unknown, log: GengaContext['log'], locale: Locale = DEFAULT_LOCALE) {
   if (error instanceof GengaError) {
-    return json({ error: error.code, message: error.message, details: error.details ?? null }, error.status);
+    const body = { error: error.code, message: error.localized(locale), details: error.localizedDetails(locale) };
+    return json(body, error.status);
   }
   log.error('[genga] Unexpected error:', error);
-  return json({ error: 'internal', message: 'Erreur interne. Réessayez.' }, 500);
+  return json({ error: 'internal', message: render(text('internal'), locale) }, 500);
 }
 
 function revision(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value)) throw badRequest('draftRev manquant.');
+  if (typeof value !== 'number' || !Number.isInteger(value)) throw badRequest(text('draftRevMissing'));
   return value;
 }
 
@@ -89,33 +97,33 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
     if (name === 'media' && !id) return json(await views.media(user));
     if (name === 'users' && !id) return json(await views.users(user));
     if (name === 'tokens' && !id) return json(await views.tokens(user));
-    throw notFound('Route API inconnue.');
+    throw notFound(text('unknownApiRoute'));
   }
 
   /**
    * The consent screen of an MCP client, for the admin app. It is not under `api/oauth`: that path
    * answers without the session and the origin check. The query string is the authorization request.
    */
-  async function consentRoute(request: Request, user: PublicUser): Promise<Response> {
-    if (!views.hasOAuth) throw notFound('Introuvable.');
+  async function consentRoute(request: Request, user: PublicUser, locale: Locale): Promise<Response> {
+    if (!views.hasOAuth) throw notFound();
     const query = new URL(request.url).search.slice(1);
     const method = request.method.toUpperCase();
-    if (method === 'GET') return json(await views.consent(user, query));
+    if (method === 'GET') return json(await views.consent(user, query, locale));
     if (method === 'POST') {
       const body = await readJson(request, AUTH_FORM_BYTES);
       const scopes = Array.isArray(body.scopes) ? body.scopes : [];
-      return json(await views.decide(user, query, { decision: body.decision, scopes }));
+      return json(await views.decide(user, query, { decision: body.decision, scopes }, locale));
     }
-    throw notFound('Route API inconnue.');
+    throw notFound(text('unknownApiRoute'));
   }
 
-  async function route(request: Request, user: SessionUser, segments: string[]): Promise<Response> {
+  async function route(request: Request, user: SessionUser, segments: string[], locale: Locale): Promise<Response> {
     const method = request.method.toUpperCase();
     const [resource, id, sub] = segments;
 
     if (resource === 'views' && method === 'GET' && segments.length <= 3)
       return viewRoute(request, user, id ?? '', sub);
-    if (resource === 'consent' && !id) return consentRoute(request, user);
+    if (resource === 'consent' && !id) return consentRoute(request, user, locale);
 
     if (resource === 'documents') {
       if (!id && method === 'GET') {
@@ -137,7 +145,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
       }
       if (id && sub === 'draft' && method === 'PUT') {
         const body = await readJson(request);
-        return json(await documents.saveDraft(user, id, body.data, revision(body.draftRev)));
+        return json(await documents.saveDraft(user, id, body.data, revision(body.draftRev), locale));
       }
       if (id && sub === 'publish' && method === 'POST') {
         const body = await readJson(request);
@@ -195,7 +203,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
       if (!id && method === 'POST') {
         const form = await readForm(request, ctx.maxUploadBytes + UPLOAD_OVERHEAD_BYTES);
         const file = form.get('file');
-        if (!(file instanceof File)) throw badRequest('Aucun fichier reçu.');
+        if (!(file instanceof File)) throw badRequest(text('noFile'));
         const result = await media.upload(user, file, String(form.get('alt') ?? ''));
         return json(result, result.deduplicated ? 200 : 201);
       }
@@ -241,13 +249,14 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
       }
     }
 
-    throw notFound('Route API inconnue.');
+    throw notFound(text('unknownApiRoute'));
   }
 
   return async function handle(request: Request, path: string): Promise<Response> {
+    const locale = requestLocale(request, ctx);
     try {
       if (!isAllowedOrigin(request, ctx.allowedOrigins)) {
-        return json({ error: 'bad_origin', message: 'Origine refusée.' }, 403);
+        return json({ error: 'bad_origin', message: render(text('badOrigin'), locale) }, 403);
       }
       const segments = path.split('/').filter(Boolean);
       if (segments[0] === 'logout' && request.method === 'POST') {
@@ -260,10 +269,10 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
       const signIn = await signInRoute(request, segments);
       if (signIn) return signIn;
       const user = await auth.getUser(request);
-      if (!user) return json({ error: 'unauthorized', message: 'Session expirée. Reconnectez-vous.' }, 401);
-      return await route(request, user, segments);
+      if (!user) return json({ error: 'unauthorized', message: render(text('sessionExpired'), locale) }, 401);
+      return await route(request, user, segments, locale);
     } catch (error) {
-      return errorResponse(error, ctx.log);
+      return errorResponse(error, ctx.log, locale);
     }
   };
 }

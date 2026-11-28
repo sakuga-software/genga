@@ -22,7 +22,7 @@ function isTypeOnly(kind: string, typeKeyword: string | undefined, clause: strin
 
 function resolve(from: string, specifier: string): string {
   const base = path.resolve(path.dirname(from), specifier);
-  for (const candidate of [`${base}.ts`, path.join(base, 'index.ts')]) {
+  for (const candidate of [`${base}.ts`, path.join(base, 'index.ts'), ...(base.endsWith('.json') ? [base] : [])]) {
     if (existsSync(candidate)) return candidate;
   }
   throw new Error(`Cannot resolve ${specifier} from ${path.relative(src, from)}`);
@@ -39,6 +39,7 @@ function graph(entry: string) {
   const visit = (file: string) => {
     if (files.has(file)) return;
     files.add(file);
+    if (file.endsWith('.json')) return;
     const code = stripComments(readFileSync(file, 'utf8'));
     const specifiers: string[] = [];
     for (const [, kind, typeKeyword, clause, specifier] of code.matchAll(STATEMENT)) {

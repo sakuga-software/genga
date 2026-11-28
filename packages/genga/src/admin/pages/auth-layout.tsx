@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card } from '@heroui/react';
+import { LocaleMenu } from '../components/locale-menu';
 
 export function AuthLayout({
   title,
@@ -35,6 +36,7 @@ export function AuthLayout({
           </Card.Header>
           <Card.Content>{children}</Card.Content>
         </Card>
+        <LocaleMenu className="mx-auto mt-6 w-40" />
       </div>
     </main>
   );

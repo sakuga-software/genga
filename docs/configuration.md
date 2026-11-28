@@ -168,6 +168,7 @@ reloads modules. See `examples/react-router/app/.server/genga.ts`.
 | --------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `databaseUrl`         | required                          | Postgres URL.                                                                                         |
 | `adminPath`           | `GENGA_ADMIN_PATH`, else `/admin` | Base path of the admin. The admin API is under `<adminPath>/api`.                                     |
+| `adminLocale`         | `GENGA_ADMIN_LOCALE`, else `en`   | Language of the admin: `en` or `fr`. See [the admin language](#the-admin-language).                   |
 | `siteUrl`             | required                          | Public origin. Setup links, sitemap. Its origin can always write.                                     |
 | `allowedOrigins`      | `[]`                              | More origins that can send writes.                                                                    |
 | `mediaDir`            | `./data/media`                    | Directory of the local storage adapter.                                                               |
@@ -405,6 +406,29 @@ The admin route modules of `genga/admin` and the `genga.admin.*` loaders of 0.3 
 site that keeps them and calls `genga.handle` for every request, in a middleware, sets
 `adminApp: false`: `genga.handle` then answers only `<adminPath>/api/*` under the admin path. They are
 deprecated and leave at 1.0: see [the migration guide](./migrate-to-admin-app.md).
+
+## The admin language
+
+The admin is in English or in French. `adminLocale` (or `GENGA_ADMIN_LOCALE`) sets the language
+of the config, `en` by default.
+
+- **The choice of each person.** The language menu of the admin app (in the sidebar, and under
+  the login form) changes the language for this browser. The choice stays in the local storage of
+  the browser. The deprecated route modules render on the server and follow the config only.
+- **Dates and numbers** follow the language: `28 nov. 2026, 15:22` in French,
+  `Nov 28, 2026, 3:22 PM` in English, and file sizes in `Ko` or `KB`.
+- **API messages.** The admin API answers its errors in the language of `Accept-Language`, else
+  in the admin locale. The admin app sends its language in this header. Validation messages are
+  translated too. The public API, the OAuth endpoints and MCP answer in English.
+- **Stored text.** The reason of a failed scheduled action and the note of a restored version
+  are written once, in the admin locale.
+- **The texts** are ICU messages in the JSON locale files of the package, English as the
+  source. A text that a language does not hold yet shows in English. To add a language or
+  correct a translation, see `CONTRIBUTING.md` (the translations go through git8n).
+- **The content model** is not translated: the labels of your collections, fields and blocks come
+  from your config as you write them.
+- `validate(fields, data, mode, blocks, locale?)` gives its messages in `locale`, English by
+  default. `GengaError.message` is in English; `error.localized(locale)` gives another language.
 
 ## Migrations
 

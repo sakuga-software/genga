@@ -1,0 +1,10 @@
+{
+  "preview": "Preview",
+  "previewWidth": "Preview width",
+  "desktop": "Desktop",
+  "mobile": "Mobile",
+  "reloadPreview": "Reload the preview",
+  "reload": "Reload",
+  "openInNewTab": "Open the preview in a new tab",
+  "frameTitle": "Preview of the page on the site"
+}

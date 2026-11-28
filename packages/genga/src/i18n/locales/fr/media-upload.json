@@ -1,0 +1,10 @@
+{
+  "alreadyInLibrary": "Déjà dans la médiathèque",
+  "uploaded": "Envoyé",
+  "uploadFailed": "Échec de l’envoi.",
+  "dropHere": "Déposez des fichiers ici",
+  "accepted": "JPEG, PNG, WebP, AVIF, GIF ou PDF · 20 Mo max",
+  "browse": "Parcourir",
+  "uploads": "Envois",
+  "uploading": "Envoi…"
+}

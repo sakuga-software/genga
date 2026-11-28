@@ -1,0 +1,21 @@
+{
+  "unavailable": "Document indisponible",
+  "loading": "Chargement…",
+  "document": "Document",
+  "added": "{title} ajouté.",
+  "maxReached": "Maximum de {max} documents atteint.",
+  "removed": "{title} retiré.",
+  "moved": "{title} déplacé en position {position} sur {total}.",
+  "chosen": "{label} : documents choisis",
+  "moveUp": "Monter {title}",
+  "moveDown": "Descendre {title}",
+  "remove": "Retirer {title}",
+  "removeToChoose": "Retirez-en un pour en choisir un autre.",
+  "add": "Ajouter : {target}",
+  "replace": "Remplacer : {target}",
+  "searchIn": "Rechercher dans {collection}…",
+  "searchAny": "Rechercher un document…",
+  "searching": "Recherche…",
+  "noMatch": "Aucun document ne correspond.",
+  "publishedOnly": "Le site montre seulement les documents publiés."
+}

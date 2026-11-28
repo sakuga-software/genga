@@ -3,16 +3,23 @@ import { Alert, Button, Checkbox, CheckboxGroup, Description, Label } from '@her
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { API_SCOPES } from '../../access';
 import { setAdminPath } from '../../client/admin-path';
+import { messages, setConfiguredLocale } from '../../i18n/admin';
 import type { OAuthConsentPageData } from '../../types';
 import { useAdminHost } from '../host';
 import { AuthLayout } from './auth-layout';
-import { SCOPE_LABELS } from './scope-labels';
+import { labels } from '../labels';
+import en from '../../i18n/locales/en/oauth-consent.json';
+import fr from '../../i18n/locales/fr/oauth-consent.json';
+
+const text = messages(en, fr);
 
 export function OAuthConsentPage() {
   const loaded = useLoaderData() as OAuthConsentPageData;
   const answered = useActionData() as OAuthConsentPageData | undefined;
   const page = answered ?? loaded;
   setAdminPath(page.adminPath);
+  setConfiguredLocale(page.locale);
+  const t = text();
   const busy = useNavigation().state !== 'idle';
   // The route module answers with a 302 to the client. The admin app opens the client URL itself.
   const reloadDocument = useAdminHost() === 'routes';
@@ -20,14 +27,14 @@ export function OAuthConsentPage() {
 
   if (!page.valid) {
     return (
-      <AuthLayout title="Demande impossible" description="Genga ne peut pas donner accès à cette application.">
+      <AuthLayout title={t('impossibleTitle')} description={t('impossibleDescription')}>
         <p role="alert" className="text-sm">
           {page.message}
         </p>
         {page.returnUrl && (
           <p className="mt-4 text-sm">
             <a href={page.returnUrl} className="text-[var(--link)] underline underline-offset-2">
-              Revenir à l’application
+              {t('backToApp')}
             </a>
           </p>
         )}
@@ -39,10 +46,11 @@ export function OAuthConsentPage() {
   return (
     <AuthLayout
       wide
-      title="Autoriser l’accès"
+      title={t('title')}
       description={
         <>
-          <strong className="text-[var(--foreground)]">{client.name}</strong> demande à agir sur ce site en votre nom.
+          <strong className="text-[var(--foreground)]">{client.name}</strong>
+          {t('asksToAct')}
         </>
       }
     >
@@ -61,42 +69,40 @@ export function OAuthConsentPage() {
           </Alert>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-[var(--muted)]">Compte</dt>
+          <dt className="text-[var(--muted)]">{t('account')}</dt>
           <dd className="min-w-0 break-words">
             {page.user.name ? `${page.user.name} (${page.user.email})` : page.user.email}
           </dd>
-          <dt className="text-[var(--muted)]">Application</dt>
+          <dt className="text-[var(--muted)]">{t('application')}</dt>
           <dd className="min-w-0 break-words">
             {client.metadataUrl ? (
               <>
-                Décrite par <span className="genga-mono text-xs">{client.metadataUrl}</span>
+                {t('describedBy')}
+                <span className="genga-mono text-xs">{client.metadataUrl}</span>
               </>
             ) : (
-              'Enregistrée automatiquement. Genga ne peut pas vérifier son nom.'
+              t('selfRegistered')
             )}
-            {client.siteHost && <span className="block text-[var(--muted)]">Site annoncé : {client.siteHost}</span>}
+            {client.siteHost && (
+              <span className="block text-[var(--muted)]">{t('announcedSite', { host: client.siteHost })}</span>
+            )}
           </dd>
-          <dt className="text-[var(--muted)]">Retour vers</dt>
+          <dt className="text-[var(--muted)]">{t('returnTo')}</dt>
           <dd className="genga-mono min-w-0 break-all text-xs leading-5">{page.redirectTarget}</dd>
         </dl>
 
         {page.nativeRedirect && (
           <Alert status="warning">
             <Alert.Content>
-              <Alert.Title>Application sur votre ordinateur</Alert.Title>
-              <Alert.Description>
-                Genga ne peut pas vérifier l’identité d’une application installée sur un ordinateur. Continuez seulement
-                si vous venez de lancer cette connexion vous-même.
-              </Alert.Description>
+              <Alert.Title>{t('nativeTitle')}</Alert.Title>
+              <Alert.Description>{t('nativeDescription')}</Alert.Description>
             </Alert.Content>
           </Alert>
         )}
 
         <CheckboxGroup value={scopes} onChange={setScopes} name="scope">
-          <Label>Droits accordés</Label>
-          <Description>
-            Les droits demandés par l’application sont cochés. Ils restent dans la limite de votre rôle.
-          </Description>
+          <Label>{t('grantedRights')}</Label>
+          <Description>{t('grantedRightsDescription')}</Description>
           <div className="mt-2 flex flex-col gap-3">
             {API_SCOPES.map((scope) => (
               <Checkbox key={scope} value={scope}>
@@ -104,22 +110,18 @@ export function OAuthConsentPage() {
                   <Checkbox.Control>
                     <Checkbox.Indicator />
                   </Checkbox.Control>
-                  <Label>{SCOPE_LABELS[scope].label}</Label>
+                  <Label>{labels().scope(scope).label}</Label>
                 </Checkbox.Content>
                 <Description>
-                  {SCOPE_LABELS[scope].description}
-                  {scope === 'publish' && !page.canPublish
-                    ? ' Votre rôle ne permet pas de publier : ce droit restera sans effet.'
-                    : ''}
+                  {labels().scope(scope).description}
+                  {scope === 'publish' && !page.canPublish ? t('publishWithoutEffect') : ''}
                 </Description>
               </Checkbox>
             ))}
           </div>
         </CheckboxGroup>
 
-        <p className="text-xs text-[var(--muted)]">
-          Vous pourrez retirer cet accès à tout moment dans Réglages › Jetons d’accès.
-        </p>
+        <p className="text-xs text-[var(--muted)]">{t('revokeHint')}</p>
 
         <div className="flex flex-wrap gap-2">
           <Button
@@ -130,10 +132,10 @@ export function OAuthConsentPage() {
             isPending={busy}
             isDisabled={!scopes.length}
           >
-            Autoriser
+            {t('allow')}
           </Button>
           <Button type="submit" name="decision" value="deny" variant="tertiary" isDisabled={busy}>
-            Refuser
+            {t('deny')}
           </Button>
         </div>
       </Form>

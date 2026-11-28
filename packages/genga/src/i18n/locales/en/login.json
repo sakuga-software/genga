@@ -1,0 +1,10 @@
+{
+  "firstStart": "First start",
+  "noAccount": "No account exists yet.",
+  "openSetupLink": "Open the setup link in the server logs to create the first administrator.",
+  "title": "Sign in",
+  "description": "Open the administration of the site.",
+  "email": "Email",
+  "password": "Password",
+  "submit": "Sign in"
+}

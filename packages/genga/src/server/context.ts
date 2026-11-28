@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n';
 import type { Sql } from 'postgres';
 import type { GengaConfig } from '../config';
 import type { BlockSchemas } from '../fields/schema';
@@ -19,6 +20,8 @@ export type GengaContext = {
   siteUrl: string;
   /** Base path of the admin, for example `/admin`. The admin API is under `<adminPath>/api`. */
   adminPath: string;
+  /** The language of the admin, and of the messages of a request without `Accept-Language`. */
+  adminLocale: Locale;
   /** Base path of the media files, for example `/media`. */
   mediaPath: string;
   siteLink: string | null;

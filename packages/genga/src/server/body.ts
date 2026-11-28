@@ -1,4 +1,5 @@
 import { badRequest, GengaError } from './errors';
+import { text } from '../i18n/messages';
 
 export const AUTH_FORM_BYTES = 16 * 1024;
 export const JSON_BYTES = 2_000_000;
@@ -6,7 +7,7 @@ export const JSON_BYTES = 2_000_000;
 export const UPLOAD_OVERHEAD_BYTES = 64 * 1024;
 
 function tooLarge(): GengaError {
-  return new GengaError(413, 'too_large', 'Requête trop volumineuse.');
+  return new GengaError(413, 'too_large', text('tooLarge'));
 }
 
 /** Reads the body, but stops at `maxBytes`. The `Content-Length` check comes first. */
@@ -42,20 +43,20 @@ export async function readForm(request: Request, maxBytes: number): Promise<Form
   try {
     return await new Response(body, { headers: { 'content-type': type } }).formData();
   } catch {
-    throw badRequest('Formulaire invalide.');
+    throw badRequest(text('badForm'));
   }
 }
 
 export async function readJson(request: Request, maxBytes = JSON_BYTES): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type') ?? '';
-  if (!type.includes('application/json')) throw badRequest('Corps JSON attendu.');
+  if (!type.includes('application/json')) throw badRequest(text('jsonExpected'));
   const body = await readBody(request, maxBytes);
   let parsed: unknown;
   try {
     parsed = JSON.parse(new TextDecoder().decode(body));
   } catch {
-    throw badRequest('Corps JSON invalide.');
+    throw badRequest(text('jsonInvalid'));
   }
-  if (Array.isArray(parsed)) throw badRequest('Objet JSON attendu.');
+  if (Array.isArray(parsed)) throw badRequest(text('jsonObjectExpected'));
   return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
 }

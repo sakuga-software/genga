@@ -6,6 +6,11 @@ import { useNavigate } from 'react-router';
 import { apiRequest } from '../../client/api';
 import type { CollectionNav, DocumentSummary } from '../../types';
 import { adminPath } from '../../client/admin-path';
+import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/command-palette.json';
+import fr from '../../i18n/locales/fr/command-palette.json';
+
+const text = messages(en, fr);
 
 type CommandPaletteProps = {
   isOpen: boolean;
@@ -50,6 +55,7 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
   const navigate = useNavigate();
   const { contains } = useFilter({ sensitivity: 'base' });
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const t = text();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,23 +77,23 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
   const labelOf = (name: string) => collections.find((collection) => collection.name === name)?.labelSingular ?? name;
 
   const pages: Command[] = [
-    { id: `go:${adminPath()}`, label: 'Tableau de bord', icon: <LayoutDashboard aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}`, label: t('dashboard'), icon: <LayoutDashboard aria-hidden className={ICON} /> },
     ...collections.map((collection) => ({
       id: `go:${adminPath()}/collections/${collection.name}`,
       label: collection.label,
       icon: <FileText aria-hidden className={ICON} />,
     })),
-    { id: `go:${adminPath()}/media`, label: 'Médias', icon: <Image aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}/media`, label: t('media'), icon: <Image aria-hidden className={ICON} /> },
     ...(canManageUsers
-      ? [{ id: `go:${adminPath()}/users`, label: 'Utilisateurs', icon: <Users aria-hidden className={ICON} /> }]
+      ? [{ id: `go:${adminPath()}/users`, label: t('users'), icon: <Users aria-hidden className={ICON} /> }]
       : []),
-    { id: `go:${adminPath()}/tokens`, label: 'Jetons d’accès', icon: <KeyRound aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}/tokens`, label: t('tokens'), icon: <KeyRound aria-hidden className={ICON} /> },
   ];
   const creates: Command[] = collections
     .filter((collection) => collection.canCreate)
     .map((collection) => ({
       id: `new:${collection.name}`,
-      label: `Nouveau : ${collection.labelSingular.toLowerCase()}`,
+      label: t('newDocument', { label: collection.labelSingular.toLowerCase() }),
       icon: <FilePlus aria-hidden className={ICON} />,
     }));
   const docs: Command[] = documents.map((doc) => ({
@@ -112,37 +118,37 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Container size="md" placement="top" className="mt-[12vh]">
-        <Modal.Dialog aria-label="Palette de commandes" className="overflow-hidden p-0">
+        <Modal.Dialog aria-label={t('palette')} className="overflow-hidden p-0">
           <Autocomplete filter={contains}>
             <div className="border-b border-[var(--separator)] p-3">
-              <SearchField autoFocus aria-label="Rechercher une page ou un document" fullWidth>
+              <SearchField autoFocus aria-label={t('searchLabel')} fullWidth>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Aller à… ou chercher un document" />
-                  <SearchField.ClearButton aria-label="Effacer" />
+                  <SearchField.Input placeholder={t('searchPlaceholder')} />
+                  <SearchField.ClearButton aria-label={t('clear')} />
                 </SearchField.Group>
               </SearchField>
             </div>
             <Menu
-              aria-label="Résultats"
+              aria-label={t('results')}
               onAction={onAction}
               className="max-h-[50vh] overflow-y-auto p-2"
-              renderEmptyState={() => <p className="p-6 text-center text-sm text-[var(--muted)]">Aucun résultat.</p>}
+              renderEmptyState={() => <p className="p-6 text-center text-sm text-[var(--muted)]">{t('noResults')}</p>}
             >
-              <CommandSection title="Pages" commands={pages} />
-              <CommandSection title="Créer" commands={creates} />
-              <CommandSection title="Documents" commands={docs} />
+              <CommandSection title={t('pages')} commands={pages} />
+              <CommandSection title={t('create')} commands={creates} />
+              <CommandSection title={t('documents')} commands={docs} />
             </Menu>
           </Autocomplete>
           <p className="flex items-center gap-3 border-t border-[var(--separator)] px-4 py-2 text-xs text-[var(--muted)]">
             <span>
-              <Kbd>↑</Kbd> <Kbd>↓</Kbd> pour choisir
+              <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('toChoose')}
             </span>
             <span>
-              <Kbd>Entrée</Kbd> pour ouvrir
+              <Kbd>{t('enterKey')}</Kbd> {t('toOpen')}
             </span>
             <span>
-              <Kbd>Échap</Kbd> pour fermer
+              <Kbd>{t('escapeKey')}</Kbd> {t('toClose')}
             </span>
           </p>
         </Modal.Dialog>

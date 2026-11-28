@@ -11,6 +11,9 @@ import { GengaError, notFound } from './errors';
 import { originOf } from './origin';
 import { RateLimiter } from './rate-limit';
 import { fetchRemoteFile, type RemoteFetchOptions, type RemoteFile } from './remote-fetch';
+import { text, type LocalText } from '../i18n/messages';
+
+type ConsentReason = 'consentResponseType' | 'consentPkce' | 'consentResource' | 'consentScope';
 
 export const OAUTH_ACCESS_PREFIX = 'ggo_';
 export const OAUTH_REFRESH_PREFIX = 'ggr_';
@@ -82,7 +85,7 @@ export type AuthorizeCheck =
    * redirect URI are valid. Genga shows it as a link, never as an automatic redirect: anybody can
    * register a client, so a redirect URI is not a trusted destination.
    */
-  | { ok: false; page: string; returnUrl: string | null };
+  | { ok: false; page: LocalText; returnUrl: string | null };
 
 class OAuthError extends Error {
   constructor(
@@ -425,53 +428,47 @@ export function createOAuth(
   async function checkAuthorize(params: URLSearchParams): Promise<AuthorizeCheck> {
     const single = (name: string) => (params.getAll(name).length > 1 ? undefined : params.get(name));
     const clientId = single('client_id');
-    const page = (message: string): AuthorizeCheck => ({ ok: false, page: message, returnUrl: null });
-    if (!clientId) return page('La demande ne nomme pas d’application (client_id).');
+    const page = (message: LocalText): AuthorizeCheck => ({ ok: false, page: message, returnUrl: null });
+    if (!clientId) return page(text('consentNoClient'));
     const row = await findClient(clientId, { refresh: true });
     if (!row) {
-      return page(
-        'Genga ne connaît pas cette application, ou ne peut pas lire sa description. Relancez la connexion depuis l’application.',
-      );
+      return page(text('consentUnknownClient'));
     }
     const requestedUri = single('redirect_uri');
     let redirectUri: string;
-    if (requestedUri === undefined) return page('La demande contient plusieurs adresses de retour.');
+    if (requestedUri === undefined) return page(text('consentManyRedirects'));
     if (requestedUri === null) {
-      if (row.redirect_uris.length !== 1) return page('La demande ne donne pas d’adresse de retour.');
+      if (row.redirect_uris.length !== 1) return page(text('consentNoRedirect'));
       redirectUri = row.redirect_uris[0];
     } else if (row.redirect_uris.some((uri) => redirectUriMatches(uri, requestedUri))) {
       redirectUri = requestedUri;
     } else {
-      return page('L’adresse de retour de la demande n’est pas une adresse de cette application.');
+      return page(text('consentForeignRedirect'));
     }
     const state = single('state') ?? null;
-    const fail = (error: string, description: string, message: string): AuthorizeCheck => ({
+    const fail = (error: string, description: string, reason: ConsentReason): AuthorizeCheck => ({
       ok: false,
-      page: `L’application a envoyé une demande que Genga refuse : ${message}`,
+      page: text('consentRefused', { reason: text(reason) }),
       returnUrl: withParams(redirectUri, { error, error_description: description, state, iss: issuer }),
     });
     if (single('response_type') !== 'code') {
-      return fail('unsupported_response_type', 'Only response_type=code is supported.', 'type de réponse inconnu.');
+      return fail('unsupported_response_type', 'Only response_type=code is supported.', 'consentResponseType');
     }
     const challenge = single('code_challenge');
     if (single('code_challenge_method') !== 'S256' || !challenge || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
       return fail(
         'invalid_request',
         'PKCE is required: send a code_challenge with code_challenge_method=S256.',
-        'la protection PKCE (S256) manque.',
+        'consentPkce',
       );
     }
     const resources = params.getAll('resource');
     if (resources.length > 1 || (resources.length === 1 && !sameResource(resources[0]))) {
-      return fail('invalid_target', `The only resource of this server is ${resource}.`, 'elle vise un autre serveur.');
+      return fail('invalid_target', `The only resource of this server is ${resource}.`, 'consentResource');
     }
     const requested = parseScopes(params.get('scope'));
     if (requested !== null && !requested.length) {
-      return fail(
-        'invalid_scope',
-        `The scopes of this server are: ${API_SCOPES.join(', ')}.`,
-        'elle demande des droits inconnus.',
-      );
+      return fail('invalid_scope', `The scopes of this server are: ${API_SCOPES.join(', ')}.`, 'consentScope');
     }
     return {
       ok: true,
@@ -513,7 +510,7 @@ export function createOAuth(
       });
     }
     const scopes = API_SCOPES.filter((scope) => decision.scopes.includes(scope));
-    if (!scopes.length) throw new GengaError(400, 'bad_request', 'Choisissez au moins une portée.');
+    if (!scopes.length) throw new GengaError(400, 'bad_request', text('chooseScope'));
     const code = newSecret();
     await sql`
       INSERT INTO genga_oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, scopes, resource, expires_at)
@@ -936,12 +933,12 @@ export function createOAuth(
 
   /** A user revokes its own grants. A user manager revokes any grant. */
   async function revokeGrantOf(user: PublicUser, id: string): Promise<void> {
-    if (!isUuid(id)) throw notFound('Application introuvable.');
+    if (!isUuid(id)) throw notFound(text('appNotFound'));
     const [row] = await sql<{ id: string }[]>`
       SELECT id FROM genga_oauth_grants
       WHERE id = ${id} AND revoked_at IS NULL ${can(user, 'users.manage') ? sql`` : sql`AND user_id = ${user.id}`}
     `;
-    if (!row) throw notFound('Application introuvable.');
+    if (!row) throw notFound(text('appNotFound'));
     await revokeGrant(id, 'user', user.id);
   }
 

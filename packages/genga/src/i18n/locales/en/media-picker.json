@@ -1,0 +1,11 @@
+{
+  "title": "Choose a media file",
+  "close": "Close",
+  "searchLabel": "Search for a media file",
+  "searchPlaceholder": "Search by name or alt text",
+  "loading": "Loading",
+  "media": "Media",
+  "noAlt": ", no alt text",
+  "noMedia": "No media.",
+  "cancel": "Cancel"
+}

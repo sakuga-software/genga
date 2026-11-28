@@ -1,0 +1,15 @@
+{
+  "moved": "Block {label} moved to position {position} of {total}.",
+  "count": "{count, plural, one {# block} other {# blocks}}",
+  "block": "Block {position}, {label}",
+  "drag": "Drag block {position}, {label}",
+  "toFix": "Needs fixing",
+  "moveUp": "Move block {position} up, {label}",
+  "moveDown": "Move block {position} down, {label}",
+  "duplicate": "Duplicate block {position}, {label}",
+  "delete": "Delete block {position}, {label}",
+  "unknownType": "Unknown block type: it stays in the data, but the site does not show it.",
+  "empty": "No blocks. Add a first block to build the page.",
+  "add": "Add a block",
+  "types": "Block types"
+}

@@ -1,0 +1,21 @@
+{
+  "unavailable": "Document unavailable",
+  "loading": "Loading…",
+  "document": "Document",
+  "added": "{title} added.",
+  "maxReached": "{max, plural, one {Maximum of # document reached.} other {Maximum of # documents reached.}}",
+  "removed": "{title} removed.",
+  "moved": "{title} moved to position {position} of {total}.",
+  "chosen": "{label}: chosen documents",
+  "moveUp": "Move {title} up",
+  "moveDown": "Move {title} down",
+  "remove": "Remove {title}",
+  "removeToChoose": "Remove one to choose another.",
+  "add": "Add: {target}",
+  "replace": "Replace: {target}",
+  "searchIn": "Search in {collection}…",
+  "searchAny": "Search for a document…",
+  "searching": "Searching…",
+  "noMatch": "No document matches.",
+  "publishedOnly": "The site shows only published documents."
+}

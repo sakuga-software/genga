@@ -32,6 +32,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm format
 
+  i18n:
+    name: Locale files (git8n check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # The version is pinned: a new version of the check cannot change the result by itself.
+      - run: npx --yes @git8n/cli@0.1.1 check --locales packages/genga/src/i18n/locales --reporter github
+
   typecheck:
     name: Typecheck and build
     runs-on: ubuntu-latest

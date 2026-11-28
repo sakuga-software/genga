@@ -1,4 +1,9 @@
+import { adminLocale, messages } from '../i18n/admin';
 import { adminPath } from './admin-path';
+import en from '../i18n/locales/en/network.json';
+import fr from '../i18n/locales/fr/network.json';
+
+const text = messages(en, fr);
 
 export class ApiError extends Error {
   constructor(
@@ -17,7 +22,7 @@ export async function apiRequest<T>(
   path: string,
   init: { method?: string; json?: unknown; body?: FormData } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': adminLocale() };
   let body: BodyInit | undefined = init.body;
   if (init.json !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -32,14 +37,14 @@ export async function apiRequest<T>(
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(0, 'network', 'Connexion perdue. Vérifiez votre réseau.', null);
+    throw new ApiError(0, 'network', text()('networkError'), null);
   }
   const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string; details?: unknown };
   if (!response.ok) {
     throw new ApiError(
       response.status,
       payload.error ?? 'error',
-      payload.message ?? `Erreur ${response.status}`,
+      payload.message ?? text()('error', { status: response.status }),
       payload.details ?? null,
     );
   }

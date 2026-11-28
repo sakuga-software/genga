@@ -1,0 +1,4 @@
+{
+  "networkError": "Connection lost. Check your network.",
+  "error": "Error {status}"
+}

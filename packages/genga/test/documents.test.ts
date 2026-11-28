@@ -123,9 +123,9 @@ describe('documents', () => {
     const a = await ctx.genga.documents.create(editor, 'journal', { title: 'Alpha' });
     const b = await ctx.genga.documents.create(editor, 'journal', { title: 'Beta' });
     const reserved = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: 'admin' }, 1);
-    expect(reserved.slugError).toMatch(/réservé/);
+    expect(reserved.slugError).toMatch(/reserved/);
     const taken = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: a.slug }, reserved.draftRev);
-    expect(taken.slugError).toMatch(/déjà utilisé/);
+    expect(taken.slugError).toMatch(/already in use/);
     expect(taken.slug).toBe(b.slug);
   });
 

@@ -1,0 +1,24 @@
+{
+  "formats": {
+    "heading-2": "Heading",
+    "heading-3": "Subheading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "code": "Code",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "blockquote": "Quote"
+  },
+  "unsafeUrl": "Address refused. Use http, https, mailto, tel or a relative path.",
+  "link": "Link",
+  "linkAddress": "Link address",
+  "linkPlaceholder": "https://… or /page",
+  "remove": "Remove",
+  "apply": "Apply",
+  "placeholder": "Write here…",
+  "toolbar": "Formatting: {label}",
+  "undo": "Undo",
+  "redo": "Redo"
+}
