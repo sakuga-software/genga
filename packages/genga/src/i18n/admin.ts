@@ -24,11 +24,11 @@ export function adminIntlLocale(): string {
 }
 
 /**
- * Gives the messages of a catalog in the language of the admin. Call the result at render time,
- * not at import: the language is known only after the first loader data.
+ * Gives the messages of a catalog in the language of the admin, or in `locale`. Call the result
+ * at render time, not at import: the language is known only after the first loader data.
  */
-export function messages<T>(catalog: Catalog<T>): () => T {
-  return () => catalog[adminLocale()];
+export function messages<T>(catalog: Catalog<T>): (locale?: Locale) => T {
+  return (locale) => catalog[locale ?? adminLocale()];
 }
 
 /**

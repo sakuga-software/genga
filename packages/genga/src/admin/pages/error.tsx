@@ -1,7 +1,7 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { adminPath } from '../../client/admin-path';
 import { isLocale } from '../../i18n';
-import { messages, setConfiguredLocale } from '../../i18n/admin';
+import { messages } from '../../i18n/admin';
 
 const text = messages<{
   titles: Record<number, string>;
@@ -28,9 +28,8 @@ export function AdminErrorPage() {
   const payload = isRouteErrorResponse(error)
     ? (error.data as { message?: string; locale?: unknown } | string | null)
     : null;
-  // The route modules send the admin locale with the error: a server render must not keep the language of another request.
-  if (payload && typeof payload === 'object' && isLocale(payload.locale)) setConfiguredLocale(payload.locale);
-  const t = text();
+  // The route modules send the admin locale with the error. The page reads it without a change of the shared locale.
+  const t = text(payload && typeof payload === 'object' && isLocale(payload.locale) ? payload.locale : undefined);
   let status = 500;
   let message = t.unexpected;
   if (isRouteErrorResponse(error)) {
