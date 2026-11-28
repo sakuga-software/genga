@@ -754,7 +754,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       const error = presented ? 'invalid_token' : undefined;
       const howTo = oauth
         ? 'Connect with OAuth, or create a token in the admin (Settings › Access tokens).'
-        : 'Create a token in the admin (Jetons d’accès).';
+        : 'Create a token in the admin (Settings › Access tokens).';
       return jsonRpcError(
         401,
         presented

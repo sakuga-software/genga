@@ -1,6 +1,6 @@
 import { Label, ListBox, Select } from '@heroui/react';
 import { LOCALES, LOCALE_NAMES, isLocale } from '../../i18n';
-import { adminLocale, chooseLocale, messages } from '../../i18n/admin';
+import { adminLocale, canChooseLocale, chooseLocale, messages } from '../../i18n/admin';
 import { useAdminHost } from '../host';
 
 const text = messages({ en: { language: 'Language' }, fr: { language: 'Langue' } });
@@ -11,7 +11,8 @@ const text = messages({ en: { language: 'Language' }, fr: { language: 'Langue' }
  */
 export function LocaleMenu({ className }: { className?: string }) {
   const host = useAdminHost();
-  if (host !== 'app') return null;
+  // Without storage, the choice could not survive the reload of the page.
+  if (host !== 'app' || !canChooseLocale()) return null;
   return (
     <Select
       className={className}

@@ -9,12 +9,13 @@ import type { BlocksField } from '../../fields/types';
 import { pathKey, useEditor } from './editor-context';
 import { FieldsInput, type FieldInputProps } from './field-input';
 import { adminIntlLocale, messages } from '../../i18n/admin';
+import { formatNumber } from '../components/format';
 
 const text = messages({
   en: {
     moved: (label: string, position: number, total: number) =>
       `Block ${label} moved to position ${position} of ${total}.`,
-    count: (n: number) => `${n} block${n === 1 ? '' : 's'}`,
+    count: (n: number) => `${formatNumber(n)} block${n === 1 ? '' : 's'}`,
     block: (position: number, label: string) => `Block ${position}, ${label}`,
     drag: (position: number, label: string) => `Drag block ${position}, ${label}`,
     toFix: 'Needs fixing',
@@ -29,7 +30,7 @@ const text = messages({
   },
   fr: {
     moved: (label, position, total) => `Bloc ${label} déplacé en position ${position} sur ${total}.`,
-    count: (n) => `${n} bloc${n > 1 ? 's' : ''}`,
+    count: (n) => `${formatNumber(n)} bloc${n > 1 ? 's' : ''}`,
     block: (position, label) => `Bloc ${position}, ${label}`,
     drag: (position, label) => `Déplacer le bloc ${position}, ${label}`,
     toFix: 'À corriger',

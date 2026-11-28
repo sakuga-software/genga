@@ -4,8 +4,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createGenga, hashPassword, type Genga, type GengaOptions } from '../src/server';
 import { localeFromHeader, normalizeLocale } from '../src/i18n';
-import { SERVER_MESSAGES } from '../src/i18n/messages';
-import { validate } from '../src';
+import { objectSchema, validate } from '../src';
 import { TEST_URL } from './global-setup';
 import { createUser, request, SITE, testConfig } from './helpers';
 
@@ -61,10 +60,6 @@ describe('languages', () => {
     expect(normalizeLocale(undefined)).toBe('en');
     expect(normalizeLocale(' FR ')).toBe('fr');
     expect(() => normalizeLocale('de')).toThrow(/not known/);
-  });
-
-  it('has the same keys in both catalogs', () => {
-    expect(Object.keys(SERVER_MESSAGES.fr).sort()).toEqual(Object.keys(SERVER_MESSAGES.en).sort());
   });
 
   it('answers the admin API in the language of the request, else in the admin locale', async () => {
@@ -145,6 +140,32 @@ describe('languages', () => {
     const thrown = (await genga.admin
       .collection(request('/admin/collections/unknown', { cookie }), 'unknown')
       .catch((error: unknown) => error)) as Response;
-    expect(await thrown.json()).toEqual({ message: 'Collection inconnue.' });
+    expect(await thrown.json()).toEqual({ message: 'Collection inconnue.', locale: 'fr' });
+  });
+
+  it('gives no message key to the code of the site', async () => {
+    const genga = start();
+    const editor = await createUser(genga, 'editor');
+    const created = await genga.documents.create(editor, 'journal', { title: 'Hello' });
+    const draft = await genga.documents.get(editor, created.id);
+    const thrown = await genga.documents
+      .saveDraft(editor, created.id, { title: 'Hello', body: [{ _id: 'x', _type: 'nope' }] }, draft.draftRev)
+      .catch((error: unknown) => error);
+    expect(JSON.stringify((thrown as { details: unknown }).details)).not.toContain('genga:');
+    expect(JSON.stringify((thrown as { details: unknown }).details)).toContain('Unknown block: nope');
+    const parsed = objectSchema(testConfig.collections.journal.fields, 'publish', {}).safeParse({ title: '' });
+    expect(parsed.success).toBe(false);
+    expect(JSON.stringify(parsed.error?.issues)).not.toContain('genga:');
+    expect(JSON.stringify(parsed.error?.issues)).toContain('This field is required.');
+  });
+
+  it('answers the 503 of an unreachable database in the language of the request', async () => {
+    const genga = start({ databaseUrl: 'postgres://genga:genga@127.0.0.1:1/none', adminLocale: 'fr' });
+    const french = await ((await genga.handle(request('/admin/api/views/layout'))) as Response).json();
+    expect(french.message).toBe('Le CMS ne joint pas sa base de données.');
+    const english = await (
+      (await genga.handle(request('/admin/api/views/layout', { headers: { 'accept-language': 'en' } }))) as Response
+    ).json();
+    expect(english.message).toBe('The CMS cannot reach its database.');
   });
 });

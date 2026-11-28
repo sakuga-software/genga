@@ -12,7 +12,7 @@ import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, notFound } from './errors';
 import { DEFAULT_MEDIA_PATH } from '../paths';
 import { mediaEvent } from './events';
-import { text as localText } from '../i18n/messages';
+import { render, text as localText } from '../i18n/messages';
 
 export const ALLOWED_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -255,7 +255,7 @@ export function createMedia(ctx: GengaContext) {
       return {
         id: row.id,
         collection: row.collection,
-        title: typeof title === 'string' && title ? title : 'Sans titre',
+        title: typeof title === 'string' && title ? title : render(localText('untitled'), ctx.adminLocale),
       };
     });
   }

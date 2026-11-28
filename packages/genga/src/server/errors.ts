@@ -1,19 +1,33 @@
 import type { Locale } from '../i18n';
 import { render, renderIssue, text, type LocalText } from '../i18n/messages';
 
+function renderDetails(details: unknown, locale: Locale): unknown {
+  if (!Array.isArray(details)) return details;
+  return details.map((issue: unknown) =>
+    issue && typeof issue === 'object' && typeof (issue as { message?: unknown }).message === 'string'
+      ? { ...issue, message: renderIssue((issue as { message: string }).message, locale) }
+      : issue,
+  );
+}
+
 export class GengaError extends Error {
   /** The message for the reader in another language. Null for a message that exists in English only. */
   readonly text: LocalText | null;
+  /** The details in English. The messages of validation issues are text, never keys. */
+  readonly details?: unknown;
+  readonly #keyedDetails: unknown;
 
   constructor(
     readonly status: number,
     readonly code: string,
     message: string | LocalText,
-    readonly details?: unknown,
+    details?: unknown,
   ) {
     super(typeof message === 'string' ? message : render(message, 'en'));
     this.name = 'GengaError';
     this.text = typeof message === 'string' ? null : message;
+    this.#keyedDetails = details;
+    this.details = details === undefined ? undefined : renderDetails(details, 'en');
   }
 
   /** The message in `locale`. The `message` property is in English. */
@@ -23,12 +37,7 @@ export class GengaError extends Error {
 
   /** The details in `locale`: the messages of validation issues are translated. */
   localizedDetails(locale: Locale): unknown {
-    if (!Array.isArray(this.details)) return this.details ?? null;
-    return this.details.map((issue: unknown) =>
-      issue && typeof issue === 'object' && typeof (issue as { message?: unknown }).message === 'string'
-        ? { ...issue, message: renderIssue((issue as { message: string }).message, locale) }
-        : issue,
-    );
+    return this.#keyedDetails === undefined ? null : renderDetails(this.#keyedDetails, locale);
   }
 }
 

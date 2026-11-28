@@ -30,7 +30,7 @@ const en = {
   slugTaken: (slug: string) => `The slug “${slug}” is already in use.`,
   dataInvalid: 'The data is not valid.',
   fixFieldsBeforePublish: 'Fix the fields with an error before you publish.',
-  mediaDeletedBeforePublish: 'A media of this document was deleted. Replace it before you publish.',
+  mediaDeletedBeforePublish: 'A media file of this document was deleted. Replace it before you publish.',
   relationMissingBeforePublish:
     'A linked document was deleted or is not in its collection. Replace it before you publish.',
   publishDateInPast: 'Choose a publish date in the future.',
@@ -86,6 +86,8 @@ const en = {
   documentTwice: 'A document is chosen twice.',
   addOneTag: 'Add at least one tag.',
   blockUnknown: (type: string) => `Unknown block: ${type || '(empty)'}`,
+  untitled: 'Untitled',
+  untitledSlug: 'untitled',
 };
 
 export type ServerMessages = typeof en;
@@ -177,8 +179,12 @@ export const SERVER_MESSAGES: Catalog<ServerMessages> = {
     documentTwice: 'Un document est choisi deux fois.',
     addOneTag: 'Ajoutez au moins une étiquette.',
     blockUnknown: (type) => `Bloc inconnu : ${type || '(vide)'}`,
+    untitled: 'Sans titre',
+    untitledSlug: 'sans-titre',
   },
 };
+
+export type IssueArgs<K extends keyof ServerMessages> = Args<K>;
 
 type Args<K extends keyof ServerMessages> = ServerMessages[K] extends (...args: infer A) => string ? A : [];
 
@@ -194,9 +200,9 @@ export function render(message: LocalText, locale: Locale): string {
   return typeof entry === 'function' ? entry(...message.args) : entry;
 }
 
-/** A zod issue message that carries a message key. The exits render it with `renderIssue`. */
 const ISSUE_PREFIX = 'genga:';
 
+/** A zod issue message that carries a message key. The exits render it with `renderIssue`. */
 export function issueText<K extends keyof ServerMessages>(key: K, ...args: Args<K>): string {
   return `${ISSUE_PREFIX}${JSON.stringify([key, ...args])}`;
 }

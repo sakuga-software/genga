@@ -278,8 +278,8 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
 
 export type GengaAdminViews = ReturnType<typeof createAdminViews>;
 
-function jsonError(message: string, status: number): Response {
-  return new Response(JSON.stringify({ message }), {
+function jsonError(message: string, status: number, locale: Locale): Response {
+  return new Response(JSON.stringify({ message, locale }), {
     status,
     headers: { ...ADMIN_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
   });
@@ -308,17 +308,18 @@ export function createAdmin(services: AdminServices) {
     try {
       return await run();
     } catch (error) {
-      if (error instanceof GengaError) throw jsonError(error.localized(ctx.adminLocale), error.status);
+      if (error instanceof GengaError) throw jsonError(error.localized(ctx.adminLocale), error.status, ctx.adminLocale);
       throw error;
     }
   }
 
   function checkOrigin(request: Request) {
-    if (!isAllowedOrigin(request, ctx.allowedOrigins)) throw jsonError(render(text('badOrigin'), ctx.adminLocale), 403);
+    if (!isAllowedOrigin(request, ctx.allowedOrigins))
+      throw jsonError(render(text('badOrigin'), ctx.adminLocale), 403, ctx.adminLocale);
   }
 
   function requireOAuth() {
-    if (!views.hasOAuth) throw jsonError(render(text('notFound'), ctx.adminLocale), 404);
+    if (!views.hasOAuth) throw jsonError(render(text('notFound'), ctx.adminLocale), 404, ctx.adminLocale);
   }
 
   async function formResult(run: () => Promise<SignedIn>): Promise<FormResult> {

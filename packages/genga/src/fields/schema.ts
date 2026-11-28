@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isSafeUrl, richTextDocSchema } from '../rich-text';
 import type { Field, Fields, RelationField } from './types';
 import { UUID_PATTERN } from '../uuid';
-import { issueText, renderIssue } from '../i18n/messages';
+import { issueText, render, text, type IssueArgs, type ServerMessages } from '../i18n/messages';
 import { DEFAULT_LOCALE, type Locale } from '../i18n';
 
 /**
@@ -17,6 +17,31 @@ export type BlockSchemas = Record<string, { fields: Fields }>;
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The language of the issue messages of the parse in progress. A parse is synchronous, so one
+ * value for the module is safe. `keyed` gives the messages as keys, for the exits of the server.
+ */
+let issueLanguage: Locale | 'keyed' = DEFAULT_LOCALE;
+
+function issueMessage<K extends keyof ServerMessages>(key: K, ...args: IssueArgs<K>): string {
+  return issueLanguage === 'keyed' ? issueText(key, ...args) : render(text(key, ...args), issueLanguage);
+}
+
+/** The `error` option of zod: the message is made at parse time, in the language of that parse. */
+function issue<K extends keyof ServerMessages>(key: K, ...args: IssueArgs<K>) {
+  return { error: () => issueMessage(key, ...args) };
+}
+
+function parseIn<T>(language: Locale | 'keyed', run: () => T): T {
+  const previous = issueLanguage;
+  issueLanguage = language;
+  try {
+    return run();
+  } finally {
+    issueLanguage = previous;
+  }
+}
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -56,7 +81,7 @@ export function defaultValues(fields: Fields): Record<string, unknown> {
 }
 
 function requiredString(schema: z.ZodString, field: Field, mode: SchemaMode) {
-  return mode === 'publish' && field.required ? schema.min(1, issueText('fieldRequired')) : schema;
+  return mode === 'publish' && field.required ? schema.min(1, issue('fieldRequired')) : schema;
 }
 
 function itemId() {
@@ -78,17 +103,17 @@ function baseSchema(field: Field, mode: SchemaMode, blocks: BlockSchemas): z.Zod
         ? z.string()
         : requiredString(z.string(), field, mode).refine(
             (value) => value === '' || SLUG_PATTERN.test(value),
-            issueText('slugFormat'),
+            issue('slugFormat'),
           );
     case 'date':
       return requiredString(z.string(), field, mode).refine(
         (value) => value === '' || DATE_PATTERN.test(value),
-        issueText('dateFormat'),
+        issue('dateFormat'),
       );
     case 'url':
       return requiredString(z.string().trim(), field, mode).refine(
         (value) => value === '' || isSafeUrl(value),
-        issueText('urlRefused'),
+        issue('urlRefused'),
       );
     case 'number': {
       let schema = z.number();
@@ -103,7 +128,7 @@ function baseSchema(field: Field, mode: SchemaMode, blocks: BlockSchemas): z.Zod
       const values = field.options.map((option) => option.value);
       return z
         .string()
-        .refine((value) => values.includes(value) || (!field.required && value === ''), issueText('optionUnknown'));
+        .refine((value) => values.includes(value) || (!field.required && value === ''), issue('optionUnknown'));
     }
     case 'media': {
       const id = z.string().regex(UUID_PATTERN);
@@ -114,14 +139,14 @@ function baseSchema(field: Field, mode: SchemaMode, blocks: BlockSchemas): z.Zod
       if (mode === 'read') return relationReadSchema(field);
       if (!field.multiple) return mode === 'publish' && field.required ? id : id.nullable();
       let list = z.array(id).max(field.maxItems ?? 100);
-      if (mode === 'publish' && field.required) list = list.min(1, issueText('chooseOneDocument'));
-      return list.refine((ids) => new Set(ids).size === ids.length, issueText('documentTwice'));
+      if (mode === 'publish' && field.required) list = list.min(1, issue('chooseOneDocument'));
+      return list.refine((ids) => new Set(ids).size === ids.length, issue('documentTwice'));
     }
     case 'richText':
       return mode === 'publish' && field.required ? richTextDocSchema : richTextDocSchema.nullable();
     case 'tags': {
       const list = z.array(z.string().trim().min(1).max(60)).max(field.maxItems ?? 30);
-      return mode === 'publish' && field.required ? list.min(1, issueText('addOneTag')) : list;
+      return mode === 'publish' && field.required ? list.min(1, issue('addOneTag')) : list;
     }
     case 'array': {
       const item = shapeObject(field.fields, mode, blocks).extend({ _id: itemId() });
@@ -163,7 +188,7 @@ function blocksSchema(allowed: string[] | undefined, mode: SchemaMode, blocks: B
           if (type) result.push({ ...item, _id: id, _type: type });
           return;
         }
-        context.addIssue({ code: 'custom', message: issueText('blockUnknown', type), path: [index, '_type'] });
+        context.addIssue({ code: 'custom', message: issueMessage('blockUnknown', type), path: [index, '_type'] });
         return;
       }
       const parsed = shapeObject(blocks[type].fields, mode, blocks).safeParse(item);
@@ -204,9 +229,7 @@ export function tolerantRead(fields: Fields, raw: unknown, blocks: BlockSchemas)
 
 export type ValidationIssue = { path: (string | number)[]; message: string };
 
-/**
- * Checks data against the fields. The messages of the issues are in `locale` (default English).
- */
+/** Checks data against the fields. The messages of the issues are in `locale` (default English). */
 export function validate(
   fields: Fields,
   raw: unknown,
@@ -214,19 +237,23 @@ export function validate(
   blocks: BlockSchemas,
   locale: Locale = DEFAULT_LOCALE,
 ): { ok: true; data: Record<string, unknown> } | { ok: false; issues: ValidationIssue[] } {
-  const checked = checkFields(fields, raw, mode, blocks);
-  if (checked.ok) return checked;
-  return {
-    ok: false,
-    issues: checked.issues.map((issue) => ({ ...issue, message: renderIssue(issue.message, locale) })),
-  };
+  return parseIn(locale, () => parseFields(fields, raw, mode, blocks));
 }
 
 /**
- * Checks data against the fields. The messages of Genga carry a key (`issueText`): the exits of
- * the server render them in the language of the reader.
+ * Checks data against the fields. The messages of Genga are keys (`issueText`): the exits of the
+ * server render them in the language of the reader.
  */
 export function checkFields(
+  fields: Fields,
+  raw: unknown,
+  mode: Exclude<SchemaMode, 'read'>,
+  blocks: BlockSchemas,
+): { ok: true; data: Record<string, unknown> } | { ok: false; issues: ValidationIssue[] } {
+  return parseIn('keyed', () => parseFields(fields, raw, mode, blocks));
+}
+
+function parseFields(
   fields: Fields,
   raw: unknown,
   mode: Exclude<SchemaMode, 'read'>,
@@ -236,9 +263,9 @@ export function checkFields(
   if (parsed.success) return { ok: true, data: parsed.data as Record<string, unknown> };
   return {
     ok: false,
-    issues: parsed.error.issues.map((issue) => ({
-      path: issue.path.filter((part): part is string | number => typeof part !== 'symbol'),
-      message: issue.message,
+    issues: parsed.error.issues.map((item) => ({
+      path: item.path.filter((part): part is string | number => typeof part !== 'symbol'),
+      message: item.message,
     })),
   };
 }

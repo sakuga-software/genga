@@ -4,7 +4,7 @@ import { Image } from 'lucide-react';
 import { useLoaderData, useRevalidator } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem, MediaPageData } from '../../types';
-import { formatBytes, formatDate } from '../components/format';
+import { formatBytes, formatDate, formatNumber } from '../components/format';
 import { MediaThumb } from '../components/media-thumb';
 import { MediaUpload } from '../components/media-upload';
 import { PageHeader } from '../components/page-header';
@@ -18,7 +18,7 @@ const text = messages({
     deleted: 'Media deleted',
     deleteFailed: 'Could not delete.',
     title: 'Media',
-    fileCount: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
+    fileCount: (n: number) => `${formatNumber(n)} file${n === 1 ? '' : 's'}`,
     emptyTitle: 'The media library is empty',
     emptyDescription: 'Uploaded images show here.',
     files: 'Files',
@@ -38,7 +38,7 @@ const text = messages({
     deleted: 'Média supprimé',
     deleteFailed: 'Suppression impossible.',
     title: 'Médias',
-    fileCount: (n) => `${n} fichier${n > 1 ? 's' : ''}`,
+    fileCount: (n) => `${formatNumber(n)} fichier${n > 1 ? 's' : ''}`,
     emptyTitle: 'Médiathèque vide',
     emptyDescription: 'Les images envoyées apparaissent ici.',
     files: 'Fichiers',
@@ -124,7 +124,7 @@ export function MediaPage() {
                 <span className="block px-3 py-2">
                   <span className="block truncate text-sm">{item.filename}</span>
                   <span className="block text-xs text-[var(--muted)]">
-                    {item.width && item.height ? `${item.width}×${item.height} · ` : ''}
+                    {item.width && item.height ? `${formatNumber(item.width)}×${formatNumber(item.height)} · ` : ''}
                     {formatBytes(item.size)}
                   </span>
                   {!item.alt && item.mime.startsWith('image/') && (

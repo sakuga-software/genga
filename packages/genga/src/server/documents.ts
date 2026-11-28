@@ -121,7 +121,7 @@ export function createDocuments(ctx: GengaContext) {
       id: row.id,
       collection: row.collection,
       slug: row.slug,
-      title: typeof title === 'string' && title.trim() ? title : 'Sans titre',
+      title: typeof title === 'string' && title.trim() ? title : render(text('untitled'), ctx.adminLocale),
       status: statusOf(row),
       updatedAt: row.draft_updated_at.toISOString(),
       publishedAt: row.published_at?.toISOString() ?? null,
@@ -328,7 +328,10 @@ export function createDocuments(ctx: GengaContext) {
     if (!checked.ok) throw badRequest(text('dataInvalid'), checked.issues);
     const data = checked.data;
     const title = typeof data[collection.titleField] === 'string' ? (data[collection.titleField] as string) : '';
-    const slug = await uniqueSlug(collectionName, (data.slug as string) || slugify(title) || 'sans-titre');
+    const slug = await uniqueSlug(
+      collectionName,
+      (data.slug as string) || slugify(title) || render(text('untitledSlug'), ctx.adminLocale),
+    );
     data.slug = slug;
     const [row] = await sql<{ id: string }[]>`
       INSERT INTO genga_documents (collection, slug, draft, created_by, draft_updated_by)
@@ -339,8 +342,10 @@ export function createDocuments(ctx: GengaContext) {
     return { id: row.id, slug };
   }
 
-  /** The slug of a document that was ever published changes only at publish, with a redirect. */
-  /** `locale` is the language of `slugError`. */
+  /**
+   * The slug of a document that was ever published changes only at publish, with a redirect.
+   * `locale` is the language of `slugError`.
+   */
   async function saveDraft(
     user: PublicUser,
     id: string,

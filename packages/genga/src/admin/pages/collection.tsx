@@ -4,7 +4,7 @@ import { FileText, Plus } from 'lucide-react';
 import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { CollectionPageData } from '../../types';
-import { formatDateTime } from '../components/format';
+import { formatDateTime, formatNumber } from '../components/format';
 import { PageHeader } from '../components/page-header';
 import { StatusChip } from '../components/status-chip';
 import { labels } from '../labels';
@@ -15,7 +15,7 @@ import { messages } from '../../i18n/admin';
 const text = messages({
   en: {
     createFailed: 'Could not create the document.',
-    documentCount: (n: number) => `${n} document${n === 1 ? '' : 's'}`,
+    documentCount: (n: number) => `${formatNumber(n)} document${n === 1 ? '' : 's'}`,
     newDocument: (label: string) => `New ${label}`,
     search: 'Search',
     searchPlaceholder: 'Title or slug',
@@ -31,7 +31,7 @@ const text = messages({
   },
   fr: {
     createFailed: 'Création impossible.',
-    documentCount: (n) => `${n} document${n > 1 ? 's' : ''}`,
+    documentCount: (n) => `${formatNumber(n)} document${n > 1 ? 's' : ''}`,
     newDocument: (label) => `Nouveau : ${label}`,
     search: 'Rechercher',
     searchPlaceholder: 'Titre ou slug',

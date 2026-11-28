@@ -4,7 +4,7 @@ import { Link, useNavigate, useLoaderData } from 'react-router';
 import { apiRequest } from '../../client/api';
 import type { DashboardData } from '../../types';
 import { useAdminLayout } from '../shell/app-shell';
-import { formatDateTime } from '../components/format';
+import { formatDateTime, formatNumber } from '../components/format';
 import { PageHeader } from '../components/page-header';
 import { StatusChip } from '../components/status-chip';
 import { EmptyState } from '../ui/empty-state';
@@ -24,8 +24,9 @@ const text = messages({
     nothingYet: 'Nothing yet',
     createFirst: 'Create a first document.',
     collections: 'Collections',
-    collectionCounts: (live: number, drafts: number) => `${live} live · ${drafts} draft${drafts === 1 ? '' : 's'}`,
-    changedCount: (n: number) => `${n} changed`,
+    collectionCounts: (live: number, drafts: number) =>
+      `${formatNumber(live)} live · ${formatNumber(drafts)} draft${drafts === 1 ? '' : 's'}`,
+    changedCount: (n: number) => `${formatNumber(n)} changed`,
   },
   fr: {
     greeting: (firstName) => `Bonjour${firstName ? `, ${firstName}` : ''}`,
@@ -38,8 +39,9 @@ const text = messages({
     nothingYet: 'Rien pour l’instant',
     createFirst: 'Créez un premier document.',
     collections: 'Collections',
-    collectionCounts: (live, drafts) => `${live} en ligne · ${drafts} brouillon${drafts > 1 ? 's' : ''}`,
-    changedCount: (n) => `${n} modifié${n > 1 ? 's' : ''}`,
+    collectionCounts: (live, drafts) =>
+      `${formatNumber(live)} en ligne · ${formatNumber(drafts)} brouillon${drafts > 1 ? 's' : ''}`,
+    changedCount: (n) => `${formatNumber(n)} modifié${n > 1 ? 's' : ''}`,
   },
 });
 
@@ -83,17 +85,17 @@ export function DashboardPage() {
           items={[
             {
               label: t.livePages,
-              value: totals.published + totals.changed,
+              value: formatNumber(totals.published + totals.changed),
               tone: 'success',
               icon: <FileText className="size-4" />,
             },
             {
               label: t.toPublish,
-              value: totals.draft + totals.changed,
+              value: formatNumber(totals.draft + totals.changed),
               tone: 'warning',
               icon: <FilePen className="size-4" />,
             },
-            { label: t.media, value: data.mediaCount, icon: <Image className="size-4" /> },
+            { label: t.media, value: formatNumber(data.mediaCount), icon: <Image className="size-4" /> },
           ]}
         />
       </section>

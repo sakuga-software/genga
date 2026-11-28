@@ -71,6 +71,7 @@ const text = messages({
     viewSite: 'View the site',
     newTab: '(new tab)',
     authorMode: 'Author mode',
+    mainNavigation: 'Main navigation',
   },
   fr: {
     dashboard: 'Tableau de bord',
@@ -92,6 +93,7 @@ const text = messages({
     viewSite: 'Voir le site',
     newTab: '(nouvel onglet)',
     authorMode: 'Mode auteur',
+    mainNavigation: 'Navigation principale',
   },
 });
 
@@ -164,7 +166,7 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Navigation principale" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
+    <nav aria-label={text().mainNavigation} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2">
       {groups.map((group) => (
         <div key={group.label ?? 'main'} className="flex flex-col gap-1">
           {group.label &&

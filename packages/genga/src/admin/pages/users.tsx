@@ -20,7 +20,7 @@ const text = messages({
     inviteFailed: 'Could not invite.',
     disabled: (email: string) => `${email} is disabled. Their sessions are closed.`,
     userUpdated: 'User updated',
-    actionFailed: 'Action not possible.',
+    actionFailed: 'Could not do this action.',
     title: 'Users',
     description: 'Authors write and change their own documents. Editors publish.',
     invite: 'Invite',
