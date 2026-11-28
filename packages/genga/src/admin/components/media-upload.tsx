@@ -5,29 +5,10 @@ import { DropZone, FileTrigger, Text, type DropItem } from 'react-aria-component
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem } from '../../types';
 import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/media-upload.json';
+import fr from '../../i18n/locales/fr/media-upload.json';
 
-const text = messages({
-  en: {
-    alreadyInLibrary: 'Already in the media library',
-    uploaded: 'Uploaded',
-    uploadFailed: 'Upload failed.',
-    dropHere: 'Drop files here',
-    accepted: 'JPEG, PNG, WebP, AVIF, GIF or PDF · 20 MB max',
-    browse: 'Browse',
-    uploads: 'Uploads',
-    uploading: 'Uploading…',
-  },
-  fr: {
-    alreadyInLibrary: 'Déjà dans la médiathèque',
-    uploaded: 'Envoyé',
-    uploadFailed: 'Échec de l’envoi.',
-    dropHere: 'Déposez des fichiers ici',
-    accepted: 'JPEG, PNG, WebP, AVIF, GIF ou PDF · 20 Mo max',
-    browse: 'Parcourir',
-    uploads: 'Envois',
-    uploading: 'Envoi…',
-  },
-});
+const text = messages(en, fr);
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'application/pdf'];
 export const ACCEPT = ACCEPTED_TYPES.join(',');
@@ -73,12 +54,12 @@ export function MediaUpload({
         setUploads((current) =>
           current.map((item) =>
             item.name === file.name
-              ? { ...item, status: 'complete', message: result.deduplicated ? t.alreadyInLibrary : t.uploaded }
+              ? { ...item, status: 'complete', message: result.deduplicated ? t('alreadyInLibrary') : t('uploaded') }
               : item,
           ),
         );
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : t.uploadFailed;
+        const message = error instanceof ApiError ? error.message : t('uploadFailed');
         setUploads((current) =>
           current.map((item) => (item.name === file.name ? { ...item, status: 'failed', message } : item)),
         );
@@ -108,20 +89,20 @@ export function MediaUpload({
           <CloudUpload className="size-5" />
         </span>
         <Text slot="label" className="font-medium">
-          {t.dropHere}
+          {t('dropHere')}
         </Text>
-        <p className="text-sm text-[var(--muted)]">{t.accepted}</p>
+        <p className="text-sm text-[var(--muted)]">{t('accepted')}</p>
         <FileTrigger
           acceptedFileTypes={ACCEPTED_TYPES}
           allowsMultiple
           onSelect={(files) => void send(Array.from(files ?? []))}
         >
           <Button variant="secondary" size="sm" className="mt-1">
-            {t.browse}
+            {t('browse')}
           </Button>
         </FileTrigger>
       </DropZone>
-      <ul aria-live="polite" aria-label={t.uploads} className={uploads.length ? 'flex flex-col gap-2' : 'sr-only'}>
+      <ul aria-live="polite" aria-label={t('uploads')} className={uploads.length ? 'flex flex-col gap-2' : 'sr-only'}>
         {uploads.map((item) => {
           const Icon = STATUS_ICONS[item.status];
           return (
@@ -137,7 +118,7 @@ export function MediaUpload({
               />
               <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
               <span className="text-xs text-[var(--muted)]">
-                {item.status === 'uploading' ? t.uploading : item.message}
+                {item.status === 'uploading' ? t('uploading') : item.message}
               </span>
             </li>
           );

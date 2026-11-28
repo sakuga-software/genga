@@ -7,51 +7,10 @@ import { apiRequest } from '../../client/api';
 import type { CollectionNav, DocumentSummary } from '../../types';
 import { adminPath } from '../../client/admin-path';
 import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/command-palette.json';
+import fr from '../../i18n/locales/fr/command-palette.json';
 
-const text = messages({
-  en: {
-    dashboard: 'Dashboard',
-    media: 'Media',
-    users: 'Users',
-    tokens: 'Access tokens',
-    newDocument: (label: string) => `New ${label}`,
-    palette: 'Command palette',
-    searchLabel: 'Search for a page or a document',
-    searchPlaceholder: 'Go to… or search for a document',
-    clear: 'Clear',
-    results: 'Results',
-    noResults: 'No results.',
-    pages: 'Pages',
-    create: 'Create',
-    documents: 'Documents',
-    toChoose: 'to choose',
-    enterKey: 'Enter',
-    toOpen: 'to open',
-    escapeKey: 'Esc',
-    toClose: 'to close',
-  },
-  fr: {
-    dashboard: 'Tableau de bord',
-    media: 'Médias',
-    users: 'Utilisateurs',
-    tokens: 'Jetons d’accès',
-    newDocument: (label) => `Nouveau : ${label}`,
-    palette: 'Palette de commandes',
-    searchLabel: 'Rechercher une page ou un document',
-    searchPlaceholder: 'Aller à… ou chercher un document',
-    clear: 'Effacer',
-    results: 'Résultats',
-    noResults: 'Aucun résultat.',
-    pages: 'Pages',
-    create: 'Créer',
-    documents: 'Documents',
-    toChoose: 'pour choisir',
-    enterKey: 'Entrée',
-    toOpen: 'pour ouvrir',
-    escapeKey: 'Échap',
-    toClose: 'pour fermer',
-  },
-});
+const text = messages(en, fr);
 
 type CommandPaletteProps = {
   isOpen: boolean;
@@ -118,23 +77,23 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
   const labelOf = (name: string) => collections.find((collection) => collection.name === name)?.labelSingular ?? name;
 
   const pages: Command[] = [
-    { id: `go:${adminPath()}`, label: t.dashboard, icon: <LayoutDashboard aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}`, label: t('dashboard'), icon: <LayoutDashboard aria-hidden className={ICON} /> },
     ...collections.map((collection) => ({
       id: `go:${adminPath()}/collections/${collection.name}`,
       label: collection.label,
       icon: <FileText aria-hidden className={ICON} />,
     })),
-    { id: `go:${adminPath()}/media`, label: t.media, icon: <Image aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}/media`, label: t('media'), icon: <Image aria-hidden className={ICON} /> },
     ...(canManageUsers
-      ? [{ id: `go:${adminPath()}/users`, label: t.users, icon: <Users aria-hidden className={ICON} /> }]
+      ? [{ id: `go:${adminPath()}/users`, label: t('users'), icon: <Users aria-hidden className={ICON} /> }]
       : []),
-    { id: `go:${adminPath()}/tokens`, label: t.tokens, icon: <KeyRound aria-hidden className={ICON} /> },
+    { id: `go:${adminPath()}/tokens`, label: t('tokens'), icon: <KeyRound aria-hidden className={ICON} /> },
   ];
   const creates: Command[] = collections
     .filter((collection) => collection.canCreate)
     .map((collection) => ({
       id: `new:${collection.name}`,
-      label: t.newDocument(collection.labelSingular.toLowerCase()),
+      label: t('newDocument', { label: collection.labelSingular.toLowerCase() }),
       icon: <FilePlus aria-hidden className={ICON} />,
     }));
   const docs: Command[] = documents.map((doc) => ({
@@ -159,37 +118,37 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Container size="md" placement="top" className="mt-[12vh]">
-        <Modal.Dialog aria-label={t.palette} className="overflow-hidden p-0">
+        <Modal.Dialog aria-label={t('palette')} className="overflow-hidden p-0">
           <Autocomplete filter={contains}>
             <div className="border-b border-[var(--separator)] p-3">
-              <SearchField autoFocus aria-label={t.searchLabel} fullWidth>
+              <SearchField autoFocus aria-label={t('searchLabel')} fullWidth>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder={t.searchPlaceholder} />
-                  <SearchField.ClearButton aria-label={t.clear} />
+                  <SearchField.Input placeholder={t('searchPlaceholder')} />
+                  <SearchField.ClearButton aria-label={t('clear')} />
                 </SearchField.Group>
               </SearchField>
             </div>
             <Menu
-              aria-label={t.results}
+              aria-label={t('results')}
               onAction={onAction}
               className="max-h-[50vh] overflow-y-auto p-2"
-              renderEmptyState={() => <p className="p-6 text-center text-sm text-[var(--muted)]">{t.noResults}</p>}
+              renderEmptyState={() => <p className="p-6 text-center text-sm text-[var(--muted)]">{t('noResults')}</p>}
             >
-              <CommandSection title={t.pages} commands={pages} />
-              <CommandSection title={t.create} commands={creates} />
-              <CommandSection title={t.documents} commands={docs} />
+              <CommandSection title={t('pages')} commands={pages} />
+              <CommandSection title={t('create')} commands={creates} />
+              <CommandSection title={t('documents')} commands={docs} />
             </Menu>
           </Autocomplete>
           <p className="flex items-center gap-3 border-t border-[var(--separator)] px-4 py-2 text-xs text-[var(--muted)]">
             <span>
-              <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t.toChoose}
+              <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('toChoose')}
             </span>
             <span>
-              <Kbd>{t.enterKey}</Kbd> {t.toOpen}
+              <Kbd>{t('enterKey')}</Kbd> {t('toOpen')}
             </span>
             <span>
-              <Kbd>{t.escapeKey}</Kbd> {t.toClose}
+              <Kbd>{t('escapeKey')}</Kbd> {t('toClose')}
             </span>
           </p>
         </Modal.Dialog>

@@ -11,7 +11,7 @@ const STATUS_COLORS: Record<DocumentStatus, 'default' | 'success' | 'warning'> =
 export function StatusChip({ status }: { status: DocumentStatus }) {
   return (
     <Chip size="sm" variant="soft" color={STATUS_COLORS[status]}>
-      {labels().statuses[status]}
+      {labels().status(status)}
     </Chip>
   );
 }

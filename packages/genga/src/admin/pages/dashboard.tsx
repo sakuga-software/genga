@@ -11,39 +11,10 @@ import { EmptyState } from '../ui/empty-state';
 import { KpiGroup } from '../ui/kpi';
 import { adminPath } from '../../client/admin-path';
 import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/dashboard.json';
+import fr from '../../i18n/locales/fr/dashboard.json';
 
-const text = messages({
-  en: {
-    greeting: (firstName: string | null) => `Hello${firstName ? `, ${firstName}` : ''}`,
-    description: 'What happens on the site.',
-    keyFigures: 'Key figures',
-    livePages: 'Live pages',
-    toPublish: 'To publish',
-    media: 'Media',
-    recentlyUpdated: 'Recently updated',
-    nothingYet: 'Nothing yet',
-    createFirst: 'Create a first document.',
-    collections: 'Collections',
-    collectionCounts: (live: number, drafts: number) =>
-      `${formatNumber(live)} live · ${formatNumber(drafts)} draft${drafts === 1 ? '' : 's'}`,
-    changedCount: (n: number) => `${formatNumber(n)} changed`,
-  },
-  fr: {
-    greeting: (firstName) => `Bonjour${firstName ? `, ${firstName}` : ''}`,
-    description: 'Ce qui se passe sur le site.',
-    keyFigures: 'Chiffres clés',
-    livePages: 'Pages en ligne',
-    toPublish: 'À publier',
-    media: 'Médias',
-    recentlyUpdated: 'Modifié récemment',
-    nothingYet: 'Rien pour l’instant',
-    createFirst: 'Créez un premier document.',
-    collections: 'Collections',
-    collectionCounts: (live, drafts) =>
-      `${formatNumber(live)} en ligne · ${formatNumber(drafts)} brouillon${drafts > 1 ? 's' : ''}`,
-    changedCount: (n) => `${formatNumber(n)} modifié${n > 1 ? 's' : ''}`,
-  },
-});
+const text = messages(en, fr);
 
 export function DashboardPage() {
   const data = useLoaderData() as DashboardData;
@@ -51,6 +22,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const collections = layout?.collections ?? [];
   const t = text();
+  const firstName = layout?.user.name.split(' ')[0];
   const totals = Object.values(data.counts).reduce(
     (sum, count) => ({
       published: sum.published + count.published,
@@ -68,8 +40,8 @@ export function DashboardPage() {
   return (
     <div className="p-6 md:p-10">
       <PageHeader
-        title={t.greeting(layout?.user.name ? layout.user.name.split(' ')[0] : null)}
-        description={t.description}
+        title={firstName ? t('greetingWithName', { firstName }) : t('greeting')}
+        description={t('description')}
         actions={collections
           .filter((collection) => collection.canCreate)
           .map((collection) => (
@@ -81,21 +53,21 @@ export function DashboardPage() {
 
       <section className="mb-10">
         <KpiGroup
-          label={t.keyFigures}
+          label={t('keyFigures')}
           items={[
             {
-              label: t.livePages,
+              label: t('livePages'),
               value: formatNumber(totals.published + totals.changed),
               tone: 'success',
               icon: <FileText className="size-4" />,
             },
             {
-              label: t.toPublish,
+              label: t('toPublish'),
               value: formatNumber(totals.draft + totals.changed),
               tone: 'warning',
               icon: <FilePen className="size-4" />,
             },
-            { label: t.media, value: formatNumber(data.mediaCount), icon: <Image className="size-4" /> },
+            { label: t('media'), value: formatNumber(data.mediaCount), icon: <Image className="size-4" /> },
           ]}
         />
       </section>
@@ -103,10 +75,10 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <section aria-labelledby="recent-heading" className="lg:col-span-2">
           <h2 id="recent-heading" className="genga-display mb-4 text-lg font-semibold">
-            {t.recentlyUpdated}
+            {t('recentlyUpdated')}
           </h2>
           {data.recent.length === 0 ? (
-            <EmptyState size="sm" title={t.nothingYet} description={t.createFirst} />
+            <EmptyState size="sm" title={t('nothingYet')} description={t('createFirst')} />
           ) : (
             <ul className="divide-y divide-[var(--separator)] rounded-xl border border-[var(--border)] bg-[var(--surface)]">
               {data.recent.map((doc) => (
@@ -132,7 +104,7 @@ export function DashboardPage() {
         </section>
         <section aria-labelledby="collections-heading">
           <h2 id="collections-heading" className="genga-display mb-4 text-lg font-semibold">
-            {t.collections}
+            {t('collections')}
           </h2>
           <div className="flex flex-col gap-3">
             {collections.map((collection) => {
@@ -146,8 +118,8 @@ export function DashboardPage() {
                       </Link>
                     </Card.Title>
                     <Card.Description>
-                      {t.collectionCounts(count.published + count.changed, count.draft)}
-                      {count.changed ? ` · ${t.changedCount(count.changed)}` : ''}
+                      {t('collectionCounts', { live: count.published + count.changed, drafts: count.draft })}
+                      {count.changed ? ` · ${t('changedCount', { n: count.changed })}` : ''}
                     </Card.Description>
                   </Card.Header>
                 </Card>

@@ -5,13 +5,15 @@ import { fileURLToPath } from 'node:url';
 import { isUnderPath } from '../paths';
 import { originOf } from './origin';
 import type { GengaContext } from './context';
-import type { Locale } from '../i18n';
+import { createCatalog } from '../i18n/catalog';
+import en from '../i18n/locales/en/app-routes.json';
+import fr from '../i18n/locales/fr/app-routes.json';
 
 /** The file that the build of the admin app writes next to its assets. */
 export const ADMIN_MANIFEST = 'genga-admin.json';
 export const ADMIN_ASSETS_SEGMENT = '_app';
 
-const LOADING: Record<Locale, string> = { en: 'Loading…', fr: 'Chargement…' };
+const appText = createCatalog(en, { fr });
 
 type Manifest = { script: string; style: string };
 
@@ -130,7 +132,7 @@ export function createAdminApp(ctx: GengaContext, assetsDir?: string) {
 <script type="module" src="${admin}/${ADMIN_ASSETS_SEGMENT}/${escapeAttribute(found.manifest.script)}"></script>
 </head>
 <body>
-<div id="genga-admin"><p class="genga-boot" role="status">${LOADING[ctx.adminLocale]}</p></div>
+<div id="genga-admin"><p class="genga-boot" role="status">${escapeAttribute(appText(ctx.adminLocale)('loading'))}</p></div>
 </body>
 </html>
 `;

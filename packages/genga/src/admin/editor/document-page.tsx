@@ -33,172 +33,10 @@ import { issuesToErrors, useDraft, type SaveState } from './use-draft';
 import { VersionsDrawer } from './versions-drawer';
 import { adminPath } from '../../client/admin-path';
 import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/document-page.json';
+import fr from '../../i18n/locales/fr/document-page.json';
 
-const text = messages<{
-  saveStates: Record<SaveState, string>;
-  lastSaved: (date: string) => string;
-  resizePreview: string;
-  untitled: string;
-  publishedWithRedirect: (previousSlug: string) => string;
-  publishedOnSite: string;
-  issue: (path: string, message: string) => string;
-  publishFailed: string;
-  error: (message: string) => string;
-  unpublishedAnnouncement: string;
-  unpublished: string;
-  actionFailed: string;
-  deleted: string;
-  deleteFailed: string;
-  restoreFailed: string;
-  restoreConflict: string;
-  versionRestored: string;
-  versionRestoredHint: string;
-  versionSaved: string;
-  back: (collection: string) => string;
-  versions: string;
-  unpublish: string;
-  publish: string;
-  publishChanges: string;
-  editorWillPublish: string;
-  moreActions: string;
-  documentActions: string;
-  delete: string;
-  deleteMenuItem: string;
-  editForm: (title: string) => string;
-  saveFailedTitle: string;
-  fixFieldsTitle: string;
-  slug: string;
-  generateSlug: string;
-  slugPending: (publishedSlug: string) => string;
-  address: (path: string) => string;
-  unsavedTitle: string;
-  unsavedBody: string;
-  stay: string;
-  leaveWithoutSaving: string;
-  conflictTitle: string;
-  conflictBody: string;
-  reloadTheirs: string;
-  keepMine: string;
-  deleteTitle: (title: string) => string;
-  deleteBody: string;
-  cancel: string;
-}>({
-  en: {
-    saveStates: {
-      saved: 'Saved',
-      dirty: 'Unsaved changes',
-      saving: 'Saving…',
-      error: 'Not saved',
-      conflict: 'Version conflict',
-    },
-    lastSaved: (date) => `Last saved: ${date}`,
-    resizePreview: 'Resize the preview',
-    untitled: 'Untitled',
-    publishedWithRedirect: (previousSlug) => `Published. The old address /${previousSlug} redirects to the new one.`,
-    publishedOnSite: 'Published on the site.',
-    issue: (path, message) => `${path}: ${message}`,
-    publishFailed: 'Could not publish.',
-    error: (message) => `Error: ${message}`,
-    unpublishedAnnouncement: 'Unpublished: the page is no longer visible on the site.',
-    unpublished: 'Unpublished',
-    actionFailed: 'Could not do this action.',
-    deleted: 'Document deleted',
-    deleteFailed: 'Could not delete.',
-    restoreFailed: 'Could not restore.',
-    restoreConflict: 'The document changed in the meantime. Reload it before you restore.',
-    versionRestored: 'Version restored in the draft.',
-    versionRestoredHint: 'Version restored in the draft. Publish to put it online.',
-    versionSaved: 'Version saved',
-    back: (collection) => `Back: ${collection}`,
-    versions: 'Versions',
-    unpublish: 'Unpublish',
-    publish: 'Publish',
-    publishChanges: 'Publish changes',
-    editorWillPublish: 'An editor will publish this document.',
-    moreActions: 'More actions',
-    documentActions: 'Document actions',
-    delete: 'Delete',
-    deleteMenuItem: 'Delete…',
-    editForm: (title) => `Edit: ${title}`,
-    saveFailedTitle: 'Could not save',
-    fixFieldsTitle: 'Fix these fields before you publish',
-    slug: 'Slug',
-    generateSlug: 'Generate the slug from the title',
-    slugPending: (publishedSlug) =>
-      `Current address: ${publishedSlug}. The new address takes effect when you publish, and the old one will redirect.`,
-    address: (path) => `Address: ${path}`,
-    unsavedTitle: 'Unsaved changes',
-    unsavedBody: 'Your last changes could not be saved. If you leave the page, you will lose them.',
-    stay: 'Stay',
-    leaveWithoutSaving: 'Leave without saving',
-    conflictTitle: 'This document changed somewhere else',
-    conflictBody:
-      'Someone saved another version while you were writing. Reload to see their version, or keep yours and replace theirs.',
-    reloadTheirs: 'Reload their version',
-    keepMine: 'Keep my version',
-    deleteTitle: (title) => `Delete “${title}”?`,
-    deleteBody: 'The document leaves the site and the list. Its address becomes free again.',
-    cancel: 'Cancel',
-  },
-  fr: {
-    saveStates: {
-      saved: 'Enregistré',
-      dirty: 'Modifications non enregistrées',
-      saving: 'Enregistrement…',
-      error: 'Échec de l’enregistrement',
-      conflict: 'Conflit de version',
-    },
-    lastSaved: (date) => `Dernier enregistrement : ${date}`,
-    resizePreview: 'Redimensionner l’aperçu',
-    untitled: 'Sans titre',
-    publishedWithRedirect: (previousSlug) => `Publié. L’ancienne adresse /${previousSlug} redirige vers la nouvelle.`,
-    publishedOnSite: 'Publié sur le site.',
-    issue: (path, message) => `${path} : ${message}`,
-    publishFailed: 'Publication impossible.',
-    error: (message) => `Erreur : ${message}`,
-    unpublishedAnnouncement: 'Dépublié : la page n’est plus visible sur le site.',
-    unpublished: 'Dépublié',
-    actionFailed: 'Action impossible.',
-    deleted: 'Document supprimé',
-    deleteFailed: 'Suppression impossible.',
-    restoreFailed: 'Restauration impossible.',
-    restoreConflict: 'Le document a changé entre-temps. Rechargez-le avant de restaurer.',
-    versionRestored: 'Version restaurée dans le brouillon.',
-    versionRestoredHint: 'Version restaurée dans le brouillon. Publiez pour la mettre en ligne.',
-    versionSaved: 'Version enregistrée',
-    back: (collection) => `Retour : ${collection}`,
-    versions: 'Versions',
-    unpublish: 'Dépublier',
-    publish: 'Publier',
-    publishChanges: 'Publier les modifications',
-    editorWillPublish: 'Un éditeur publiera ce document.',
-    moreActions: 'Plus d’actions',
-    documentActions: 'Actions du document',
-    delete: 'Supprimer',
-    deleteMenuItem: 'Supprimer…',
-    editForm: (title) => `Modifier : ${title}`,
-    saveFailedTitle: 'Enregistrement impossible',
-    fixFieldsTitle: 'Corrigez ces champs avant de publier',
-    slug: 'Slug',
-    generateSlug: 'Générer le slug depuis le titre',
-    slugPending: (publishedSlug) =>
-      `Adresse actuelle : ${publishedSlug}. La nouvelle adresse prendra effet à la publication, et l’ancienne redirigera.`,
-    address: (path) => `Adresse : ${path}`,
-    unsavedTitle: 'Modifications non enregistrées',
-    unsavedBody:
-      'Vos dernières modifications n’ont pas pu être enregistrées. Si vous quittez la page, elles seront perdues.',
-    stay: 'Rester',
-    leaveWithoutSaving: 'Quitter sans enregistrer',
-    conflictTitle: 'Ce document a changé ailleurs',
-    conflictBody:
-      'Quelqu’un a enregistré une autre version pendant que vous écriviez. Rechargez pour voir sa version, ou gardez la vôtre et remplacez la sienne.',
-    reloadTheirs: 'Recharger sa version',
-    keepMine: 'Garder ma version',
-    deleteTitle: (title) => `Supprimer « ${title} » ?`,
-    deleteBody: 'Le document quitte le site et la liste. Son adresse redevient libre.',
-    cancel: 'Annuler',
-  },
-});
+const text = messages(en, fr);
 
 function SaveIndicator({ state, savedAt }: { state: SaveState; savedAt: string | null }) {
   const t = text();
@@ -214,10 +52,10 @@ function SaveIndicator({ state, savedAt }: { state: SaveState; savedAt: string |
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-xs ${tone}`}
-      title={savedAt ? t.lastSaved(formatDateTime(savedAt)) : undefined}
+      title={savedAt ? t('lastSaved', { date: formatDateTime(savedAt) }) : undefined}
     >
       <Icon aria-hidden className={`size-3.5 ${state === 'saving' ? 'animate-spin' : ''}`} />
-      {t.saveStates[state]}
+      {t(`saveStates.${state}`)}
     </span>
   );
 }
@@ -232,7 +70,7 @@ function EditorLayout({ form, preview }: { form: ReactNode; preview: ReactNode }
       defaultSize={48}
       minStart={30}
       minEnd={25}
-      separatorLabel={t.resizePreview}
+      separatorLabel={t('resizePreview')}
       start={form}
       end={preview}
     />
@@ -331,7 +169,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     void refreshPreview().catch(() => undefined);
   }, [draft.previewPath, refreshPreview]);
 
-  const title = String(draft.data[collection.titleField] ?? '') || t.untitled;
+  const title = String(draft.data[collection.titleField] ?? '') || t('untitled');
   const draftSlug = String(draft.data.slug ?? '');
 
   function setField(name: string, value: unknown) {
@@ -363,7 +201,9 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
         schedule: { ...current.schedule, publish: null },
       }));
       setSlugTouched(true);
-      const message = result.previousSlug ? t.publishedWithRedirect(result.previousSlug) : t.publishedOnSite;
+      const message = result.previousSlug
+        ? t('publishedWithRedirect', { previousSlug: result.previousSlug })
+        : t('publishedOnSite');
       setAnnouncement(message);
       toast.success(message);
       void refreshVersions();
@@ -372,12 +212,12 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
         draft.setFieldErrors(issuesToErrors(error.details));
         setPublishErrors(
           (error.details as { message: string; path: (string | number)[] }[]).map((issue) =>
-            t.issue(issue.path.join(' › '), issue.message),
+            t('issue', { path: issue.path.join(' › '), message: issue.message }),
           ),
         );
       }
-      const message = error instanceof ApiError ? error.message : t.publishFailed;
-      setAnnouncement(t.error(message));
+      const message = error instanceof ApiError ? error.message : t('publishFailed');
+      setAnnouncement(t('error', { message }));
       toast.danger(message);
     } finally {
       setBusy(null);
@@ -390,10 +230,10 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
       const result = await apiRequest<{ status: DocumentStatus }>(`documents/${doc.id}/unpublish`, { method: 'POST' });
       draft.setStatus(result.status);
       setDoc((current) => ({ ...current, publishedAt: null, schedule: { ...current.schedule, unpublish: null } }));
-      setAnnouncement(t.unpublishedAnnouncement);
-      toast(t.unpublished);
+      setAnnouncement(t('unpublishedAnnouncement'));
+      toast(t('unpublished'));
     } catch (error) {
-      toast.danger(error instanceof ApiError ? error.message : t.actionFailed);
+      toast.danger(error instanceof ApiError ? error.message : t('actionFailed'));
     } finally {
       setBusy(null);
     }
@@ -403,11 +243,11 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     setBusy('delete');
     try {
       await apiRequest(`documents/${doc.id}`, { method: 'DELETE' });
-      toast(t.deleted);
+      toast(t('deleted'));
       draft.discard();
       navigate(`${adminPath()}/collections/${doc.collection}`);
     } catch (error) {
-      toast.danger(error instanceof ApiError ? error.message : t.deleteFailed);
+      toast.danger(error instanceof ApiError ? error.message : t('deleteFailed'));
       setBusy(null);
     }
   }
@@ -432,11 +272,11 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
         json: { versionId, draftRev: draft.rev.current },
       });
     } catch (error) {
-      let message = error instanceof ApiError ? error.message : t.restoreFailed;
+      let message = error instanceof ApiError ? error.message : t('restoreFailed');
       if (error instanceof ApiError && error.status === 409) {
-        message = t.restoreConflict;
+        message = t('restoreConflict');
       }
-      setAnnouncement(t.error(message));
+      setAnnouncement(t('error', { message }));
       toast.danger(message);
       return;
     }
@@ -444,15 +284,15 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     setRelated((current) => new Map([...current, ...Object.entries(result.related)]));
     draft.replace(result.draft, result.draftRev, result.status);
     setEpoch((value) => value + 1);
-    setAnnouncement(t.versionRestored);
-    toast.success(t.versionRestoredHint);
+    setAnnouncement(t('versionRestored'));
+    toast.success(t('versionRestoredHint'));
     void refreshVersions();
   }
 
   async function saveVersion(note: string) {
     if (!(await draft.save())) return;
     await apiRequest(`documents/${doc.id}/versions`, { method: 'POST', json: { note } });
-    toast.success(t.versionSaved);
+    toast.success(t('versionSaved'));
     void refreshVersions();
   }
 
@@ -465,7 +305,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
   }
 
   const saveAnnouncement =
-    draft.saveState === 'dirty' || draft.saveState === 'saving' ? '' : t.saveStates[draft.saveState];
+    draft.saveState === 'dirty' || draft.saveState === 'saving' ? '' : t(`saveStates.${draft.saveState}`);
   const slugPending = Boolean(doc.publishedSlug) && draftSlug !== '' && draftSlug !== doc.publishedSlug;
 
   return (
@@ -476,7 +316,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
           <Link
             to={`${adminPath()}/collections/${doc.collection}`}
             className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
-            aria-label={t.back(collection.label)}
+            aria-label={t('back', { collection: collection.label })}
           >
             <ArrowLeft aria-hidden className="size-4" />
           </Link>
@@ -489,7 +329,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
             </div>
           </div>
           <Button variant="ghost" size="sm" onPress={() => setVersionsOpen(true)}>
-            <History aria-hidden className="size-4" /> {t.versions}
+            <History aria-hidden className="size-4" /> {t('versions')}
           </Button>
           {doc.canPublish ? (
             <>
@@ -504,7 +344,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
               />
               {draft.status !== 'draft' && (
                 <Button variant="secondary" size="sm" onPress={unpublish} isPending={busy === 'unpublish'}>
-                  {t.unpublish}
+                  {t('unpublish')}
                 </Button>
               )}
               <Button
@@ -514,24 +354,24 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                 isPending={busy === 'publish'}
                 isDisabled={draft.status === 'published' && draft.saveState === 'saved'}
               >
-                {draft.status === 'draft' ? t.publish : t.publishChanges}
+                {draft.status === 'draft' ? t('publish') : t('publishChanges')}
               </Button>
             </>
           ) : (
-            <span className="text-xs text-[var(--muted)]">{t.editorWillPublish}</span>
+            <span className="text-xs text-[var(--muted)]">{t('editorWillPublish')}</span>
           )}
           {doc.canDelete && (
             <Dropdown>
-              <Button isIconOnly size="sm" variant="ghost" aria-label={t.moreActions}>
+              <Button isIconOnly size="sm" variant="ghost" aria-label={t('moreActions')}>
                 <EllipsisVertical aria-hidden className="size-4" />
               </Button>
               <Dropdown.Popover>
                 <Dropdown.Menu
-                  aria-label={t.documentActions}
+                  aria-label={t('documentActions')}
                   onAction={(key) => key === 'delete' && setDeleteOpen(true)}
                 >
-                  <Dropdown.Item id="delete" textValue={t.delete} variant="danger">
-                    <Label>{t.deleteMenuItem}</Label>
+                  <Dropdown.Item id="delete" textValue={t('delete')} variant="danger">
+                    <Label>{t('deleteMenuItem')}</Label>
                   </Dropdown.Item>
                 </Dropdown.Menu>
               </Dropdown.Popover>
@@ -558,7 +398,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
           }
           form={
             <form
-              aria-label={t.editForm(title)}
+              aria-label={t('editForm', { title })}
               className="h-full overflow-y-auto px-4 py-6 md:px-8"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -573,7 +413,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                 {draft.saveState === 'error' && draft.errorMessage && (
                   <Alert status="danger">
                     <Alert.Content>
-                      <Alert.Title>{t.saveFailedTitle}</Alert.Title>
+                      <Alert.Title>{t('saveFailedTitle')}</Alert.Title>
                       <Alert.Description>{draft.errorMessage}</Alert.Description>
                     </Alert.Content>
                   </Alert>
@@ -581,7 +421,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                 {publishErrors.length > 0 && (
                   <Alert status="danger">
                     <Alert.Content>
-                      <Alert.Title>{t.fixFieldsTitle}</Alert.Title>
+                      <Alert.Title>{t('fixFieldsTitle')}</Alert.Title>
                       <Alert.Description>
                         <ul className="mt-1 list-disc pl-5">
                           {publishErrors.map((message) => (
@@ -605,13 +445,13 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                       isInvalid={Boolean(draft.slugError || draft.fieldErrors.slug)}
                       fullWidth
                     >
-                      <Label>{field.label ?? t.slug}</Label>
+                      <Label>{field.label ?? t('slug')}</Label>
                       <div className="flex gap-2">
                         <Input className="genga-mono flex-1" />
                         <Button
                           isIconOnly
                           variant="secondary"
-                          aria-label={t.generateSlug}
+                          aria-label={t('generateSlug')}
                           onPress={() => {
                             setSlugTouched(true);
                             draft.change({ ...draft.data, slug: slugify(title) });
@@ -621,7 +461,9 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                         </Button>
                       </div>
                       <Description>
-                        {slugPending ? t.slugPending(doc.publishedSlug ?? '') : t.address(draft.previewPath)}
+                        {slugPending
+                          ? t('slugPending', { publishedSlug: doc.publishedSlug ?? '' })
+                          : t('address', { path: draft.previewPath })}
                       </Description>
                       <FieldError>{draft.slugError ?? draft.fieldErrors.slug}</FieldError>
                     </TextField>
@@ -658,17 +500,17 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
           <AlertDialog.Dialog>
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>{t.unsavedTitle}</AlertDialog.Heading>
+              <AlertDialog.Heading>{t('unsavedTitle')}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p>{t.unsavedBody}</p>
+              <p>{t('unsavedBody')}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button variant="tertiary" onPress={() => draft.leavePrompt?.stay()}>
-                {t.stay}
+                {t('stay')}
               </Button>
               <Button variant="danger" onPress={() => draft.leavePrompt?.leave()}>
-                {t.leaveWithoutSaving}
+                {t('leaveWithoutSaving')}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
@@ -683,17 +525,17 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
           <AlertDialog.Dialog>
             <AlertDialog.Header>
               <AlertDialog.Icon status="warning" />
-              <AlertDialog.Heading>{t.conflictTitle}</AlertDialog.Heading>
+              <AlertDialog.Heading>{t('conflictTitle')}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p>{t.conflictBody}</p>
+              <p>{t('conflictBody')}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button variant="tertiary" onPress={() => void reloadFromServer()}>
-                {t.reloadTheirs}
+                {t('reloadTheirs')}
               </Button>
               <Button variant="danger" onPress={() => void draft.overwrite()}>
-                {t.keepMine}
+                {t('keepMine')}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
@@ -705,17 +547,17 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
           <AlertDialog.Dialog>
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>{t.deleteTitle(title)}</AlertDialog.Heading>
+              <AlertDialog.Heading>{t('deleteTitle', { title })}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p>{t.deleteBody}</p>
+              <p>{t('deleteBody')}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button slot="close" variant="tertiary">
-                {t.cancel}
+                {t('cancel')}
               </Button>
               <Button variant="danger" onPress={remove} isPending={busy === 'delete'}>
-                {t.delete}
+                {t('delete')}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>

@@ -29,7 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `GENGA_ADMIN_LOCALE` on the server image) sets the language of the config, and the language
   menu of the admin app lets each person choose for their browser. Dates, times, numbers and
   file sizes follow the language. The admin API translates its error and validation messages
-  with `Accept-Language`. See `docs/configuration.md#the-admin-language`.
+  with `Accept-Language`. The texts are ICU messages in JSON locale files
+  (`packages/genga/src/i18n/locales/<language>/*.json`), English as the source; translations
+  go through git8n (see `CONTRIBUTING.md`). A key that a language does not hold shows in
+  English. See `docs/configuration.md#the-admin-language`.
 - `validate()` takes an optional `locale`. `GengaError` has `localized(locale)`.
 
 ### Deprecated

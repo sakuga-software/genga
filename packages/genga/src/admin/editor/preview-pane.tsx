@@ -5,6 +5,8 @@ import { messages } from '../../i18n/admin';
 import { isTrustedMessage, PREVIEW_TOKEN_PARAM } from '../../preview/bridge';
 import type { PreviewMessage } from '../../types';
 import { SegmentedControl } from '../ui/segmented-control';
+import en from '../../i18n/locales/en/preview-pane.json';
+import fr from '../../i18n/locales/fr/preview-pane.json';
 
 type PreviewPaneProps = {
   documentId: string;
@@ -24,28 +26,7 @@ type PreviewPaneProps = {
   onSelectBlock: (blockId: string) => void;
 };
 
-const text = messages({
-  en: {
-    preview: 'Preview',
-    previewWidth: 'Preview width',
-    desktop: 'Desktop',
-    mobile: 'Mobile',
-    reloadPreview: 'Reload the preview',
-    reload: 'Reload',
-    openInNewTab: 'Open the preview in a new tab',
-    frameTitle: 'Preview of the page on the site',
-  },
-  fr: {
-    preview: 'Aperçu',
-    previewWidth: 'Largeur de l’aperçu',
-    desktop: 'Ordinateur',
-    mobile: 'Mobile',
-    reloadPreview: 'Recharger l’aperçu',
-    reload: 'Recharger',
-    openInNewTab: 'Ouvrir l’aperçu dans un nouvel onglet',
-    frameTitle: 'Aperçu de la page sur le site',
-  },
-});
+const text = messages(en, fr);
 
 /** Preview tokens last 10 minutes. The pane sends a fresh one 2 minutes before. */
 const TOKEN_RENEW_MS = 8 * 60_000;
@@ -166,24 +147,24 @@ export function PreviewPane({
   }, [selectedBlockId, ready, documentId, post]);
 
   return (
-    <section aria-label={t.preview} className="flex h-full min-h-0 flex-col bg-[var(--surface-secondary)]">
+    <section aria-label={t('preview')} className="flex h-full min-h-0 flex-col bg-[var(--surface-secondary)]">
       <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2">
         <SegmentedControl
-          label={t.previewWidth}
+          label={t('previewWidth')}
           value={device}
           onChange={setDevice}
           options={[
-            { id: 'desktop', label: t.desktop, icon: <Monitor aria-hidden className="size-4" /> },
-            { id: 'mobile', label: t.mobile, icon: <Smartphone aria-hidden className="size-4" /> },
+            { id: 'desktop', label: t('desktop'), icon: <Monitor aria-hidden className="size-4" /> },
+            { id: 'mobile', label: t('mobile'), icon: <Smartphone aria-hidden className="size-4" /> },
           ]}
         />
         <span className="genga-mono ml-1 truncate text-xs text-[var(--muted)]">{src.split('?')[0]}</span>
         <div className="ml-auto flex gap-1">
           <Tooltip delay={300}>
-            <Button isIconOnly size="sm" variant="ghost" aria-label={t.reloadPreview} onPress={() => void reload()}>
+            <Button isIconOnly size="sm" variant="ghost" aria-label={t('reloadPreview')} onPress={() => void reload()}>
               <RotateCw aria-hidden className="size-4" />
             </Button>
-            <Tooltip.Content>{t.reload}</Tooltip.Content>
+            <Tooltip.Content>{t('reload')}</Tooltip.Content>
           </Tooltip>
           <a
             href={tabHref}
@@ -191,7 +172,7 @@ export function PreviewPane({
             rel="noopener noreferrer"
             onClick={(event) => void openInNewTab(event)}
             className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-tertiary)] hover:text-[var(--foreground)]"
-            aria-label={t.openInNewTab}
+            aria-label={t('openInNewTab')}
           >
             <ExternalLink aria-hidden className="size-4" />
           </a>
@@ -202,7 +183,7 @@ export function PreviewPane({
           key={reloadKey}
           ref={frame}
           src={src}
-          title={t.frameTitle}
+          title={t('frameTitle')}
           onLoad={() => post({ type: 'genga:hello', documentId })}
           className="h-full rounded-lg border border-[var(--border)] bg-[#050505] transition-[width] duration-300"
           style={{ width: device === 'mobile' ? 390 : '100%' }}

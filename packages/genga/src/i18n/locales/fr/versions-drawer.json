@@ -1,0 +1,21 @@
+{
+  "kinds": {
+    "published": "Publiée",
+    "draft": "Enregistrée",
+    "restored": "Restaurée"
+  },
+  "versions": "Versions",
+  "close": "Fermer",
+  "noteLabel": "Note de version (facultatif)",
+  "notePlaceholder": "Avant refonte de l’intro",
+  "saveVersion": "Enregistrer une version",
+  "history": "Historique",
+  "live": "En ligne",
+  "unknownAuthor": "Inconnu",
+  "restore": "Restaurer",
+  "restoreVersionOf": "Restaurer la version du {date}",
+  "empty": "Aucune version. La publication et le bouton ci-dessus en créent une.",
+  "confirmTitle": "Restaurer cette version ?",
+  "confirmBody": "Le brouillon reprend le contenu du {date}. Le site ne change pas avant la prochaine publication.",
+  "cancel": "Annuler"
+}

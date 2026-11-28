@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isSafeUrl, richTextDocSchema } from '../rich-text';
 import type { Field, Fields, RelationField } from './types';
 import { UUID_PATTERN } from '../uuid';
-import { issueText, render, text, type IssueArgs, type ServerMessages } from '../i18n/messages';
+import { issueText, render, text, type LocalValue, type ServerMessageKey } from '../i18n/messages';
 import { DEFAULT_LOCALE, type Locale } from '../i18n';
 
 /**
@@ -24,13 +24,13 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  */
 let issueLanguage: Locale | 'keyed' = DEFAULT_LOCALE;
 
-function issueMessage<K extends keyof ServerMessages>(key: K, ...args: IssueArgs<K>): string {
-  return issueLanguage === 'keyed' ? issueText(key, ...args) : render(text(key, ...args), issueLanguage);
+function issueMessage(key: ServerMessageKey, values?: Record<string, LocalValue>): string {
+  return issueLanguage === 'keyed' ? issueText(key, values) : render(text(key, values), issueLanguage);
 }
 
 /** The `error` option of zod: the message is made at parse time, in the language of that parse. */
-function issue<K extends keyof ServerMessages>(key: K, ...args: IssueArgs<K>) {
-  return { error: () => issueMessage(key, ...args) };
+function issue(key: ServerMessageKey, values?: Record<string, LocalValue>) {
+  return { error: () => issueMessage(key, values) };
 }
 
 function parseIn<T>(language: Locale | 'keyed', run: () => T): T {
@@ -188,7 +188,11 @@ function blocksSchema(allowed: string[] | undefined, mode: SchemaMode, blocks: B
           if (type) result.push({ ...item, _id: id, _type: type });
           return;
         }
-        context.addIssue({ code: 'custom', message: issueMessage('blockUnknown', type), path: [index, '_type'] });
+        context.addIssue({
+          code: 'custom',
+          message: issueMessage('blockUnknown', { type: type || '—' }),
+          path: [index, '_type'],
+        });
         return;
       }
       const parsed = shapeObject(blocks[type].fields, mode, blocks).safeParse(item);

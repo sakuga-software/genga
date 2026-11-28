@@ -1,0 +1,22 @@
+{
+  "dashboard": "Dashboard",
+  "content": "Content",
+  "media": "Media",
+  "users": "Users",
+  "tokens": "Access tokens",
+  "settings": "Settings",
+  "brandHome": "Genga, dashboard",
+  "signOut": "Sign out",
+  "skipToContent": "Skip to content",
+  "sidebar": "Sidebar",
+  "menu": "Menu",
+  "closeMenu": "Close the menu",
+  "openMenu": "Open the menu",
+  "expandMenu": "Expand the menu",
+  "collapseMenu": "Collapse the menu",
+  "search": "Search",
+  "viewSite": "View the site",
+  "newTab": "(new tab)",
+  "authorMode": "Author mode",
+  "mainNavigation": "Main navigation"
+}

@@ -1,0 +1,15 @@
+{
+  "moved": "Bloc {label} déplacé en position {position} sur {total}.",
+  "count": "{count, plural, one {# bloc} many {# blocs} other {# blocs}}",
+  "block": "Bloc {position}, {label}",
+  "drag": "Déplacer le bloc {position}, {label}",
+  "toFix": "À corriger",
+  "moveUp": "Monter le bloc {position}, {label}",
+  "moveDown": "Descendre le bloc {position}, {label}",
+  "duplicate": "Dupliquer le bloc {position}, {label}",
+  "delete": "Supprimer le bloc {position}, {label}",
+  "unknownType": "Type de bloc inconnu : il reste dans les données mais le site ne l’affiche pas.",
+  "empty": "Aucun bloc. Ajoutez un premier bloc pour composer la page.",
+  "add": "Ajouter un bloc",
+  "types": "Types de blocs"
+}

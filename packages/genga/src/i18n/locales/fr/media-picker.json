@@ -1,0 +1,11 @@
+{
+  "title": "Choisir un média",
+  "close": "Fermer",
+  "searchLabel": "Rechercher un média",
+  "searchPlaceholder": "Rechercher par nom ou texte alternatif",
+  "loading": "Chargement",
+  "media": "Médias",
+  "noAlt": ", sans texte alternatif",
+  "noMedia": "Aucun média.",
+  "cancel": "Annuler"
+}

@@ -7,53 +7,12 @@ import type { DocumentStatus, RelationOption } from '../../types';
 import { messages } from '../../i18n/admin';
 import { StatusChip } from '../components/status-chip';
 import { pathKey, useEditor } from './editor-context';
+import en from '../../i18n/locales/en/relation-input.json';
+import fr from '../../i18n/locales/fr/relation-input.json';
 
 const SEARCH_DELAY_MS = 200;
 
-const text = messages({
-  en: {
-    unavailable: 'Document unavailable',
-    loading: 'Loading…',
-    document: 'Document',
-    added: (title: string) => `${title} added.`,
-    maxReached: (max: number) => `Maximum of ${max} document${max === 1 ? '' : 's'} reached.`,
-    removed: (title: string) => `${title} removed.`,
-    moved: (title: string, position: number, total: number) => `${title} moved to position ${position} of ${total}.`,
-    chosen: (label: string) => `${label}: chosen documents`,
-    moveUp: (title: string) => `Move ${title} up`,
-    moveDown: (title: string) => `Move ${title} down`,
-    remove: (title: string) => `Remove ${title}`,
-    removeToChoose: 'Remove one to choose another.',
-    add: (target: string) => `Add: ${target}`,
-    replace: (target: string) => `Replace: ${target}`,
-    searchIn: (collection: string) => `Search in ${collection.toLowerCase()}…`,
-    searchAny: 'Search for a document…',
-    searching: 'Searching…',
-    noMatch: 'No document matches.',
-    publishedOnly: 'The site shows only published documents.',
-  },
-  fr: {
-    unavailable: 'Document indisponible',
-    loading: 'Chargement…',
-    document: 'Document',
-    added: (title) => `${title} ajouté.`,
-    maxReached: (max) => `Maximum de ${max} documents atteint.`,
-    removed: (title) => `${title} retiré.`,
-    moved: (title, position, total) => `${title} déplacé en position ${position} sur ${total}.`,
-    chosen: (label) => `${label} : documents choisis`,
-    moveUp: (title) => `Monter ${title}`,
-    moveDown: (title) => `Descendre ${title}`,
-    remove: (title) => `Retirer ${title}`,
-    removeToChoose: 'Retirez-en un pour en choisir un autre.',
-    add: (target) => `Ajouter : ${target}`,
-    replace: (target) => `Remplacer : ${target}`,
-    searchIn: (collection) => `Rechercher dans ${collection.toLowerCase()}…`,
-    searchAny: 'Rechercher un document…',
-    searching: 'Recherche…',
-    noMatch: 'Aucun document ne correspond.',
-    publishedOnly: 'Le site montre seulement les documents publiés.',
-  },
-});
+const text = messages(en, fr);
 
 type RelationInputProps = {
   label: string;
@@ -171,7 +130,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
   }, [active, field.to, search, searchKey]);
 
   function titleOf(id: string) {
-    return labels.get(id)?.title ?? (labels.has(id) ? t.unavailable : t.loading);
+    return labels.get(id)?.title ?? (labels.has(id) ? t('unavailable') : t('loading'));
   }
 
   function buttonId(id: string, action: 'up' | 'down' | 'remove') {
@@ -197,8 +156,8 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
     // At the maximum, the input goes away: the focus goes to the group of the field.
     if (nowFull) pendingFocus.current = 'group';
     else setFocusInput(true);
-    const added = t.added(option?.title ?? t.document);
-    setAnnouncement(nowFull ? `${added} ${t.maxReached(maxItems)}` : added);
+    const added = t('added', { title: option?.title ?? t('document') });
+    setAnnouncement(nowFull ? `${added} ${t('maxReached', { max: maxItems })}` : added);
   }
 
   function remove(id: string) {
@@ -206,7 +165,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
     // The button of the item goes away: the focus goes to the search input.
     setRound((value) => value + 1);
     setFocusInput(true);
-    setAnnouncement(t.removed(titleOf(id)));
+    setAnnouncement(t('removed', { title: titleOf(id) }));
   }
 
   function move(index: number, offset: number) {
@@ -219,7 +178,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
     const pressedDisabled = offset < 0 ? position === 0 : position === next.length - 1;
     const up = offset < 0 !== pressedDisabled;
     pendingFocus.current = buttonId(item, up ? 'up' : 'down');
-    setAnnouncement(t.moved(titleOf(item), position + 1, next.length));
+    setAnnouncement(t('moved', { title: titleOf(item), position: position + 1, total: next.length }));
   }
 
   const available = options.filter((option) => option.id !== documentId && !ids.includes(option.id));
@@ -244,7 +203,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
       {field.description && <p className="text-xs text-[var(--muted)]">{field.description}</p>}
 
       {ids.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label={t.chosen(label)}>
+        <ul className="flex flex-col gap-2" aria-label={t('chosen', { label })}>
           {ids.map((id, index) => {
             const current = labels.get(id);
             return (
@@ -262,7 +221,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
                         size="sm"
                         variant="ghost"
                         id={buttonId(id, 'up')}
-                        aria-label={t.moveUp(titleOf(id))}
+                        aria-label={t('moveUp', { title: titleOf(id) })}
                         isDisabled={index === 0}
                         onPress={() => move(index, -1)}
                       >
@@ -273,7 +232,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
                         size="sm"
                         variant="ghost"
                         id={buttonId(id, 'down')}
-                        aria-label={t.moveDown(titleOf(id))}
+                        aria-label={t('moveDown', { title: titleOf(id) })}
                         isDisabled={index === ids.length - 1}
                         onPress={() => move(index, 1)}
                       >
@@ -287,7 +246,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
                       size="sm"
                       variant="ghost"
                       id={buttonId(id, 'remove')}
-                      aria-label={t.remove(titleOf(id))}
+                      aria-label={t('remove', { title: titleOf(id) })}
                       onPress={() => remove(id)}
                     >
                       <X aria-hidden className="size-4" />
@@ -302,7 +261,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
 
       {!readOnly && full && (
         <p className="text-xs text-[var(--muted)]">
-          {t.maxReached(maxItems)} {t.removeToChoose}
+          {t('maxReached', { max: maxItems })} {t('removeToChoose')}
         </p>
       )}
       {!readOnly && !full && (
@@ -320,7 +279,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
           fullWidth
         >
           <Label className="sr-only">
-            {(field.multiple || ids.length === 0 ? t.add : t.replace)(target?.labelSingular ?? field.to)}
+            {t(field.multiple || ids.length === 0 ? 'add' : 'replace', { target: target?.labelSingular ?? field.to })}
           </Label>
           <ComboBox.InputGroup>
             <Input
@@ -328,7 +287,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
               autoFocus={focusInput}
               onFocus={() => setActive(true)}
               onBlur={() => setFocusInput(false)}
-              placeholder={target ? t.searchIn(target.label) : t.searchAny}
+              placeholder={target ? t('searchIn', { collection: target.label.toLowerCase() }) : t('searchAny')}
               aria-invalid={Boolean(error) || undefined}
             />
             <ComboBox.Trigger />
@@ -336,7 +295,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
           <ComboBox.Popover>
             <ListBox
               renderEmptyState={() => (
-                <p className="px-3 py-2 text-sm text-[var(--muted)]">{loading ? t.searching : t.noMatch}</p>
+                <p className="px-3 py-2 text-sm text-[var(--muted)]">{loading ? t('searching') : t('noMatch')}</p>
               )}
             >
               {(option: RelationOption) => (
@@ -351,7 +310,7 @@ export function RelationInput({ label, field, value, onChange, path }: RelationI
           </ComboBox.Popover>
         </ComboBox>
       )}
-      <Description className="text-xs">{t.publishedOnly}</Description>
+      <Description className="text-xs">{t('publishedOnly')}</Description>
       {error && (
         <p id={errorId} role="alert" className="text-sm text-[var(--danger)]">
           {error}

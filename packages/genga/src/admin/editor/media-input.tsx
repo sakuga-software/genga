@@ -5,31 +5,10 @@ import { messages } from '../../i18n/admin';
 import { MediaPicker } from '../components/media-picker';
 import { MediaThumb } from '../components/media-thumb';
 import { pathKey, useEditor } from './editor-context';
+import en from '../../i18n/locales/en/media-input.json';
+import fr from '../../i18n/locales/fr/media-input.json';
 
-const text = messages({
-  en: {
-    notFound: 'Media not found',
-    empty: 'No media',
-    missingAlt: 'No alternative text: add it in the media library.',
-    replace: 'Replace',
-    choose: 'Choose',
-    remove: 'Remove',
-    replaceField: (label: string) => `Replace: ${label}`,
-    chooseField: (label: string) => `Choose: ${label}`,
-    removeField: (label: string) => `Remove: ${label}`,
-  },
-  fr: {
-    notFound: 'Média introuvable',
-    empty: 'Aucun média',
-    missingAlt: 'Sans texte alternatif : ajoutez-le dans la médiathèque.',
-    replace: 'Remplacer',
-    choose: 'Choisir',
-    remove: 'Retirer',
-    replaceField: (label) => `Remplacer : ${label}`,
-    chooseField: (label) => `Choisir : ${label}`,
-    removeField: (label) => `Retirer : ${label}`,
-  },
-});
+const text = messages(en, fr);
 
 type MediaInputProps = {
   label: string;
@@ -67,9 +46,9 @@ export function MediaInput({ label, required, description, value, onChange, path
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm">{current?.filename ?? (value ? t.notFound : t.empty)}</p>
+          <p className="truncate text-sm">{current?.filename ?? (value ? t('notFound') : t('empty'))}</p>
           {current && !current.alt && current.mime.startsWith('image/') && (
-            <p className="text-xs text-[var(--warning)]">{t.missingAlt}</p>
+            <p className="text-xs text-[var(--warning)]">{t('missingAlt')}</p>
           )}
           {description && <p className="text-xs text-[var(--muted)]">{description}</p>}
           {!readOnly && (
@@ -78,13 +57,18 @@ export function MediaInput({ label, required, description, value, onChange, path
                 size="sm"
                 variant="secondary"
                 onPress={() => setOpen(true)}
-                aria-label={current ? t.replaceField(label) : t.chooseField(label)}
+                aria-label={current ? t('replaceField', { label }) : t('chooseField', { label })}
               >
-                {current ? t.replace : t.choose}
+                {current ? t('replace') : t('choose')}
               </Button>
               {value && (
-                <Button size="sm" variant="ghost" onPress={() => onChange(null)} aria-label={t.removeField(label)}>
-                  <X aria-hidden className="size-4" /> {t.remove}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => onChange(null)}
+                  aria-label={t('removeField', { label })}
+                >
+                  <X aria-hidden className="size-4" /> {t('remove')}
                 </Button>
               )}
             </div>

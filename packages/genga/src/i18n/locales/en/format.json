@@ -1,0 +1,5 @@
+{
+  "bytes": "{size, number} B",
+  "kilobytes": "{size, number} KB",
+  "megabytes": "{size, number} MB"
+}

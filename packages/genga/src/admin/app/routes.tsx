@@ -24,19 +24,10 @@ import { TokensPage } from '../pages/tokens';
 import { UsersPage } from '../pages/users';
 import { load, send } from './data';
 import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/app-routes.json';
+import fr from '../../i18n/locales/fr/app-routes.json';
 
-const text = messages({
-  en: {
-    loading: 'Loading…',
-    noFrame: 'This page does not open in a frame.',
-    notFound: 'This page does not exist.',
-  },
-  fr: {
-    loading: 'Chargement…',
-    noFrame: 'Cette page ne s’ouvre pas dans un cadre.',
-    notFound: 'Cette page n’existe pas.',
-  },
-});
+const text = messages(en, fr);
 
 type Signed = { location: string };
 
@@ -81,7 +72,7 @@ function remember(reloading: boolean): boolean {
 function Loading() {
   return (
     <p className="genga-boot" role="status">
-      {text().loading}
+      {text()('loading')}
     </p>
   );
 }
@@ -141,7 +132,7 @@ export function adminRoutes(adminPath: string): RouteObject[] {
           Component: OAuthConsentPage,
           loader: ({ request }) => {
             // The CSP forbids frames. This check also covers a browser without CSP.
-            if (window.top !== window.self) throw data({ message: text().noFrame }, { status: 403 });
+            if (window.top !== window.self) throw data({ message: text()('noFrame') }, { status: 403 });
             return load<OAuthConsentPageData>(request, `consent${new URL(request.url).search}`);
           },
           action: async ({ request }) => {
@@ -204,7 +195,7 @@ export function adminRoutes(adminPath: string): RouteObject[] {
             {
               path: '*',
               loader: () => {
-                throw data({ message: text().notFound }, { status: 404 });
+                throw data({ message: text()('notFound') }, { status: 404 });
               },
             },
           ],

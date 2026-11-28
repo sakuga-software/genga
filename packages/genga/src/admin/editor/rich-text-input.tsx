@@ -21,57 +21,10 @@ import {
 import { messages } from '../../i18n/admin';
 import { isSafeUrl, type RichTextDoc } from '../../rich-text';
 import { pathKey, useEditor as useDocumentEditor } from './editor-context';
+import en from '../../i18n/locales/en/rich-text-input.json';
+import fr from '../../i18n/locales/fr/rich-text-input.json';
 
-const text = messages({
-  en: {
-    formats: {
-      'heading-2': 'Heading',
-      'heading-3': 'Subheading',
-      bold: 'Bold',
-      italic: 'Italic',
-      underline: 'Underline',
-      strike: 'Strikethrough',
-      code: 'Code',
-      bulletList: 'Bulleted list',
-      orderedList: 'Numbered list',
-      blockquote: 'Quote',
-    },
-    unsafeUrl: 'Address refused. Use http, https, mailto, tel or a relative path.',
-    link: 'Link',
-    linkAddress: 'Link address',
-    linkPlaceholder: 'https://… or /page',
-    remove: 'Remove',
-    apply: 'Apply',
-    placeholder: 'Write here…',
-    toolbar: (label: string) => `Formatting: ${label}`,
-    undo: 'Undo',
-    redo: 'Redo',
-  },
-  fr: {
-    formats: {
-      'heading-2': 'Titre',
-      'heading-3': 'Sous-titre',
-      bold: 'Gras',
-      italic: 'Italique',
-      underline: 'Souligné',
-      strike: 'Barré',
-      code: 'Code',
-      bulletList: 'Liste à puces',
-      orderedList: 'Liste numérotée',
-      blockquote: 'Citation',
-    },
-    unsafeUrl: 'Adresse refusée. Utilisez http, https, mailto, tel ou un chemin relatif.',
-    link: 'Lien',
-    linkAddress: 'Adresse du lien',
-    linkPlaceholder: 'https://… ou /page',
-    remove: 'Retirer',
-    apply: 'Appliquer',
-    placeholder: 'Écrivez ici…',
-    toolbar: (label) => `Mise en forme : ${label}`,
-    undo: 'Annuler',
-    redo: 'Rétablir',
-  },
-});
+const text = messages(en, fr);
 
 type RichTextInputProps = {
   label: string;
@@ -81,7 +34,7 @@ type RichTextInputProps = {
   path: (string | number)[];
 };
 
-type FormatId = keyof ReturnType<typeof text>['formats'];
+type FormatId = keyof (typeof en)['formats'];
 
 type Format = {
   id: FormatId;
@@ -168,7 +121,7 @@ function ToolbarSeparator() {
 }
 
 function FormatButton({ format, editor, isSelected }: { format: Format; editor: Editor; isSelected: boolean }) {
-  const label = text().formats[format.id];
+  const label = text()(`formats.${format.id}`);
   return (
     <Tooltip delay={500}>
       <ToggleButton
@@ -226,7 +179,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
     const value = href.trim();
     if (!value) return remove();
     if (!isSafeUrl(value)) {
-      setError(t.unsafeUrl);
+      setError(t('unsafeUrl'));
       return;
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run();
@@ -244,7 +197,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
         isIconOnly
         size="sm"
         variant="ghost"
-        aria-label={t.link}
+        aria-label={t('link')}
         aria-pressed={isActive}
         isDisabled={!editor.isEditable}
         className={isActive ? 'bg-[var(--default)]' : undefined}
@@ -252,7 +205,7 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
         <Link2 aria-hidden className={ICON} />
       </Button>
       <Popover.Content placement="bottom start" className="w-80">
-        <Popover.Dialog aria-label={t.link}>
+        <Popover.Dialog aria-label={t('link')}>
           <form
             className="flex flex-col gap-3 p-1"
             onSubmit={(event) => {
@@ -272,8 +225,8 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
               autoFocus
               fullWidth
             >
-              <Label>{t.linkAddress}</Label>
-              <Input placeholder={t.linkPlaceholder} className="genga-mono" />
+              <Label>{t('linkAddress')}</Label>
+              <Input placeholder={t('linkPlaceholder')} className="genga-mono" />
             </TextField>
             {error && (
               <p role="alert" className="text-xs text-[var(--danger)]">
@@ -283,11 +236,11 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
             <div className="flex justify-end gap-2">
               {isActive && (
                 <Button size="sm" variant="tertiary" onPress={remove}>
-                  {t.remove}
+                  {t('remove')}
                 </Button>
               )}
               <Button size="sm" variant="primary" type="submit">
-                {t.apply}
+                {t('apply')}
               </Button>
             </div>
           </form>
@@ -334,7 +287,7 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
           isAllowedUri: (url) => isSafeUrl(url),
         },
       }),
-      Placeholder.configure({ placeholder: t.placeholder }),
+      Placeholder.configure({ placeholder: t('placeholder') }),
     ],
     onUpdate: ({ editor: current }) => onChangeRef.current(current.isEmpty ? null : (current.getJSON() as RichTextDoc)),
   });
@@ -385,7 +338,7 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
       >
         {editor && state && (
           <Toolbar
-            aria-label={t.toolbar(label)}
+            aria-label={t('toolbar', { label })}
             className="flex flex-wrap items-center gap-0.5 border-b border-[var(--separator)] px-1.5 py-1"
           >
             {BLOCK_FORMATS.map((format) => (
@@ -402,13 +355,13 @@ function RichTextEditor({ label, required, value, onChange, path }: RichTextInpu
             <LinkPopover editor={editor} isActive={state.link} />
             <ToolbarSeparator />
             <ActionButton
-              label={t.undo}
+              label={t('undo')}
               icon={<Undo2 aria-hidden className={ICON} />}
               isDisabled={!state.canUndo}
               onPress={() => editor.chain().focus().undo().run()}
             />
             <ActionButton
-              label={t.redo}
+              label={t('redo')}
               icon={<Redo2 aria-hidden className={ICON} />}
               isDisabled={!state.canRedo}
               onPress={() => editor.chain().focus().redo().run()}

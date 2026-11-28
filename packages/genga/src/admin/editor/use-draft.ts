@@ -4,6 +4,8 @@ import { ApiError, apiRequest } from '../../client/api';
 import { messages } from '../../i18n/admin';
 import type { DocumentStatus } from '../../types';
 import { blockedNavigation, flushDraft, type SaveState } from './draft-flush';
+import en from '../../i18n/locales/en/use-draft.json';
+import fr from '../../i18n/locales/fr/use-draft.json';
 
 export type { SaveState } from './draft-flush';
 
@@ -18,10 +20,7 @@ type SaveResponse = {
 
 const AUTOSAVE_DELAY_MS = 1500;
 
-const text = messages({
-  en: { saveFailed: 'Could not save.' },
-  fr: { saveFailed: 'Enregistrement impossible.' },
-});
+const text = messages(en, fr);
 
 /**
  * Holds the draft and saves it with the `draft_rev` compare-and-set.
@@ -94,7 +93,7 @@ export function useDraft(options: {
         if (error instanceof ApiError && error.status === 400 && Array.isArray(error.details)) {
           setFieldErrors(issuesToErrors(error.details));
         }
-        setErrorMessage(error instanceof ApiError ? error.message : text().saveFailed);
+        setErrorMessage(error instanceof ApiError ? error.message : text()('saveFailed'));
         setSaveState('error');
         return false;
       } finally {

@@ -9,69 +9,10 @@ import { messages } from '../../i18n/admin';
 import { formatDate } from '../components/format';
 import { PageHeader } from '../components/page-header';
 import { labels } from '../labels';
+import en from '../../i18n/locales/en/users.json';
+import fr from '../../i18n/locales/fr/users.json';
 
-const text = messages({
-  en: {
-    oneTimeLink: 'One-time link',
-    sendLink: 'Send this link to the person. It expires in 7 days and works only once. It will not show again.',
-    linkCopied: 'Link copied',
-    copy: 'Copy',
-    close: 'Close',
-    inviteFailed: 'Could not invite.',
-    disabled: (email: string) => `${email} is disabled. Their sessions are closed.`,
-    userUpdated: 'User updated',
-    actionFailed: 'Could not do this action.',
-    title: 'Users',
-    description: 'Authors write and change their own documents. Editors publish.',
-    invite: 'Invite',
-    email: 'Email',
-    name: 'Name',
-    role: 'Role',
-    invitedRole: 'Role of the invited person',
-    createInviteLink: 'Create the invitation link',
-    person: 'Person',
-    state: 'Status',
-    actions: 'Actions',
-    since: (date: string) => `since ${date}`,
-    roleOf: (email: string) => `Role of ${email}`,
-    disabledState: 'Disabled',
-    active: 'Active',
-    newPasswordLinkFor: (email: string) => `New password link for ${email}`,
-    passwordLink: 'Password link',
-    enable: 'Enable again',
-    disable: 'Disable',
-  },
-  fr: {
-    oneTimeLink: 'Lien à usage unique',
-    sendLink: 'Envoyez ce lien à la personne. Il expire dans 7 jours et ne sert qu’une fois. Il ne s’affichera plus.',
-    linkCopied: 'Lien copié',
-    copy: 'Copier',
-    close: 'Fermer',
-    inviteFailed: 'Invitation impossible.',
-    disabled: (email) => `${email} est désactivé. Ses sessions sont fermées.`,
-    userUpdated: 'Utilisateur mis à jour',
-    actionFailed: 'Action impossible.',
-    title: 'Utilisateurs',
-    description: 'Les auteurs écrivent et modifient leurs propres documents. Les éditeurs publient.',
-    invite: 'Inviter',
-    email: 'Email',
-    name: 'Nom',
-    role: 'Rôle',
-    invitedRole: 'Rôle de la personne invitée',
-    createInviteLink: 'Créer le lien d’invitation',
-    person: 'Personne',
-    state: 'État',
-    actions: 'Actions',
-    since: (date) => `depuis le ${date}`,
-    roleOf: (email) => `Rôle de ${email}`,
-    disabledState: 'Désactivé',
-    active: 'Actif',
-    newPasswordLinkFor: (email) => `Nouveau lien de mot de passe pour ${email}`,
-    passwordLink: 'Lien de mot de passe',
-    enable: 'Réactiver',
-    disable: 'Désactiver',
-  },
-});
+const text = messages(en, fr);
 
 function RoleSelect({
   value,
@@ -84,7 +25,6 @@ function RoleSelect({
   label: string;
   isDisabled?: boolean;
 }) {
-  const roleLabels = labels().roles;
   return (
     <Select
       value={value}
@@ -100,8 +40,8 @@ function RoleSelect({
       <Select.Popover>
         <ListBox>
           {ROLES.map((role) => (
-            <ListBox.Item key={role} id={role} textValue={roleLabels[role]}>
-              {roleLabels[role]}
+            <ListBox.Item key={role} id={role} textValue={labels().role(role)}>
+              {labels().role(role)}
               <ListBox.ItemIndicator />
             </ListBox.Item>
           ))}
@@ -116,9 +56,9 @@ function OneTimeLink({ link, onDone }: { link: string; onDone: () => void }) {
   return (
     <Alert status="success" className="mb-6">
       <Alert.Content>
-        <Alert.Title>{t.oneTimeLink}</Alert.Title>
+        <Alert.Title>{t('oneTimeLink')}</Alert.Title>
         <Alert.Description>
-          {t.sendLink}
+          {t('sendLink')}
           <span className="genga-mono mt-2 block break-all rounded bg-[var(--surface-secondary)] p-2 text-xs">
             {link}
           </span>
@@ -127,13 +67,13 @@ function OneTimeLink({ link, onDone }: { link: string; onDone: () => void }) {
               size="sm"
               variant="secondary"
               onPress={() => {
-                void navigator.clipboard.writeText(link).then(() => toast.success(t.linkCopied));
+                void navigator.clipboard.writeText(link).then(() => toast.success(t('linkCopied')));
               }}
             >
-              <Copy aria-hidden className="size-4" /> {t.copy}
+              <Copy aria-hidden className="size-4" /> {t('copy')}
             </Button>
             <Button size="sm" variant="ghost" onPress={onDone}>
-              {t.close}
+              {t('close')}
             </Button>
           </span>
         </Alert.Description>
@@ -164,7 +104,7 @@ export function UsersPage() {
       form.reset();
       revalidator.revalidate();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : t.inviteFailed);
+      setError(caught instanceof ApiError ? caught.message : t('inviteFailed'));
     } finally {
       setInviting(false);
     }
@@ -173,10 +113,10 @@ export function UsersPage() {
   async function update(user: PublicUser, change: { role?: Role; disabled?: boolean }) {
     try {
       await apiRequest(`users/${user.id}`, { method: 'PATCH', json: change });
-      toast.success(change.disabled === true ? t.disabled(user.email) : t.userUpdated);
+      toast.success(change.disabled === true ? t('disabled', { email: user.email }) : t('userUpdated'));
       revalidator.revalidate();
     } catch (caught) {
-      toast.danger(caught instanceof ApiError ? caught.message : t.actionFailed);
+      toast.danger(caught instanceof ApiError ? caught.message : t('actionFailed'));
     }
   }
 
@@ -185,20 +125,20 @@ export function UsersPage() {
       const result = await apiRequest<{ link: string }>(`users/${user.id}/reset`, { method: 'POST' });
       setLink(result.link);
     } catch (caught) {
-      toast.danger(caught instanceof ApiError ? caught.message : t.actionFailed);
+      toast.danger(caught instanceof ApiError ? caught.message : t('actionFailed'));
     }
   }
 
   return (
     <div className="p-6 md:p-10">
-      <PageHeader title={t.title} description={t.description} />
+      <PageHeader title={t('title')} description={t('description')} />
       {link && <OneTimeLink link={link} onDone={() => setLink(null)} />}
       <section
         aria-labelledby="invite-heading"
         className="mb-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
       >
         <h2 id="invite-heading" className="genga-display mb-4 text-lg font-semibold">
-          {t.invite}
+          {t('invite')}
         </h2>
         <Form
           className="flex flex-wrap items-end gap-3"
@@ -208,21 +148,21 @@ export function UsersPage() {
           }}
         >
           <TextField name="email" type="email" isRequired className="min-w-64 flex-1">
-            <Label>{t.email}</Label>
+            <Label>{t('email')}</Label>
             <Input />
           </TextField>
           <TextField name="name" className="min-w-48 flex-1">
-            <Label>{t.name}</Label>
+            <Label>{t('name')}</Label>
             <Input />
           </TextField>
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium" id="invite-role">
-              {t.role}
+              {t('role')}
             </span>
-            <RoleSelect value={role} onChange={setRole} label={t.invitedRole} />
+            <RoleSelect value={role} onChange={setRole} label={t('invitedRole')} />
           </div>
           <Button type="submit" variant="primary" isPending={inviting}>
-            {t.createInviteLink}
+            {t('createInviteLink')}
           </Button>
         </Form>
         {error && (
@@ -233,12 +173,12 @@ export function UsersPage() {
       </section>
       <Table>
         <Table.ScrollContainer>
-          <Table.Content aria-label={t.title} className="min-w-[720px]">
+          <Table.Content aria-label={t('title')} className="min-w-[720px]">
             <Table.Header>
-              <Table.Column isRowHeader>{t.person}</Table.Column>
-              <Table.Column>{t.role}</Table.Column>
-              <Table.Column>{t.state}</Table.Column>
-              <Table.Column>{t.actions}</Table.Column>
+              <Table.Column isRowHeader>{t('person')}</Table.Column>
+              <Table.Column>{t('role')}</Table.Column>
+              <Table.Column>{t('state')}</Table.Column>
+              <Table.Column>{t('actions')}</Table.Column>
             </Table.Header>
             <Table.Body>
               {users.map((user) => {
@@ -248,20 +188,20 @@ export function UsersPage() {
                     <Table.Cell>
                       <span className="block font-medium">{user.name || user.email}</span>
                       <span className="block text-xs text-[var(--muted)]">
-                        {user.email} · {t.since(formatDate(user.createdAt))}
+                        {user.email} · {t('since', { date: formatDate(user.createdAt) })}
                       </span>
                     </Table.Cell>
                     <Table.Cell>
                       <RoleSelect
                         value={user.role}
                         onChange={(next) => void update(user, { role: next })}
-                        label={t.roleOf(user.email)}
+                        label={t('roleOf', { email: user.email })}
                         isDisabled={isSelf}
                       />
                     </Table.Cell>
                     <Table.Cell>
                       <Chip size="sm" variant="soft" color={user.disabled ? 'danger' : 'success'}>
-                        {user.disabled ? t.disabledState : t.active}
+                        {user.disabled ? t('disabledState') : t('active')}
                       </Chip>
                     </Table.Cell>
                     <Table.Cell>
@@ -270,9 +210,11 @@ export function UsersPage() {
                           size="sm"
                           variant="ghost"
                           onPress={() => void reset(user)}
-                          aria-label={t.newPasswordLinkFor(user.email)}
+                          aria-label={t('newPasswordLinkFor', {
+                            email: user.email,
+                          })}
                         >
-                          {t.passwordLink}
+                          {t('passwordLink')}
                         </Button>
                         {!isSelf && (
                           <Button
@@ -280,7 +222,7 @@ export function UsersPage() {
                             variant={user.disabled ? 'secondary' : 'danger-soft'}
                             onPress={() => void update(user, { disabled: !user.disabled })}
                           >
-                            {user.disabled ? t.enable : t.disable}
+                            {user.disabled ? t('enable') : t('disable')}
                           </Button>
                         )}
                       </div>

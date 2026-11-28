@@ -1,0 +1,21 @@
+{
+  "kinds": {
+    "published": "Published",
+    "draft": "Saved",
+    "restored": "Restored"
+  },
+  "versions": "Versions",
+  "close": "Close",
+  "noteLabel": "Version note (optional)",
+  "notePlaceholder": "Before the intro redesign",
+  "saveVersion": "Save a version",
+  "history": "History",
+  "live": "Live",
+  "unknownAuthor": "Unknown",
+  "restore": "Restore",
+  "restoreVersionOf": "Restore the version from {date}",
+  "empty": "No versions. Publishing and the button above create one.",
+  "confirmTitle": "Restore this version?",
+  "confirmBody": "The draft goes back to the content from {date}. The site does not change before the next publish.",
+  "cancel": "Cancel"
+}

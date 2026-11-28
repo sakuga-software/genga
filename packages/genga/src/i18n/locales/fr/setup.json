@@ -1,0 +1,16 @@
+{
+  "invalidLink": "Lien invalide",
+  "linkUsed": "Ce lien a expiré ou a déjà servi. Demandez un nouveau lien à un administrateur.",
+  "backToSignIn": "Retour à la connexion",
+  "setupTitle": "Créer le premier administrateur",
+  "inviteTitle": "Choisir un mot de passe",
+  "setupDescription": "Ce compte aura tous les droits.",
+  "inviteDescription": "Ce lien ne sert qu’une fois.",
+  "name": "Nom",
+  "email": "Email",
+  "password": "Mot de passe",
+  "passwordHint": "12 caractères minimum.",
+  "confirm": "Confirmer le mot de passe",
+  "createAccount": "Créer le compte",
+  "save": "Enregistrer"
+}

@@ -1,0 +1,12 @@
+{
+  "unsafeUrl": "Address refused: use http, https, mailto, tel or a relative path.",
+  "choose": "Choose…",
+  "tagPlaceholder": "Type, then press Enter",
+  "tagHelp": "Press Enter or type a comma to add a tag.",
+  "removeTag": "Remove {tag}",
+  "defaultItemLabel": "Item",
+  "moveUp": "Move {item} {position} up",
+  "moveDown": "Move {item} {position} down",
+  "deleteItem": "Delete {item} {position}",
+  "addItem": "Add: {item}"
+}

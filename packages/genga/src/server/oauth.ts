@@ -448,7 +448,7 @@ export function createOAuth(
     const state = single('state') ?? null;
     const fail = (error: string, description: string, reason: ConsentReason): AuthorizeCheck => ({
       ok: false,
-      page: text('consentRefused', reason),
+      page: text('consentRefused', { reason: text(reason) }),
       returnUrl: withParams(redirectUri, { error, error_description: description, state, iss: issuer }),
     });
     if (single('response_type') !== 'code') {

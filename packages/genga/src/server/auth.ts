@@ -96,7 +96,7 @@ export function hashToken(token: string): string {
 
 export function checkPassword(password: unknown): string {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    throw badRequest(text('passwordTooShort', MIN_PASSWORD_LENGTH));
+    throw badRequest(text('passwordTooShort', { length: MIN_PASSWORD_LENGTH }));
   }
   if (password.length > 256) throw badRequest(text('passwordTooLong'));
   return password;

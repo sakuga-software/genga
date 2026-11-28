@@ -2,8 +2,10 @@ import { Label, ListBox, Select } from '@heroui/react';
 import { LOCALES, LOCALE_NAMES, isLocale } from '../../i18n';
 import { adminLocale, canChooseLocale, chooseLocale, messages } from '../../i18n/admin';
 import { useAdminHost } from '../host';
+import en from '../../i18n/locales/en/locale-menu.json';
+import fr from '../../i18n/locales/fr/locale-menu.json';
 
-const text = messages({ en: { language: 'Language' }, fr: { language: 'Langue' } });
+const text = messages(en, fr);
 
 /**
  * The language menu of the admin app. The route modules render on the server and follow the
@@ -21,7 +23,7 @@ export function LocaleMenu({ className }: { className?: string }) {
         if (isLocale(key) && key !== adminLocale()) chooseLocale(key);
       }}
     >
-      <Label className="sr-only">{text().language}</Label>
+      <Label className="sr-only">{text()('language')}</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />

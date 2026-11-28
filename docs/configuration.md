@@ -422,6 +422,9 @@ of the config, `en` by default.
   translated too. The public API, the OAuth endpoints and MCP answer in English.
 - **Stored text.** The reason of a failed scheduled action and the note of a restored version
   are written once, in the admin locale.
+- **The texts** are ICU messages in the JSON locale files of the package, English as the
+  source. A text that a language does not hold yet shows in English. To add a language or
+  correct a translation, see `CONTRIBUTING.md` (the translations go through git8n).
 - **The content model** is not translated: the labels of your collections, fields and blocks come
   from your config as you write them.
 - `validate(fields, data, mode, blocks, locale?)` gives its messages in `locale`, English by

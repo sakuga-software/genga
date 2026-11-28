@@ -110,7 +110,7 @@ export function createApiTokens(ctx: GengaContext) {
         WHERE user_id = ${user.id} AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
       `;
       if (count >= MAX_ACTIVE_TOKENS) {
-        throw badRequest(text('tooManyTokens', MAX_ACTIVE_TOKENS));
+        throw badRequest(text('tooManyTokens', { count: MAX_ACTIVE_TOKENS }));
       }
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO genga_api_tokens (user_id, name, token_hash, scopes, expires_at)

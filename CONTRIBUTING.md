@@ -26,6 +26,8 @@ pnpm test        # vitest, against Postgres
 pnpm build
 pnpm test:pack   # packs the packages, installs the tarballs in copies of the examples, builds them
 pnpm test:e2e    # the Next.js example against the Genga server, with Playwright (needs E2E_DATABASE_URL)
+pnpm test:e2e:admin  # the admin of the React Router example, with Playwright (needs E2E_DATABASE_URL)
+pnpm i18n:check  # git8n check: the locale files parse, and no translation loses a placeholder
 ```
 
 The tests of the S3 adapter run against MinIO when `GENGA_TEST_S3_ENDPOINT` is set (CI sets it):
@@ -53,6 +55,34 @@ GENGA_SECRET="$(openssl rand -base64 48)" GENGA_IMAGE=genga \
 ```
 
 The server tests (`apps/server/test`) call the public API handler directly, against Postgres.
+
+## Texts and translations
+
+The texts of the admin and of the admin API are JSON locale files in
+`packages/genga/src/i18n/locales/`, one folder per language and one file per screen or part:
+
+```
+packages/genga/src/i18n/locales/
+├── manifest.json      read by git8n: English is the source
+├── en/                the source, written by developers
+│   ├── app-shell.json
+│   ├── server.json
+│   └── …
+└── fr/                a target, written in git8n
+    └── …
+```
+
+- **Add or change a text in `en/` only.** A text is an ICU message: `{name}`,
+  `{count, plural, one {# file} other {# files}}`, `{n, number}`. A component reads its file with
+  `messages(en, fr)` from `src/i18n/admin.ts`, then `t('key', { name })`.
+- **Do not write in `fr/` or another target.** The translations go through
+  [git8n](https://git8n.sakuga.dev): translators propose the texts in the editor, a reviewer
+  publishes them, and each publication is a commit of the git8n GitHub App on this repository.
+- A key that a target does not hold yet shows in English: the admin never shows a key name.
+- `pnpm i18n:check` runs `git8n check`, as CI does: a file that does not parse, or a translation
+  that loses or adds a placeholder of its source, fails. A missing translation is a warning.
+- A new language needs a folder, a value of `Locale` in `src/i18n/index.ts`, and the language in
+  the git8n settings of the repository.
 
 ## Conventions
 

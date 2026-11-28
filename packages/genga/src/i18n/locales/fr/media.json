@@ -1,0 +1,20 @@
+{
+  "altSaved": "Texte alternatif enregistré",
+  "saveFailed": "Enregistrement impossible.",
+  "deleted": "Média supprimé",
+  "deleteFailed": "Suppression impossible.",
+  "title": "Médias",
+  "fileCount": "{n, plural, one {# fichier} many {# fichiers} other {# fichiers}}",
+  "emptyTitle": "Médiathèque vide",
+  "emptyDescription": "Les images envoyées apparaissent ici.",
+  "files": "Fichiers",
+  "noAlt": "Sans texte alternatif",
+  "details": "Détails du média",
+  "close": "Fermer",
+  "addedOn": "ajouté le {date}",
+  "altText": "Texte alternatif",
+  "altDescription": "Décrit l’image pour les lecteurs d’écran. Laissez vide si l’image est décorative.",
+  "delete": "Supprimer",
+  "cancel": "Annuler",
+  "save": "Enregistrer"
+}

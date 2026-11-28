@@ -1,16 +1,9 @@
 import { adminLocale, messages } from '../i18n/admin';
 import { adminPath } from './admin-path';
+import en from '../i18n/locales/en/network.json';
+import fr from '../i18n/locales/fr/network.json';
 
-const text = messages({
-  en: {
-    networkError: 'Connection lost. Check your network.',
-    error: (status: number) => `Error ${status}`,
-  },
-  fr: {
-    networkError: 'Connexion perdue. Vérifiez votre réseau.',
-    error: (status) => `Erreur ${status}`,
-  },
-});
+const text = messages(en, fr);
 
 export class ApiError extends Error {
   constructor(
@@ -44,14 +37,14 @@ export async function apiRequest<T>(
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(0, 'network', text().networkError, null);
+    throw new ApiError(0, 'network', text()('networkError'), null);
   }
   const payload = (await response.json().catch(() => ({}))) as { error?: string; message?: string; details?: unknown };
   if (!response.ok) {
     throw new ApiError(
       response.status,
       payload.error ?? 'error',
-      payload.message ?? text().error(response.status),
+      payload.message ?? text()('error', { status: response.status }),
       payload.details ?? null,
     );
   }

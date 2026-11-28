@@ -9,41 +9,10 @@ import type { BlocksField } from '../../fields/types';
 import { pathKey, useEditor } from './editor-context';
 import { FieldsInput, type FieldInputProps } from './field-input';
 import { adminIntlLocale, messages } from '../../i18n/admin';
-import { formatNumber } from '../components/format';
+import en from '../../i18n/locales/en/blocks-input.json';
+import fr from '../../i18n/locales/fr/blocks-input.json';
 
-const text = messages({
-  en: {
-    moved: (label: string, position: number, total: number) =>
-      `Block ${label} moved to position ${position} of ${total}.`,
-    count: (n: number) => `${formatNumber(n)} block${n === 1 ? '' : 's'}`,
-    block: (position: number, label: string) => `Block ${position}, ${label}`,
-    drag: (position: number, label: string) => `Drag block ${position}, ${label}`,
-    toFix: 'Needs fixing',
-    moveUp: (position: number, label: string) => `Move block ${position} up, ${label}`,
-    moveDown: (position: number, label: string) => `Move block ${position} down, ${label}`,
-    duplicate: (position: number, label: string) => `Duplicate block ${position}, ${label}`,
-    delete: (position: number, label: string) => `Delete block ${position}, ${label}`,
-    unknownType: 'Unknown block type: it stays in the data, but the site does not show it.',
-    empty: 'No blocks. Add a first block to build the page.',
-    add: 'Add a block',
-    types: 'Block types',
-  },
-  fr: {
-    moved: (label, position, total) => `Bloc ${label} déplacé en position ${position} sur ${total}.`,
-    count: (n) => `${formatNumber(n)} bloc${n > 1 ? 's' : ''}`,
-    block: (position, label) => `Bloc ${position}, ${label}`,
-    drag: (position, label) => `Déplacer le bloc ${position}, ${label}`,
-    toFix: 'À corriger',
-    moveUp: (position, label) => `Monter le bloc ${position}, ${label}`,
-    moveDown: (position, label) => `Descendre le bloc ${position}, ${label}`,
-    duplicate: (position, label) => `Dupliquer le bloc ${position}, ${label}`,
-    delete: (position, label) => `Supprimer le bloc ${position}, ${label}`,
-    unknownType: 'Type de bloc inconnu : il reste dans les données mais le site ne l’affiche pas.',
-    empty: 'Aucun bloc. Ajoutez un premier bloc pour composer la page.',
-    add: 'Ajouter un bloc',
-    types: 'Types de blocs',
-  },
-});
+const text = messages(en, fr);
 
 type Block = { _id: string; _type: string } & Record<string, unknown>;
 
@@ -170,7 +139,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
     const block = blocks[from];
     update(moveItem(blocks, from, to), block._id);
     const blockLabel = schema.blocks[block._type]?.label ?? block._type;
-    setAnnouncement(t.moved(blockLabel, to + 1, blocks.length));
+    setAnnouncement(t('moved', { label: blockLabel, position: to + 1, total: blocks.length }));
   }
 
   function duplicate(index: number) {
@@ -196,7 +165,9 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
         <div className="flex items-center justify-between gap-2">
           <h2 id={headingId} className="genga-display text-lg font-semibold">
             {field.label ?? name}
-            <span className="ml-2 genga-mono text-xs font-normal text-[var(--muted)]">{t.count(blocks.length)}</span>
+            <span className="ml-2 genga-mono text-xs font-normal text-[var(--muted)]">
+              {t('count', { count: blocks.length })}
+            </span>
           </h2>
         </div>
         {errors[pathKey(path)] && <p className="text-sm text-[var(--danger)]">{errors[pathKey(path)]}</p>}
@@ -213,7 +184,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                 id={`block-${block._id}`}
                 dragType={dragType}
                 isDisabled={readOnly}
-                label={t.block(index + 1, blockLabel)}
+                label={t('block', { position: index + 1, label: blockLabel })}
                 onDropBlock={(blockId) => drop(blockId, index)}
                 className={`rounded-xl border bg-[var(--surface)] transition-colors ${
                   isSelected
@@ -223,7 +194,11 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
               >
                 <div className="flex flex-wrap items-center gap-1 p-2">
                   {!readOnly && (
-                    <BlockDragHandle dragType={dragType} blockId={block._id} label={t.drag(index + 1, blockLabel)} />
+                    <BlockDragHandle
+                      dragType={dragType}
+                      blockId={block._id}
+                      label={t('drag', { position: index + 1, label: blockLabel })}
+                    />
                   )}
                   <button
                     type="button"
@@ -240,7 +215,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                       {index + 1}
                     </span>
                     <span className="truncate font-medium">{blockLabel}</span>
-                    {hasError && <span className="text-xs text-[var(--danger)]">{t.toFix}</span>}
+                    {hasError && <span className="text-xs text-[var(--danger)]">{t('toFix')}</span>}
                     <ChevronDown
                       aria-hidden
                       className={`ml-auto size-4 shrink-0 transition-transform ${isSelected ? 'rotate-180' : ''}`}
@@ -252,7 +227,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t.moveUp(index + 1, blockLabel)}
+                        aria-label={t('moveUp', { position: index + 1, label: blockLabel })}
                         isDisabled={index === 0}
                         onPress={() => move(index, -1)}
                       >
@@ -262,7 +237,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t.moveDown(index + 1, blockLabel)}
+                        aria-label={t('moveDown', { position: index + 1, label: blockLabel })}
                         isDisabled={index === blocks.length - 1}
                         onPress={() => move(index, 1)}
                       >
@@ -272,7 +247,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t.duplicate(index + 1, blockLabel)}
+                        aria-label={t('duplicate', { position: index + 1, label: blockLabel })}
                         onPress={() => duplicate(index)}
                       >
                         <Copy aria-hidden className="size-4" />
@@ -281,7 +256,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t.delete(index + 1, blockLabel)}
+                        aria-label={t('delete', { position: index + 1, label: blockLabel })}
                         onPress={() => remove(index)}
                       >
                         <Trash2 aria-hidden className="size-4" />
@@ -306,7 +281,7 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
                       />
                     )
                   ) : (
-                    <p className="text-sm text-[var(--muted)]">{t.unknownType}</p>
+                    <p className="text-sm text-[var(--muted)]">{t('unknownType')}</p>
                   )}
                 </div>
               </BlockDropTarget>
@@ -316,16 +291,16 @@ export function BlocksInput({ name, field, value, onChange, path }: FieldInputPr
         <LiveRegion message={announcement} minIntervalMs={0} />
         {blocks.length === 0 && (
           <p className="rounded-xl border border-dashed border-[var(--border)] p-6 text-center text-sm text-[var(--muted)]">
-            {t.empty}
+            {t('empty')}
           </p>
         )}
         {!readOnly && (
           <Dropdown>
             <Button variant="secondary" className="self-start">
-              <Plus aria-hidden className="size-4" /> {t.add}
+              <Plus aria-hidden className="size-4" /> {t('add')}
             </Button>
             <Dropdown.Popover>
-              <Dropdown.Menu aria-label={t.types} onAction={(key) => add(String(key))}>
+              <Dropdown.Menu aria-label={t('types')} onAction={(key) => add(String(key))}>
                 {allowed.map((block) => (
                   <Dropdown.Item key={block.type} id={block.type} textValue={block.label}>
                     <div className="flex flex-col">

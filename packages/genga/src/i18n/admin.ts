@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, intlLocale, isLocale, type Catalog, type Locale } from './index';
+import { createCatalog, type LocaleTree, type Translate } from './catalog';
+import { DEFAULT_LOCALE, intlLocale, isLocale, type Locale } from './index';
 
 const STORAGE_KEY = 'genga-admin-locale';
 
@@ -24,11 +25,12 @@ export function adminIntlLocale(): string {
 }
 
 /**
- * Gives the messages of a catalog in the language of the admin, or in `locale`. Call the result
- * at render time, not at import: the language is known only after the first loader data.
+ * The translator of one locale file of the admin. Call the result at render time, not at import:
+ * the language is known only after the first loader data. `locale` overrides the language.
  */
-export function messages<T>(catalog: Catalog<T>): (locale?: Locale) => T {
-  return (locale) => catalog[locale ?? adminLocale()];
+export function messages<T extends LocaleTree>(source: T, fr: LocaleTree): (locale?: Locale) => Translate<T> {
+  const catalog = createCatalog(source, { fr });
+  return (locale) => catalog(locale ?? adminLocale());
 }
 
 /**

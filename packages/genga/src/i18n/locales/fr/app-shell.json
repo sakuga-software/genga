@@ -1,0 +1,22 @@
+{
+  "dashboard": "Tableau de bord",
+  "content": "Contenu",
+  "media": "Médias",
+  "users": "Utilisateurs",
+  "tokens": "Jetons d’accès",
+  "settings": "Réglages",
+  "brandHome": "Genga, tableau de bord",
+  "signOut": "Se déconnecter",
+  "skipToContent": "Aller au contenu",
+  "sidebar": "Menu latéral",
+  "menu": "Menu",
+  "closeMenu": "Fermer le menu",
+  "openMenu": "Ouvrir le menu",
+  "expandMenu": "Déplier le menu",
+  "collapseMenu": "Replier le menu",
+  "search": "Rechercher",
+  "viewSite": "Voir le site",
+  "newTab": "(nouvel onglet)",
+  "authorMode": "Mode auteur",
+  "mainNavigation": "Navigation principale"
+}

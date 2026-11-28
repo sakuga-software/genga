@@ -1,0 +1,11 @@
+{
+  "notFound": "Media not found",
+  "empty": "No media",
+  "missingAlt": "No alternative text: add it in the media library.",
+  "replace": "Replace",
+  "choose": "Choose",
+  "remove": "Remove",
+  "replaceField": "Replace: {label}",
+  "chooseField": "Choose: {label}",
+  "removeField": "Remove: {label}"
+}

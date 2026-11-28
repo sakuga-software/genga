@@ -79,7 +79,7 @@ export function createScheduler(
         row.document_id,
         row.action,
         row.run_at,
-        render(text('scheduleFailed', MAX_ATTEMPTS), ctx.adminLocale),
+        render(text('scheduleFailed', { attempts: MAX_ATTEMPTS }), ctx.adminLocale),
       );
       return;
     }

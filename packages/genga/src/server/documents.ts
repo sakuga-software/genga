@@ -85,7 +85,7 @@ function scheduleDate(value: unknown, action: ScheduleAction): Date | null | und
   const zoned = typeof value === 'string' && /(Z|[+-]\d\d:?\d\d)$/i.test(value.trim());
   const date = zoned ? new Date(value as string) : null;
   if (!date || Number.isNaN(date.getTime())) {
-    throw badRequest(text('scheduleDateInvalid', action));
+    throw badRequest(text('scheduleDateInvalid', { action }));
   }
   return date;
 }
@@ -147,7 +147,7 @@ export function createDocuments(ctx: GengaContext) {
   function checkSlug(value: unknown): string {
     const slug = typeof value === 'string' ? value.trim() : '';
     if (!SLUG_PATTERN.test(slug)) throw badRequest(text('slugInvalid'));
-    if (RESERVED_SLUGS.has(slug)) throw badRequest(text('slugReserved', slug));
+    if (RESERVED_SLUGS.has(slug)) throw badRequest(text('slugReserved', { slug }));
     return slug;
   }
 
@@ -372,14 +372,14 @@ export function createDocuments(ctx: GengaContext) {
       const wanted = typeof data.slug === 'string' ? data.slug.trim() : '';
       if (!row.first_published_at && wanted && wanted !== row.slug) {
         if (RESERVED_SLUGS.has(wanted)) {
-          slugError = text('slugReserved', wanted);
+          slugError = text('slugReserved', { slug: wanted });
         } else {
           try {
             await tx.savepoint((sp) => sp`UPDATE genga_documents SET slug = ${wanted} WHERE id = ${id}`);
             slug = wanted;
           } catch (error) {
             if (!isUniqueViolation(error)) throw error;
-            slugError = text('slugTaken', wanted);
+            slugError = text('slugTaken', { slug: wanted });
           }
         }
       }
@@ -456,7 +456,7 @@ export function createDocuments(ctx: GengaContext) {
         try {
           await tx`UPDATE genga_documents SET slug = ${slug} WHERE id = ${id}`;
         } catch (error) {
-          if (isUniqueViolation(error)) throw new GengaError(409, 'slug_taken', text('slugTaken', slug));
+          if (isUniqueViolation(error)) throw new GengaError(409, 'slug_taken', text('slugTaken', { slug }));
           throw error;
         }
         if (row.first_published_at) {
@@ -721,7 +721,7 @@ export function createDocuments(ctx: GengaContext) {
       `;
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', versionId.slice(0, 8)), ctx.adminLocale)}, ${user.id}, clock_timestamp())
+        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', { version: versionId.slice(0, 8) }), ctx.adminLocale)}, ${user.id}, clock_timestamp())
       `;
       return { collection: row.collection, updated, data };
     });

@@ -37,9 +37,3 @@ export function localeFromHeader(header: string | null, fallback: Locale): Local
 export function intlLocale(locale: Locale): string {
   return locale === 'fr' ? 'fr-FR' : 'en-US';
 }
-
-/**
- * A message catalog: one object per language, with the same keys. The French catalog has the type
- * of the English one, so a missing key fails the typecheck. A message with values is a function.
- */
-export type Catalog<T> = { en: T; fr: NoInfer<T> };

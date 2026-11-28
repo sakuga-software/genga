@@ -1,4 +1,6 @@
-import { adminIntlLocale, adminLocale } from '../../i18n/admin';
+import { adminIntlLocale, messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/format.json';
+import fr from '../../i18n/locales/fr/format.json';
 
 const formats = new Map<string, { dateTime: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>();
 
@@ -30,11 +32,11 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions) 
   return new Intl.NumberFormat(adminIntlLocale(), options).format(value);
 }
 
-const BYTE_UNITS = { en: ['B', 'KB', 'MB'], fr: ['o', 'Ko', 'Mo'] } as const;
+const text = messages(en, fr);
 
 export function formatBytes(size: number) {
-  const [byte, kilo, mega] = BYTE_UNITS[adminLocale()];
-  if (size < 1024) return `${formatNumber(size)} ${byte}`;
-  if (size < 1024 * 1024) return `${formatNumber(Math.round(size / 1024))} ${kilo}`;
-  return `${formatNumber(size / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${mega}`;
+  const t = text();
+  if (size < 1024) return t('bytes', { size });
+  if (size < 1024 * 1024) return t('kilobytes', { size: Math.round(size / 1024) });
+  return t('megabytes', { size: Math.round((size / 1024 / 1024) * 10) / 10 });
 }

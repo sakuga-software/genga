@@ -1,0 +1,11 @@
+{
+  "notFound": "Média introuvable",
+  "empty": "Aucun média",
+  "missingAlt": "Sans texte alternatif : ajoutez-le dans la médiathèque.",
+  "replace": "Remplacer",
+  "choose": "Choisir",
+  "remove": "Retirer",
+  "replaceField": "Remplacer : {label}",
+  "chooseField": "Choisir : {label}",
+  "removeField": "Retirer : {label}"
+}

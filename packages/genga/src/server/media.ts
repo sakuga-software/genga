@@ -271,9 +271,14 @@ export function createMedia(ctx: GengaContext) {
       await lockHash(tx, row.hash);
       const used = await references(id, tx);
       if (used.length) {
-        throw new GengaError(409, 'media_in_use', localText('mediaInUse', used.map((doc) => doc.title).join(', ')), {
-          documents: used,
-        });
+        throw new GengaError(
+          409,
+          'media_in_use',
+          localText('mediaInUse', { titles: used.map((doc) => doc.title).join(', ') }),
+          {
+            documents: used,
+          },
+        );
       }
       await tx`DELETE FROM genga_media WHERE id = ${id}`;
       // Record before the file deletes: a failure then rolls back before a file is gone. The price is

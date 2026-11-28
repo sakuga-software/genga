@@ -1,0 +1,16 @@
+{
+  "createFailed": "Création impossible.",
+  "documentCount": "{n, plural, one {# document} many {# documents} other {# documents}}",
+  "newDocument": "Nouveau : {label}",
+  "search": "Rechercher",
+  "searchPlaceholder": "Titre ou slug",
+  "status": "Statut",
+  "all": "Tous",
+  "noResults": "Aucun résultat",
+  "noDocuments": "Aucun document",
+  "changeSearch": "Modifiez la recherche ou le filtre.",
+  "createFirst": "Créez le premier document de cette collection.",
+  "title": "Titre",
+  "author": "Auteur",
+  "updated": "Modifié"
+}

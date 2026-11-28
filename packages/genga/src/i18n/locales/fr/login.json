@@ -1,0 +1,10 @@
+{
+  "firstStart": "Premier démarrage",
+  "noAccount": "Aucun compte n’existe encore.",
+  "openSetupLink": "Ouvrez le lien de configuration affiché dans les journaux du serveur pour créer le premier administrateur.",
+  "title": "Connexion",
+  "description": "Accédez à l’administration du site.",
+  "email": "Email",
+  "password": "Mot de passe",
+  "submit": "Se connecter"
+}

@@ -1,0 +1,21 @@
+{
+  "impossibleTitle": "Request not possible",
+  "impossibleDescription": "Genga cannot give access to this application.",
+  "backToApp": "Back to the application",
+  "title": "Allow access",
+  "asksToAct": " asks to act on this site on your behalf.",
+  "account": "Account",
+  "application": "Application",
+  "describedBy": "Described by ",
+  "selfRegistered": "Registered automatically. Genga cannot check its name.",
+  "announcedSite": "Announced site: {host}",
+  "returnTo": "Return to",
+  "nativeTitle": "Application on your computer",
+  "nativeDescription": "Genga cannot check the identity of an application installed on a computer. Continue only if you started this sign-in yourself.",
+  "grantedRights": "Granted rights",
+  "grantedRightsDescription": "The rights that the application asks for are checked. They stay within the limits of your role.",
+  "publishWithoutEffect": " Your role does not allow publishing: this right will have no effect.",
+  "revokeHint": "You can remove this access at any time in Settings › Access tokens.",
+  "allow": "Allow",
+  "deny": "Deny"
+}
