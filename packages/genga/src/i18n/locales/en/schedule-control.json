@@ -1,0 +1,25 @@
+{
+  "actions": {
+    "publish": {
+      "field": "Publish on",
+      "planned": "Publish planned on {date}",
+      "failed": "The scheduled publish failed: {error}"
+    },
+    "unpublish": {
+      "field": "Unpublish on",
+      "planned": "Unpublish planned on {date}",
+      "failed": "The scheduled unpublish failed: {error}"
+    }
+  },
+  "incompleteDate": "This date is incomplete.",
+  "futureDate": "Choose a date in the future.",
+  "saved": "Schedule saved.",
+  "cleared": "Schedule canceled.",
+  "saveFailed": "Could not save the schedule.",
+  "schedule": "Schedule",
+  "scheduleWithDates": "Schedule (dates saved)",
+  "dialog": "Schedule the publish",
+  "publishHint": "The draft as of this date gets published.",
+  "clearAll": "Cancel all",
+  "save": "Save"
+}

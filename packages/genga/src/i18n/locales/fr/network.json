@@ -1,0 +1,4 @@
+{
+  "networkError": "Connexion perdue. Vérifiez votre réseau.",
+  "error": "Erreur {status}"
+}

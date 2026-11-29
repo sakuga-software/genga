@@ -226,7 +226,7 @@ describe('scheduled publish and unpublish', () => {
       expect(schedule.publish?.failedAt).not.toBeNull();
       expect(schedule.publish?.error).toBeTruthy();
     }
-    expect((await ctx.genga.documents.get(admin, invalid)).schedule.publish?.error).toContain('Corrigez');
+    expect((await ctx.genga.documents.get(admin, invalid)).schedule.publish?.error).toContain('Fix the fields');
     expect((await auditActions(invalid)).at(-1)).toMatchObject({
       action: 'document.schedule_failed',
       user_id: admin.id,
@@ -312,7 +312,7 @@ describe('scheduled publish and unpublish', () => {
     expect(await ctx.genga.runSchedules()).toBe(0);
     const after = await ctx.genga.documents.get(editor, id);
     expect(after.status).toBe('draft');
-    expect(after.schedule.publish?.error).toContain('ne peut pas publier');
+    expect(after.schedule.publish?.error).toContain('cannot publish');
   });
 
   it('does not mark a schedule saved again after the listing as failed', async () => {
@@ -371,6 +371,6 @@ describe('scheduled publish and unpublish', () => {
     } finally {
       spy.mockRestore();
     }
-    expect((await ctx.genga.documents.get(editor, id)).schedule.publish?.error).toContain('10 fois');
+    expect((await ctx.genga.documents.get(editor, id)).schedule.publish?.error).toContain('10 times');
   });
 });

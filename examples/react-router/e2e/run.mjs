@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the React Router example on the prebuilt admin, then the Playwright tests. It empties the
 // database, migrates it, builds and starts the example, and gives the tests the setup link that
-// the server logs. A second pass builds the example with the admin under `/cms`.
+// the server logs. A second pass builds the example with the admin under `/cms`, in French.
 //
 // Usage: pnpm build && E2E_DATABASE_URL=postgres://…/genga_e2e node examples/react-router/e2e/run.mjs
 import { execFileSync, spawn } from 'node:child_process';
@@ -53,7 +53,7 @@ function build(adminPath) {
 }
 
 /** Starts the built example. Resolves with the setup link when the server logs one, else with null. */
-function start(adminPath) {
+function start(adminPath, locale = 'en') {
   const child = spawn(path.join(example, 'node_modules/.bin/react-router-serve'), ['./build/server/index.js'], {
     cwd: example,
     env: {
@@ -63,6 +63,7 @@ function start(adminPath) {
       DATABASE_URL: databaseUrl,
       SITE_URL: siteUrl,
       GENGA_ADMIN_PATH: adminPath,
+      GENGA_ADMIN_LOCALE: locale,
       GENGA_ADMIN_EMAIL: 'admin@example.com',
       GENGA_MEDIA_DIR: mediaDir,
       GENGA_TRUSTED_PROXIES: '0',
@@ -154,7 +155,8 @@ try {
     await stop();
     stage = 'the build with /cms';
     build('/cms');
-    start('/cms');
+    // The second pass also runs the admin in French, from the config.
+    start('/cms', 'fr');
     await waitFor(`${siteUrl}/`);
     stage = 'Playwright, custom admin path';
     status = await playwright('custom-path', { E2E_ADMIN_PATH: '/cms' });

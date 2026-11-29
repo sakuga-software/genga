@@ -168,6 +168,7 @@ reloads modules. See `examples/react-router/app/.server/genga.ts`.
 | --------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `databaseUrl`         | required                          | Postgres URL.                                                                                         |
 | `adminPath`           | `GENGA_ADMIN_PATH`, else `/admin` | Base path of the admin. The admin API is under `<adminPath>/api`.                                     |
+| `adminLocale`         | `GENGA_ADMIN_LOCALE`, else `en`   | Language of the admin: `en` or `fr`. See [the admin language](#the-admin-language).                   |
 | `siteUrl`             | required                          | Public origin. Setup links, sitemap. Its origin can always write.                                     |
 | `allowedOrigins`      | `[]`                              | More origins that can send writes.                                                                    |
 | `mediaDir`            | `./data/media`                    | Directory of the local storage adapter.                                                               |
@@ -319,6 +320,46 @@ they are deprecated: each logs one warning per process, and they leave at 1.0.
 | `GENGA_ADMIN_EMAIL`     | Email of the first admin.                                          |
 | `GENGA_TRUSTED_PROXIES` | Number of trusted proxies. Default 1. 0 ignores `X-Forwarded-For`. |
 
+## Embedded mode
+
+In embedded mode, Genga runs inside the server of your site: one origin serves the site, the
+admin, the APIs and the media, and the site reads published content in process with
+`genga.getDocument`, `genga.resolveRoute` and the other methods of the
+[content source](./content-source.md). The site mounts `genga.handle` on the Genga paths.
+
+- **One long-running Node process.** Embedded mode needs Postgres, `sharp` and the file system,
+  and keeps its caches, rate limits and scheduler in the process. Use one replica. Serverless,
+  edge and multi-replica sites use remote mode (`genga/remote`) against a Genga server.
+- **One instance per process.** Create it once, for example on `globalThis` behind a guard, as
+  the example app does. Call `genga.ready()` at start, and `genga.close()` at shutdown.
+- **The signed-in user.** `genga.getUser(request)` gives the admin user of the request, or null.
+  Use it for an "Edit this page" link.
+- **Same-origin admin.** Any script of the site can call the admin API with the cookie of an
+  editor. A site with third-party scripts can put the CMS on a subdomain in remote mode instead.
+
+```ts
+// Hono on Node
+import { Hono } from 'hono';
+import { serve } from '@hono/node-server';
+import { genga } from './genga';
+
+const app = new Hono();
+app.all('*', async (c, next) => (await genga.handle(c.req.raw)) ?? next());
+app.get('/blog/:slug', async (c) => {
+  const doc = await genga.getDocument('posts', c.req.param('slug'));
+  return doc ? c.html(render(doc)) : c.notFound();
+});
+await genga.ready();
+serve({ fetch: app.fetch, port: 3000 });
+```
+
+Without a reverse proxy in front of this server, create the instance with `trustedProxies: 0`:
+the default (1) reads the client address from `X-Forwarded-For`, which a client can then set.
+
+React Router: see [the admin app](#the-admin-app) below and `examples/react-router`. A helper
+for `node:http` and Express (`toNodeListener`), the `@genga-cms/react-router` package and the
+embedded mode of `@genga-cms/next` come in later releases.
+
 ## The admin app
 
 The app mounts one route for each Genga path, and each route calls `genga.handle`:
@@ -363,7 +404,31 @@ export const action = loader;
 
 The admin route modules of `genga/admin` and the `genga.admin.*` loaders of 0.3 still work. A
 site that keeps them and calls `genga.handle` for every request, in a middleware, sets
-`adminApp: false`: `genga.handle` then answers only `<adminPath>/api/*` under the admin path.
+`adminApp: false`: `genga.handle` then answers only `<adminPath>/api/*` under the admin path. They are
+deprecated and leave at 1.0: see [the migration guide](./migrate-to-admin-app.md).
+
+## The admin language
+
+The admin is in English or in French. `adminLocale` (or `GENGA_ADMIN_LOCALE`) sets the language
+of the config, `en` by default.
+
+- **The choice of each person.** The language menu of the admin app (in the sidebar, and under
+  the login form) changes the language for this browser. The choice stays in the local storage of
+  the browser. The deprecated route modules render on the server and follow the config only.
+- **Dates and numbers** follow the language: `28 nov. 2026, 15:22` in French,
+  `Nov 28, 2026, 3:22 PM` in English, and file sizes in `Ko` or `KB`.
+- **API messages.** The admin API answers its errors in the language of `Accept-Language`, else
+  in the admin locale. The admin app sends its language in this header. Validation messages are
+  translated too. The public API, the OAuth endpoints and MCP answer in English.
+- **Stored text.** The reason of a failed scheduled action and the note of a restored version
+  are written once, in the admin locale.
+- **The texts** are ICU messages in the JSON locale files of the package, English as the
+  source. A text that a language does not hold yet shows in English. To add a language or
+  correct a translation, see `CONTRIBUTING.md` (the translations go through git8n).
+- **The content model** is not translated: the labels of your collections, fields and blocks come
+  from your config as you write them.
+- `validate(fields, data, mode, blocks, locale?)` gives its messages in `locale`, English by
+  default. `GengaError.message` is in English; `error.localized(locale)` gives another language.
 
 ## Migrations
 
@@ -391,9 +456,9 @@ other users from `/admin/users`.
 | Entry             | Content                                                                      | Runs on |
 | ----------------- | ---------------------------------------------------------------------------- | ------- |
 | `genga`           | field builders, `defineConfig`, `defineBlock`, access, schemas               | both    |
-| `genga/server`    | `createGenga()`: database, auth, documents, media, API, admin loaders        | server  |
-| `genga/admin`     | admin route components                                                       | both    |
-| `genga/admin.css` | compiled admin stylesheet                                                    | browser |
+| `genga/server`    | `createGenga()`, `genga.handle`: the admin app, API, media, database, auth   | server  |
+| `genga/admin`     | admin route components of 0.3 (deprecated, needs `react-router`)             | both    |
+| `genga/admin.css` | compiled admin stylesheet of the route components (deprecated)               | browser |
 | `genga/render`    | `RenderBlocks`, `RichText`, `usePreviewData`                                 | both    |
 | `genga/client`    | `RenderBlocks`, `RichText`, `usePreviewData`, `connectPreview`, `apiRequest` | both    |
 | `genga/preview`   | `connectPreview`, `richTextToHtml`: no React, no dependency                  | browser |

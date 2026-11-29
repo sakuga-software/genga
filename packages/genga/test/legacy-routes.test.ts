@@ -95,7 +95,7 @@ describe('deprecated admin route modules', () => {
     const result = (await handler().query(request('/admin/collections/unknown', { cookie }))) as StaticHandlerContext;
     const error = result.errors?.shell;
     expect(isRouteErrorResponse(error)).toBe(true);
-    expect(error).toMatchObject({ status: 404, data: { message: 'Collection inconnue.' } });
+    expect(error).toMatchObject({ status: 404, data: { message: 'Unknown collection.' } });
   });
 
   it('reads the same data as the admin API', async () => {

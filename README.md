@@ -37,7 +37,7 @@ Use it in two ways:
   <img src="./docs/assets/live-preview.gif" alt="The Genga editor: the author types a new title and text in the form, and the page preview on the right updates at each keystroke, then switches to a mobile width." width="960">
 </p>
 
-> **Status:** 0.3, early. The admin UI is in French for now.
+> **Status:** 0.3, early. The admin UI is in English and French.
 
 ## Contents
 
@@ -246,6 +246,9 @@ export default function Page({ loaderData }: Route.ComponentProps) {
 
 Start the app with `DATABASE_URL` set. At the first start, the server logs a one-time link
 `/admin/setup?token=…` that creates the first admin.
+
+A site on Genga 0.3 with the admin route modules keeps working: read
+[the migration guide](./docs/migrate-to-admin-app.md) to move to the admin app.
 
 The [example app](./examples/react-router) has the Genga routes, MCP, the cache headers and a
 blog collection. Copy from it. Read

@@ -1,0 +1,21 @@
+{
+  "dashboard": "Tableau de bord",
+  "media": "Médias",
+  "users": "Utilisateurs",
+  "tokens": "Jetons d’accès",
+  "newDocument": "Nouveau : {label}",
+  "palette": "Palette de commandes",
+  "searchLabel": "Rechercher une page ou un document",
+  "searchPlaceholder": "Aller à… ou chercher un document",
+  "clear": "Effacer",
+  "results": "Résultats",
+  "noResults": "Aucun résultat.",
+  "pages": "Pages",
+  "create": "Créer",
+  "documents": "Documents",
+  "toChoose": "pour choisir",
+  "enterKey": "Entrée",
+  "toOpen": "pour ouvrir",
+  "escapeKey": "Échap",
+  "toClose": "pour fermer"
+}

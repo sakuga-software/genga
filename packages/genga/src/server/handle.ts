@@ -1,5 +1,7 @@
 import { isUnderPath } from '../paths';
-import { json } from './api';
+import { json, requestLocale } from './api';
+import { render, text } from '../i18n/messages';
+import type { Locale } from '../i18n';
 import { markPeerHop } from './auth';
 import type { GengaContext } from './context';
 import { PUBLIC_API_PATH } from './public-api';
@@ -53,10 +55,10 @@ function withPeer(request: Request, peerAddress: string): Request {
   return markPeerHop(new Request(request, { headers }));
 }
 
-function unavailable(route: Route): Response {
+function unavailable(route: Route, locale: Locale): Response {
   const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
   if (route === 'admin-api') {
-    return json({ error: 'unavailable', message: 'Le CMS ne joint pas sa base de données.' }, 503);
+    return json({ error: 'unavailable', message: render(text('databaseDown'), locale) }, 503);
   }
   if (route === 'oauth') {
     const body = { error: 'temporarily_unavailable', error_description: 'The CMS cannot reach its database.' };
@@ -104,7 +106,7 @@ export function createHandler(routes: Routes): GengaHandler {
     try {
       await routes.ready();
     } catch {
-      return unavailable(route);
+      return unavailable(route, requestLocale(request, ctx));
     }
     switch (route) {
       case 'admin-api':

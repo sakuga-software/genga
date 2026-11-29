@@ -1,11 +1,6 @@
 import { Chip } from '@heroui/react';
 import type { DocumentStatus } from '../../types';
-
-export const STATUS_LABELS: Record<DocumentStatus, string> = {
-  draft: 'Brouillon',
-  published: 'Publié',
-  changed: 'Modifié',
-};
+import { labels } from '../labels';
 
 const STATUS_COLORS: Record<DocumentStatus, 'default' | 'success' | 'warning'> = {
   draft: 'default',
@@ -16,7 +11,7 @@ const STATUS_COLORS: Record<DocumentStatus, 'default' | 'success' | 'warning'> =
 export function StatusChip({ status }: { status: DocumentStatus }) {
   return (
     <Chip size="sm" variant="soft" color={STATUS_COLORS[status]}>
-      {STATUS_LABELS[status]}
+      {labels().status(status)}
     </Chip>
   );
 }

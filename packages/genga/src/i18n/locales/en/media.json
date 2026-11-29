@@ -1,0 +1,20 @@
+{
+  "altSaved": "Alt text saved",
+  "saveFailed": "Could not save.",
+  "deleted": "Media deleted",
+  "deleteFailed": "Could not delete.",
+  "title": "Media",
+  "fileCount": "{n, plural, one {# file} other {# files}}",
+  "emptyTitle": "The media library is empty",
+  "emptyDescription": "Uploaded images show here.",
+  "files": "Files",
+  "noAlt": "No alt text",
+  "details": "Media details",
+  "close": "Close",
+  "addedOn": "added on {date}",
+  "altText": "Alt text",
+  "altDescription": "Describes the image for screen readers. Leave empty if the image is decorative.",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "save": "Save"
+}

@@ -1,0 +1,26 @@
+{
+  "roles": {
+    "admin": "Administrator",
+    "editor": "Editor",
+    "author": "Author"
+  },
+  "statuses": {
+    "draft": "Draft",
+    "published": "Published",
+    "changed": "Changed"
+  },
+  "scopes": {
+    "read": {
+      "label": "Read",
+      "description": "Read the collections, the documents, the versions and the media."
+    },
+    "write": {
+      "label": "Write",
+      "description": "Create and change drafts, upload media."
+    },
+    "publish": {
+      "label": "Publish",
+      "description": "Publish and unpublish documents."
+    }
+  }
+}

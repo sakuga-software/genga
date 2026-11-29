@@ -20,19 +20,25 @@ import { Form, useLoaderData, useRevalidator } from 'react-router';
 import { API_SCOPES, type ApiScope } from '../../access';
 import { ApiError, apiRequest } from '../../client/api';
 import type { ApiTokenItem, OAuthGrantItem, TokensPageData } from '../../types';
-import { formatDate, formatDateTime } from '../components/format';
+import { messages } from '../../i18n/admin';
+import { formatDate, formatDateTime, formatTime } from '../components/format';
 import { LiveRegion } from '../components/live-region';
 import { PageHeader } from '../components/page-header';
-import { SCOPE_LABELS } from './scope-labels';
+import { labels } from '../labels';
+import en from '../../i18n/locales/en/tokens.json';
+import fr from '../../i18n/locales/fr/tokens.json';
 
 const EXPIRY_OPTIONS = [
-  { id: '30', label: '30 jours', days: 30 },
-  { id: '90', label: '90 jours', days: 90 },
-  { id: '365', label: '1 an', days: 365 },
-  { id: 'never', label: 'Jamais', days: null },
+  { id: '30', days: 30 },
+  { id: '90', days: 90 },
+  { id: '365', days: 365 },
+  { id: 'never', days: null },
 ] as const;
 
+const text = messages(en, fr);
+
 function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
+  const t = text();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState('');
 
@@ -45,11 +51,11 @@ function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
       <Alert.Content>
         <Alert.Title>
           <span ref={titleRef} tabIndex={-1} className="outline-none">
-            Jeton créé
+            {t('tokenCreated')}
           </span>
         </Alert.Title>
         <Alert.Description>
-          Copiez ce jeton maintenant : il ne s’affichera plus. Gardez-le comme un mot de passe.
+          {t('copyNow')}
           <span className="genga-mono mt-2 block break-all rounded bg-[var(--surface-secondary)] p-2 text-xs">
             {token}
           </span>
@@ -59,16 +65,15 @@ function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
               variant="secondary"
               onPress={() => {
                 void navigator.clipboard.writeText(token).then(
-                  () =>
-                    setAnnouncement(`Jeton copié dans le presse-papiers à ${new Date().toLocaleTimeString('fr-FR')}.`),
-                  () => setAnnouncement('La copie a échoué. Sélectionnez le jeton et copiez-le à la main.'),
+                  () => setAnnouncement(t('copied', { time: formatTime(new Date()) })),
+                  () => setAnnouncement(t('copyFailed')),
                 );
               }}
             >
-              <Copy aria-hidden className="size-4" /> Copier le jeton
+              <Copy aria-hidden className="size-4" /> {t('copyToken')}
             </Button>
             <Button size="sm" variant="ghost" onPress={onDone}>
-              J’ai copié le jeton
+              {t('tokenCopiedDone')}
             </Button>
           </span>
         </Alert.Description>
@@ -83,7 +88,7 @@ function ScopeChips({ scopes }: { scopes: ApiScope[] }) {
     <span className="flex flex-wrap gap-1">
       {scopes.map((scope) => (
         <Chip key={scope} size="sm" variant="soft">
-          {SCOPE_LABELS[scope].label}
+          {labels().scope(scope).label}
         </Chip>
       ))}
     </span>
@@ -91,14 +96,15 @@ function ScopeChips({ scopes }: { scopes: ApiScope[] }) {
 }
 
 function Expiry({ token }: { token: ApiTokenItem }) {
+  const t = text();
   if (token.expired) {
     return (
       <Chip size="sm" variant="soft" color="danger">
-        Expiré
+        {t('expired')}
       </Chip>
     );
   }
-  return <>{token.expiresAt ? formatDate(token.expiresAt) : 'Jamais'}</>;
+  return <>{token.expiresAt ? formatDate(token.expiresAt) : t('never')}</>;
 }
 
 function TokensTable({
@@ -112,21 +118,22 @@ function TokensTable({
   showOwner: boolean;
   onRevoke: (token: ApiTokenItem) => void;
 }) {
+  const t = text();
   if (!tokens.length) {
-    return <p className="text-sm text-[var(--muted)]">Aucun jeton actif.</p>;
+    return <p className="text-sm text-[var(--muted)]">{t('noActiveToken')}</p>;
   }
   return (
     <Table>
       <Table.ScrollContainer>
         <Table.Content aria-label={label} className="min-w-[760px]">
           <Table.Header>
-            <Table.Column isRowHeader>Nom</Table.Column>
-            {showOwner ? <Table.Column>Personne</Table.Column> : null}
-            <Table.Column>Portées</Table.Column>
-            <Table.Column>Dernière utilisation</Table.Column>
-            <Table.Column>Créé le</Table.Column>
-            <Table.Column>Expiration</Table.Column>
-            <Table.Column>Actions</Table.Column>
+            <Table.Column isRowHeader>{t('name')}</Table.Column>
+            {showOwner ? <Table.Column>{t('person')}</Table.Column> : null}
+            <Table.Column>{t('scopes')}</Table.Column>
+            <Table.Column>{t('lastUsed')}</Table.Column>
+            <Table.Column>{t('createdOn')}</Table.Column>
+            <Table.Column>{t('expiration')}</Table.Column>
+            <Table.Column>{t('actions')}</Table.Column>
           </Table.Header>
           <Table.Body>
             {tokens.map((token) => (
@@ -138,7 +145,7 @@ function TokensTable({
                 <Table.Cell>
                   <ScopeChips scopes={token.scopes} />
                 </Table.Cell>
-                <Table.Cell>{token.lastUsedAt ? formatDateTime(token.lastUsedAt) : 'Jamais'}</Table.Cell>
+                <Table.Cell>{token.lastUsedAt ? formatDateTime(token.lastUsedAt) : t('never')}</Table.Cell>
                 <Table.Cell>{formatDate(token.createdAt)}</Table.Cell>
                 <Table.Cell>
                   <Expiry token={token} />
@@ -148,9 +155,13 @@ function TokensTable({
                     size="sm"
                     variant="danger-soft"
                     onPress={() => onRevoke(token)}
-                    aria-label={`Révoquer le jeton ${token.name}${showOwner ? ` de ${token.user.email}` : ''}`}
+                    aria-label={t('revokeTokenLabel', {
+                      name: token.name,
+                      owner: token.user.email,
+                      hasOwner: showOwner ? 'yes' : 'no',
+                    })}
                   >
-                    Révoquer
+                    {t('revoke')}
                   </Button>
                 </Table.Cell>
               </Table.Row>
@@ -173,41 +184,44 @@ function GrantsTable({
   showOwner: boolean;
   onRevoke: (grant: OAuthGrantItem) => void;
 }) {
+  const t = text();
   return (
     <Table>
       <Table.ScrollContainer>
         <Table.Content aria-label={label} className="min-w-[760px]">
           <Table.Header>
-            <Table.Column isRowHeader>Application</Table.Column>
-            {showOwner ? <Table.Column>Personne</Table.Column> : null}
-            <Table.Column>Portées</Table.Column>
-            <Table.Column>Dernière utilisation</Table.Column>
-            <Table.Column>Connectée le</Table.Column>
-            <Table.Column>Actions</Table.Column>
+            <Table.Column isRowHeader>{t('application')}</Table.Column>
+            {showOwner ? <Table.Column>{t('person')}</Table.Column> : null}
+            <Table.Column>{t('scopes')}</Table.Column>
+            <Table.Column>{t('lastUsed')}</Table.Column>
+            <Table.Column>{t('connectedOn')}</Table.Column>
+            <Table.Column>{t('actions')}</Table.Column>
           </Table.Header>
           <Table.Body>
             {grants.map((grant) => (
               <Table.Row key={grant.id} id={grant.id}>
                 <Table.Cell>
                   <span className="font-medium">{grant.clientName}</span>
-                  <span className="block text-xs text-[var(--muted)]">
-                    {grant.clientHost ?? 'Enregistrée automatiquement'}
-                  </span>
+                  <span className="block text-xs text-[var(--muted)]">{grant.clientHost ?? t('selfRegistered')}</span>
                 </Table.Cell>
                 {showOwner ? <Table.Cell>{grant.user.name || grant.user.email}</Table.Cell> : null}
                 <Table.Cell>
                   <ScopeChips scopes={grant.scopes} />
                 </Table.Cell>
-                <Table.Cell>{grant.lastUsedAt ? formatDateTime(grant.lastUsedAt) : 'Jamais'}</Table.Cell>
+                <Table.Cell>{grant.lastUsedAt ? formatDateTime(grant.lastUsedAt) : t('never')}</Table.Cell>
                 <Table.Cell>{formatDate(grant.createdAt)}</Table.Cell>
                 <Table.Cell>
                   <Button
                     size="sm"
                     variant="danger-soft"
                     onPress={() => onRevoke(grant)}
-                    aria-label={`Déconnecter ${grant.clientName}${showOwner ? ` de ${grant.user.email}` : ''}`}
+                    aria-label={t('disconnectLabel', {
+                      client: grant.clientName,
+                      owner: grant.user.email,
+                      hasOwner: showOwner ? 'yes' : 'no',
+                    })}
                   >
-                    Déconnecter
+                    {t('disconnect')}
                   </Button>
                 </Table.Cell>
               </Table.Row>
@@ -228,6 +242,7 @@ function revocationName(revocation: Revocation | null): string {
 
 export function TokensPage() {
   const { tokens, allTokens, grants, allGrants, mcpUrl, currentUserId, canPublish } = useLoaderData() as TokensPageData;
+  const t = text();
   const revalidator = useRevalidator();
   const [scopes, setScopes] = useState<string[]>(['read', 'write']);
   const [expiry, setExpiry] = useState<string>('90');
@@ -257,7 +272,7 @@ export function TokensPage() {
       form.reset();
       revalidator.revalidate();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Création impossible.');
+      setError(caught instanceof ApiError ? caught.message : t('createFailed'));
     } finally {
       setCreating(false);
     }
@@ -268,15 +283,15 @@ export function TokensPage() {
     try {
       if (revocation.kind === 'token') {
         await apiRequest(`tokens/${revocation.item.id}`, { method: 'DELETE' });
-        toast.success(`Le jeton « ${revocation.item.name} » est révoqué.`);
+        toast.success(t('tokenRevoked', { name: revocation.item.name }));
       } else {
         await apiRequest(`grants/${revocation.item.id}`, { method: 'DELETE' });
-        toast.success(`« ${revocation.item.clientName} » est déconnectée.`);
+        toast.success(t('grantDisconnected', { client: revocation.item.clientName }));
       }
       setConfirmOpen(false);
       revalidator.revalidate();
     } catch (caught) {
-      toast.danger(caught instanceof ApiError ? caught.message : 'Révocation impossible.');
+      toast.danger(caught instanceof ApiError ? caught.message : t('revokeFailed'));
     } finally {
       setRevoking(false);
     }
@@ -294,26 +309,24 @@ export function TokensPage() {
 
   return (
     <div className="p-6 md:p-10">
-      <PageHeader
-        title="Jetons d’accès"
-        description="Un client MCP (Claude, Cursor, VS Code) agit en votre nom avec une connexion OAuth ou avec un jeton. Ses droits sont ses portées, dans la limite de votre rôle."
-      />
+      <PageHeader title={t('title')} description={t('description')} />
       {mcpUrl && (
         <section
           aria-labelledby="apps-heading"
           className="mb-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
         >
           <h2 id="apps-heading" className="genga-display mb-1 text-lg font-semibold">
-            Applications connectées
+            {t('connectedApps')}
           </h2>
           <p className="mb-4 text-sm text-[var(--muted)]">
-            Ajoutez l’adresse <span className="genga-mono break-all text-[var(--foreground)]">{mcpUrl}</span> dans votre
-            client MCP. Il ouvre une page de Genga qui demande votre accord : aucun jeton à copier.
+            {t('addAddressBefore')}
+            <span className="genga-mono break-all text-[var(--foreground)]">{mcpUrl}</span>
+            {t('addAddressAfter')}
           </p>
           {grants.length ? (
-            <GrantsTable label="Applications connectées" grants={grants} showOwner={false} onRevoke={askRevokeGrant} />
+            <GrantsTable label={t('connectedApps')} grants={grants} showOwner={false} onRevoke={askRevokeGrant} />
           ) : (
-            <p className="text-sm text-[var(--muted)]">Aucune application connectée.</p>
+            <p className="text-sm text-[var(--muted)]">{t('noConnectedApp')}</p>
           )}
         </section>
       )}
@@ -323,7 +336,7 @@ export function TokensPage() {
         className="mb-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
       >
         <h2 id="new-token-heading" className="genga-display mb-4 text-lg font-semibold">
-          Nouveau jeton
+          {t('newToken')}
         </h2>
         <Form
           className="flex flex-col gap-5"
@@ -334,12 +347,12 @@ export function TokensPage() {
         >
           <div className="flex flex-wrap items-start gap-3">
             <TextField name="name" isRequired maxLength={100} className="min-w-64 flex-1">
-              <Label>Nom</Label>
-              <Input placeholder="Claude Code, portable" />
-              <Description>Pour reconnaître le jeton dans la liste.</Description>
+              <Label>{t('name')}</Label>
+              <Input placeholder={t('namePlaceholder')} />
+              <Description>{t('nameDescription')}</Description>
             </TextField>
             <Select value={expiry} onChange={(key) => key && setExpiry(String(key))} className="w-44">
-              <Label>Expiration</Label>
+              <Label>{t('expiration')}</Label>
               <Select.Trigger>
                 <Select.Value />
                 <Select.Indicator />
@@ -347,8 +360,8 @@ export function TokensPage() {
               <Select.Popover>
                 <ListBox>
                   {EXPIRY_OPTIONS.map((option) => (
-                    <ListBox.Item key={option.id} id={option.id} textValue={option.label}>
-                      {option.label}
+                    <ListBox.Item key={option.id} id={option.id} textValue={t(`expiryOptions.${option.id}`)}>
+                      {t(`expiryOptions.${option.id}`)}
                       <ListBox.ItemIndicator />
                     </ListBox.Item>
                   ))}
@@ -357,7 +370,7 @@ export function TokensPage() {
             </Select>
           </div>
           <CheckboxGroup value={scopes} onChange={setScopes} isRequired name="scopes">
-            <Label>Portées</Label>
+            <Label>{t('scopes')}</Label>
             <div className="mt-2 flex flex-col gap-3">
               {API_SCOPES.map((scope) => (
                 <Checkbox key={scope} value={scope}>
@@ -365,13 +378,11 @@ export function TokensPage() {
                     <Checkbox.Control>
                       <Checkbox.Indicator />
                     </Checkbox.Control>
-                    <Label>{SCOPE_LABELS[scope].label}</Label>
+                    <Label>{labels().scope(scope).label}</Label>
                   </Checkbox.Content>
                   <Description>
-                    {SCOPE_LABELS[scope].description}
-                    {scope === 'publish' && !canPublish
-                      ? ' Votre rôle ne permet pas de publier : cette portée restera sans effet.'
-                      : ''}
+                    {labels().scope(scope).description}
+                    {scope === 'publish' && !canPublish ? t('publishWithoutEffect') : ''}
                   </Description>
                 </Checkbox>
               ))}
@@ -379,7 +390,7 @@ export function TokensPage() {
           </CheckboxGroup>
           <div>
             <Button type="submit" variant="primary" isPending={creating} isDisabled={!scopes.length}>
-              Créer le jeton
+              {t('createToken')}
             </Button>
           </div>
         </Form>
@@ -392,40 +403,31 @@ export function TokensPage() {
 
       <section aria-labelledby="my-tokens-heading" className="mb-10">
         <h2 id="my-tokens-heading" className="genga-display mb-4 text-lg font-semibold">
-          Mes jetons
+          {t('myTokens')}
         </h2>
-        <TokensTable label="Mes jetons" tokens={tokens} showOwner={false} onRevoke={askRevokeToken} />
+        <TokensTable label={t('myTokens')} tokens={tokens} showOwner={false} onRevoke={askRevokeToken} />
       </section>
 
       {others && (
         <section aria-labelledby="all-tokens-heading">
           <h2 id="all-tokens-heading" className="genga-display mb-1 text-lg font-semibold">
-            Jetons des autres personnes
+            {t('othersTokens')}
           </h2>
-          <p className="mb-4 text-sm text-[var(--muted)]">
-            En tant qu’administrateur, vous pouvez révoquer le jeton de toute personne.
-          </p>
-          <TokensTable label="Jetons des autres personnes" tokens={others} showOwner onRevoke={askRevokeToken} />
+          <p className="mb-4 text-sm text-[var(--muted)]">{t('othersTokensDescription')}</p>
+          <TokensTable label={t('othersTokens')} tokens={others} showOwner onRevoke={askRevokeToken} />
         </section>
       )}
 
       {otherGrants && mcpUrl && (
         <section aria-labelledby="all-grants-heading" className="mt-10">
           <h2 id="all-grants-heading" className="genga-display mb-1 text-lg font-semibold">
-            Applications des autres personnes
+            {t('othersApps')}
           </h2>
-          <p className="mb-4 text-sm text-[var(--muted)]">
-            En tant qu’administrateur, vous pouvez déconnecter l’application de toute personne.
-          </p>
+          <p className="mb-4 text-sm text-[var(--muted)]">{t('othersAppsDescription')}</p>
           {otherGrants.length ? (
-            <GrantsTable
-              label="Applications des autres personnes"
-              grants={otherGrants}
-              showOwner
-              onRevoke={askRevokeGrant}
-            />
+            <GrantsTable label={t('othersApps')} grants={otherGrants} showOwner onRevoke={askRevokeGrant} />
           ) : (
-            <p className="text-sm text-[var(--muted)]">Aucune application connectée.</p>
+            <p className="text-sm text-[var(--muted)]">{t('noConnectedApp')}</p>
           )}
         </section>
       )}
@@ -436,22 +438,21 @@ export function TokensPage() {
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>
-                {confirm?.kind === 'grant' ? 'Déconnecter' : 'Révoquer'} « {revocationName(confirm)} » ?
+                {t('confirmTitle', {
+                  kind: confirm?.kind ?? 'token',
+                  name: revocationName(confirm),
+                })}
               </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p>
-                {confirm?.kind === 'grant'
-                  ? 'L’application perd l’accès tout de suite. Pour la reconnecter, il faudra l’autoriser à nouveau.'
-                  : 'Les clients qui utilisent ce jeton perdent l’accès tout de suite. Cette action est définitive.'}
-              </p>
+              <p>{confirm?.kind === 'grant' ? t('confirmGrant') : t('confirmToken')}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button slot="close" variant="tertiary">
-                Annuler
+                {t('cancel')}
               </Button>
               <Button variant="danger" isPending={revoking} onPress={() => confirm && void revoke(confirm)}>
-                {confirm?.kind === 'grant' ? 'Déconnecter' : 'Révoquer'}
+                {confirm?.kind === 'grant' ? t('disconnect') : t('revoke')}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>

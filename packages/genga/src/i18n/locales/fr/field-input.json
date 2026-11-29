@@ -1,0 +1,12 @@
+{
+  "unsafeUrl": "Adresse refusée : http, https, mailto, tel ou chemin relatif.",
+  "choose": "Choisir…",
+  "tagPlaceholder": "Saisir puis Entrée",
+  "tagHelp": "Entrée ou virgule pour ajouter une étiquette.",
+  "removeTag": "Retirer {tag}",
+  "defaultItemLabel": "Élément",
+  "moveUp": "Monter {item} {position}",
+  "moveDown": "Descendre {item} {position}",
+  "deleteItem": "Supprimer {item} {position}",
+  "addItem": "Ajouter : {item}"
+}

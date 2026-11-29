@@ -374,7 +374,7 @@ describe('OAuth for the MCP server', () => {
           }),
         );
         expect(page.valid).toBe(true);
-        expect(page.valid && page.error).toBe('Choisissez « Autoriser » ou « Refuser ».');
+        expect(page.valid && page.error).toBe('Choose “Allow” or “Deny”.');
       }
       expect(await oauth().listGrants(editor)).toEqual([]);
     });
@@ -726,7 +726,7 @@ describe('OAuth for the MCP server', () => {
         });
       expect((await post('https://evil.example', { decision: 'allow', scopes: ['read'] })).status).toBe(403);
       const again = await (await post(SITE, { decision: 'maybe', scopes: [] })).json();
-      expect(again.page).toMatchObject({ valid: true, error: 'Choisissez « Autoriser » ou « Refuser ».' });
+      expect(again.page).toMatchObject({ valid: true, error: 'Choose “Allow” or “Deny”.' });
 
       const answer = await (await post(SITE, { decision: 'allow', scopes: ['read', 'write'] })).json();
       const back = new URL(answer.location);

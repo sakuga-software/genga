@@ -1,0 +1,21 @@
+{
+  "impossibleTitle": "Demande impossible",
+  "impossibleDescription": "Genga ne peut pas donner accès à cette application.",
+  "backToApp": "Revenir à l’application",
+  "title": "Autoriser l’accès",
+  "asksToAct": " demande à agir sur ce site en votre nom.",
+  "account": "Compte",
+  "application": "Application",
+  "describedBy": "Décrite par ",
+  "selfRegistered": "Enregistrée automatiquement. Genga ne peut pas vérifier son nom.",
+  "announcedSite": "Site annoncé : {host}",
+  "returnTo": "Retour vers",
+  "nativeTitle": "Application sur votre ordinateur",
+  "nativeDescription": "Genga ne peut pas vérifier l’identité d’une application installée sur un ordinateur. Continuez seulement si vous venez de lancer cette connexion vous-même.",
+  "grantedRights": "Droits accordés",
+  "grantedRightsDescription": "Les droits demandés par l’application sont cochés. Ils restent dans la limite de votre rôle.",
+  "publishWithoutEffect": " Votre rôle ne permet pas de publier : ce droit restera sans effet.",
+  "revokeHint": "Vous pourrez retirer cet accès à tout moment dans Réglages › Jetons d’accès.",
+  "allow": "Autoriser",
+  "deny": "Refuser"
+}

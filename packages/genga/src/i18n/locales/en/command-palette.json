@@ -1,0 +1,21 @@
+{
+  "dashboard": "Dashboard",
+  "media": "Media",
+  "users": "Users",
+  "tokens": "Access tokens",
+  "newDocument": "New {label}",
+  "palette": "Command palette",
+  "searchLabel": "Search for a page or a document",
+  "searchPlaceholder": "Go to… or search for a document",
+  "clear": "Clear",
+  "results": "Results",
+  "noResults": "No results.",
+  "pages": "Pages",
+  "create": "Create",
+  "documents": "Documents",
+  "toChoose": "to choose",
+  "enterKey": "Enter",
+  "toOpen": "to open",
+  "escapeKey": "Esc",
+  "toClose": "to close"
+}

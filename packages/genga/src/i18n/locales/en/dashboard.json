@@ -1,0 +1,15 @@
+{
+  "greeting": "Hello",
+  "greetingWithName": "Hello, {firstName}",
+  "description": "What happens on the site.",
+  "keyFigures": "Key figures",
+  "livePages": "Live pages",
+  "toPublish": "To publish",
+  "media": "Media",
+  "recentlyUpdated": "Recently updated",
+  "nothingYet": "Nothing yet",
+  "createFirst": "Create a first document.",
+  "collections": "Collections",
+  "collectionCounts": "{live, number} live · {drafts, plural, one {# draft} other {# drafts}}",
+  "changedCount": "{n, number} changed"
+}

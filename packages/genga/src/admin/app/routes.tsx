@@ -23,10 +23,15 @@ import { SetupPage } from '../pages/setup';
 import { TokensPage } from '../pages/tokens';
 import { UsersPage } from '../pages/users';
 import { load, send } from './data';
+import { messages } from '../../i18n/admin';
+import en from '../../i18n/locales/en/app-routes.json';
+import fr from '../../i18n/locales/fr/app-routes.json';
+
+const text = messages(en, fr);
 
 type Signed = { location: string };
 
-function text(form: FormData, name: string): string {
+function field(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === 'string' ? value : '';
 }
@@ -67,7 +72,7 @@ function remember(reloading: boolean): boolean {
 function Loading() {
   return (
     <p className="genga-boot" role="status">
-      Chargement…
+      {text()('loading')}
     </p>
   );
 }
@@ -96,9 +101,9 @@ export function adminRoutes(adminPath: string): RouteObject[] {
           action: async ({ request }): Promise<FormResult | Response> => {
             const form = await request.formData();
             const result = await send<Signed>(request, 'session', {
-              email: text(form, 'email'),
-              password: text(form, 'password'),
-              next: text(form, 'next'),
+              email: field(form, 'email'),
+              password: field(form, 'password'),
+              next: field(form, 'next'),
             });
             return result.ok ? redirect(result.value.location) : { error: result.error };
           },
@@ -113,11 +118,11 @@ export function adminRoutes(adminPath: string): RouteObject[] {
           action: async ({ request }): Promise<FormResult | Response> => {
             const form = await request.formData();
             const result = await send<Signed>(request, 'setup', {
-              token: text(form, 'token'),
-              name: text(form, 'name'),
-              email: text(form, 'email'),
-              password: text(form, 'password'),
-              confirm: text(form, 'confirm'),
+              token: field(form, 'token'),
+              name: field(form, 'name'),
+              email: field(form, 'email'),
+              password: field(form, 'password'),
+              confirm: field(form, 'confirm'),
             });
             return result.ok ? redirect(result.value.location) : { error: result.error };
           },
@@ -127,8 +132,7 @@ export function adminRoutes(adminPath: string): RouteObject[] {
           Component: OAuthConsentPage,
           loader: ({ request }) => {
             // The CSP forbids frames. This check also covers a browser without CSP.
-            if (window.top !== window.self)
-              throw data({ message: 'Cette page ne s’ouvre pas dans un cadre.' }, { status: 403 });
+            if (window.top !== window.self) throw data({ message: text()('noFrame') }, { status: 403 });
             return load<OAuthConsentPageData>(request, `consent${new URL(request.url).search}`);
           },
           action: async ({ request }) => {
@@ -191,7 +195,7 @@ export function adminRoutes(adminPath: string): RouteObject[] {
             {
               path: '*',
               loader: () => {
-                throw data({ message: 'Cette page n’existe pas.' }, { status: 404 });
+                throw data({ message: text()('notFound') }, { status: 404 });
               },
             },
           ],

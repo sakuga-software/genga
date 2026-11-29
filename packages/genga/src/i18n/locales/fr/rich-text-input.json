@@ -1,0 +1,24 @@
+{
+  "formats": {
+    "heading-2": "Titre",
+    "heading-3": "Sous-titre",
+    "bold": "Gras",
+    "italic": "Italique",
+    "underline": "Souligné",
+    "strike": "Barré",
+    "code": "Code",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "blockquote": "Citation"
+  },
+  "unsafeUrl": "Adresse refusée. Utilisez http, https, mailto, tel ou un chemin relatif.",
+  "link": "Lien",
+  "linkAddress": "Adresse du lien",
+  "linkPlaceholder": "https://… ou /page",
+  "remove": "Retirer",
+  "apply": "Appliquer",
+  "placeholder": "Écrivez ici…",
+  "toolbar": "Mise en forme : {label}",
+  "undo": "Annuler",
+  "redo": "Rétablir"
+}

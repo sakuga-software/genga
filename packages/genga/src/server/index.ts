@@ -1,5 +1,7 @@
 import postgres from 'postgres';
 import { blockSchemas, type GengaConfig } from '../config';
+import type { PublicUser } from '../types';
+import { normalizeLocale, type Locale } from '../i18n';
 import { createAdmin, createAdminViews } from './admin';
 import { createAdminApp } from './admin-app';
 import { createApiTokens } from './api-tokens';
@@ -50,6 +52,11 @@ export type GengaOptions = {
    * an object turns it on. The server image turns it on.
    */
   publicApi?: boolean | PublicApiOptions;
+  /**
+   * The language of the admin: `en` or `fr`. Each person can choose another one in the admin
+   * app. Default: `GENGA_ADMIN_LOCALE`, else `en`.
+   */
+  adminLocale?: Locale;
   /** Directory of the prebuilt admin app. Default: `dist/admin-app` of the `genga` package. */
   adminAssetsDir?: string;
   /**
@@ -169,6 +176,7 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     log,
     siteUrl: options.siteUrl.replace(/\/+$/, ''),
     adminPath: normalizeAdminPath(options.adminPath ?? process.env.GENGA_ADMIN_PATH),
+    adminLocale: normalizeLocale(options.adminLocale ?? process.env.GENGA_ADMIN_LOCALE, 'admin locale'),
     mediaPath: normalizeBasePath(options.mediaPath, DEFAULT_MEDIA_PATH, 'media path'),
     siteLink: options.siteLink === undefined ? '/' : options.siteLink,
     allowedOrigins,
@@ -233,6 +241,21 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     };
   }
 
+  function deprecatedAdmin<T extends Record<string, unknown>>(admin: T): T {
+    const wrapped = {} as Record<string, unknown>;
+    for (const [name, value] of Object.entries(admin)) {
+      wrapped[name] =
+        typeof value === 'function'
+          ? deprecated(
+              'genga.admin',
+              'genga.handle(request) on <adminPath>/*, which serves the admin app',
+              value as (...args: unknown[]) => unknown,
+            )
+          : value;
+    }
+    return wrapped as T;
+  }
+
   const handle = createHandler({
     ctx,
     ready: whenReady,
@@ -267,7 +290,18 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     oauth,
     /** Base path of the media files, for example `/media`. */
     mediaPath: ctx.mediaPath,
-    admin: createAdmin(services),
+    /**
+     * Loaders and actions of the admin route modules of 0.3.
+     * @deprecated Route `<adminPath>/*` to `genga.handle(request)`: it serves the admin app. Leaves at 1.0.
+     */
+    admin: deprecatedAdmin(createAdmin(services)),
+    /** The signed-in admin user of a request, for an "Edit this page" link of the site. Null without a session. */
+    async getUser(request: Request): Promise<PublicUser | null> {
+      const user = await auth.getUser(request);
+      if (!user) return null;
+      const { sessionId: _sessionId, ...publicUser } = user;
+      return publicUser;
+    },
     /**
      * The one Fetch handler: the admin API, the media files, and when they are on, the public
      * API and the MCP endpoint. It returns null for any other path, so the app answers it.

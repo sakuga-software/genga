@@ -1,0 +1,16 @@
+{
+  "invalidLink": "Invalid link",
+  "linkUsed": "This link has expired or was already used. Ask an administrator for a new link.",
+  "backToSignIn": "Back to sign in",
+  "setupTitle": "Create the first administrator",
+  "inviteTitle": "Choose a password",
+  "setupDescription": "This account will have all rights.",
+  "inviteDescription": "This link works only once.",
+  "name": "Name",
+  "email": "Email",
+  "password": "Password",
+  "passwordHint": "12 characters minimum.",
+  "confirm": "Confirm the password",
+  "createAccount": "Create the account",
+  "save": "Save"
+}

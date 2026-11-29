@@ -12,7 +12,8 @@
     "test": "pnpm -r --if-present test",
     "test:pack": "node scripts/test-pack.mjs",
     "test:e2e": "node examples/next/e2e/run.mjs",
-    "test:e2e:admin": "node examples/react-router/e2e/run.mjs"
+    "test:e2e:admin": "node examples/react-router/e2e/run.mjs",
+    "i18n:check": "npx --yes @git8n/cli@0.1.1 check --locales packages/genga/src/i18n/locales"
   },
   "devDependencies": {
     "oxfmt": "^0.79.0",

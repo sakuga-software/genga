@@ -1,0 +1,10 @@
+{
+  "titles": {
+    "403": "Accès refusé",
+    "404": "Introuvable",
+    "503": "CMS indisponible"
+  },
+  "title": "Erreur",
+  "unexpected": "Une erreur inattendue est survenue.",
+  "backToDashboard": "Retour au tableau de bord"
+}

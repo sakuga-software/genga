@@ -23,9 +23,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - End-to-end tests of the admin with Playwright, in CI: setup, login, editor and live preview,
   publish, versions, media, invitation, token, OAuth consent, a custom admin path, and no CSP
   violation (`pnpm test:e2e:admin`).
+- `genga.getUser(request)`: the signed-in admin user of a request, for the site in embedded
+  mode. See `docs/configuration.md#embedded-mode`.
+- The admin in English and French (GNG-12). English is the default; `adminLocale` (or
+  `GENGA_ADMIN_LOCALE` on the server image) sets the language of the config, and the language
+  menu of the admin app lets each person choose for their browser. Dates, times, numbers and
+  file sizes follow the language. The admin API translates its error and validation messages
+  with `Accept-Language`. The texts are ICU messages in JSON locale files
+  (`packages/genga/src/i18n/locales/<language>/*.json`), English as the source; translations
+  go through git8n (see `CONTRIBUTING.md`). A key that a language does not hold shows in
+  English. See `docs/configuration.md#the-admin-language`.
+- `validate()` takes an optional `locale`. `GengaError` has `localized(locale)`.
+
+### Deprecated
+
+- `genga.admin.*`, the route components of `genga/admin` and `genga/admin.css`: route
+  `<adminPath>/*` to `genga.handle(request)` instead. They still work and log one warning per
+  Genga instance; they leave at 1.0. See `docs/migrate-to-admin-app.md`.
 
 ### Changed
 
+- **The admin is in English by default** (GNG-12). A site that wants the French admin of 0.3
+  sets `adminLocale: 'fr'` (or `GENGA_ADMIN_LOCALE=fr`). The deprecated route modules follow
+  this setting. The messages of `GengaError` (`error.message`), of MCP and of `validate()` are in
+  English; the admin API answers in the language of the request.
 - The admin is a prebuilt single-page app (GNG-27). `genga.handle` serves its HTML shell on
   every path under `adminPath`, and its hashed assets under `<adminPath>/_app/` with a cache of
   one year. The shell has no inline script, and reads the admin path from a meta tag, so
@@ -38,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `adminApp: false` to keep the route modules. A site that routes only `<adminPath>/api/*` to
   `genga.handle` sees no change.
 - The admin pages send `frame-ancestors 'none'` (was `'self'`): no page can frame the admin.
+- `react-router` is an optional peer dependency of `genga`: only the deprecated `genga/admin`
+  needs it.
 - The example app and the server image use the admin app. The server image ships
   `dist/admin-app` and has no admin route module.
 - The editor turns off the style element of TipTap (`injectCSS: false`): `genga/admin.css`

@@ -180,6 +180,8 @@ try {
     GENGA_MEDIA_DIR: mediaDir,
     GENGA_TRUSTED_PROXIES: '0',
     GENGA_MCP: 'off',
+    // The tests read the French labels of the admin: the run also checks the admin locale setting.
+    GENGA_ADMIN_LOCALE: 'fr',
   });
   start('site', path.join(example, 'node_modules/.bin/next'), ['start', '--port', String(sitePort)], example, {
     NODE_ENV: 'production',
