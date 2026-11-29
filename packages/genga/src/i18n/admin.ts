@@ -46,15 +46,20 @@ export function restoreChosenLocale() {
   }
 }
 
-/** True when the browser can keep a choice of language. */
+let storageWorks: boolean | null = null;
+
+/** True when the browser can keep a choice of language. The first call tests the storage once. */
 export function canChooseLocale(): boolean {
-  try {
-    localStorage.setItem(`${STORAGE_KEY}-check`, '1');
-    localStorage.removeItem(`${STORAGE_KEY}-check`);
-    return true;
-  } catch {
-    return false;
+  if (storageWorks === null) {
+    try {
+      localStorage.setItem(`${STORAGE_KEY}-check`, '1');
+      localStorage.removeItem(`${STORAGE_KEY}-check`);
+      storageWorks = true;
+    } catch {
+      storageWorks = false;
+    }
   }
+  return storageWorks;
 }
 
 /** Keeps the choice in the browser and loads the page again in that language. */
