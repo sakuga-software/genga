@@ -49,7 +49,7 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "genga": "workspace:*",
