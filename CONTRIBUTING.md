@@ -113,10 +113,14 @@ request on our own machines.
 
 ## Release
 
-1. Update the version in every `packages/*/package.json`: all packages share one version. Move
-   the "Unreleased" notes of `CHANGELOG.md` under the new version. Merge to `main`.
-2. On GitHub, « Draft a new release ». Create the tag `vX.Y.Z` on the merge commit, then
-   « Generate release notes » and « Publish release ».
+1. Open a release pull request. Update the version in every `packages/*/package.json` and in
+   `apps/server/package.json`: all of them share one version. Move the "Unreleased" notes of
+   `CHANGELOG.md` under a heading `## [X.Y.Z] - YYYY-MM-DD`.
+2. Merge it. `release-tag.yml` sees the new version on `main`, checks that every manifest says
+   the same version and that `CHANGELOG.md` has its section, then creates the tag `vX.Y.Z` and
+   the GitHub release, with that section as its notes. It uses the token of the org's GitHub
+   App, because a release that `github.token` creates starts no other workflow. If the tag
+   exists, it does nothing.
 3. The release starts `release-npm.yml`: the checks of CI on the tag, the tarball, then the
    publication. The publication waits until a person approves the environment `npm`. The tag also
    starts `docker.yml`, which pushes the image to GHCR for `linux/amd64` and `linux/arm64`, with

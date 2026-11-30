@@ -1,0 +1,102 @@
+name: Release tag
+
+# A push to `main` that changes the version of `genga` creates the tag `vX.Y.Z` and the GitHub
+# release, with the section of CHANGELOG.md as its notes. The release then starts
+# `release-npm.yml` and the image build of `docker.yml`, and npm still waits for the approval of
+# the environment `npm`.
+on:
+  push:
+    branches: [main]
+    paths: [packages/genga/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the version and check the release files
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./packages/genga/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+            echo "The tag v$version exists: nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          for manifest in packages/*/package.json apps/server/package.json; do
+            declared=$(node -p "require('./$manifest').version")
+            if [ "$declared" != "$version" ]; then
+              echo "::error::$manifest says $declared, and packages/genga/package.json says $version."
+              exit 1
+            fi
+          done
+
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section \"## [$version]\"."
+            exit 1
+          fi
+
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: tag and release
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # WARNING: a release that `github.token` creates starts no other workflow. The token of the
+      # App makes `release-npm.yml` and `docker.yml` start on the release and its tag.
+      - name: Token of the App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          # The Client ID of the App: not a secret.
+          client-id: Iv23liesB1xzywavcnv2
+          private-key: ${{ secrets.PR_AGENT_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { inside = 1; next }
+            inside && /^## \[/ { exit }
+            inside { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
