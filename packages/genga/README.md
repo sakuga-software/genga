@@ -76,6 +76,20 @@ shows the config, the instance, the admin routes and a page with live preview. T
 [example app](https://github.com/sakuga-software/genga/tree/main/examples/react-router) has every
 route module.
 
+## New in 0.4
+
+The [changelog](https://github.com/sakuga-software/genga/blob/main/CHANGELOG.md) lists every change. The main ones:
+
+- **The admin is a prebuilt app**, served by `genga.handle` under `adminPath`, with a Content
+  Security Policy without `'unsafe-inline'`. Your site needs no admin route modules, and
+  `react-router` is now an optional peer dependency. The route modules of 0.3 still work until
+  1.0, with a deprecation warning. Read the
+  [migration guide](https://github.com/sakuga-software/genga/blob/main/docs/migrate-to-admin-app.md).
+- **The admin in English and French.** English is the default: set `adminLocale: 'fr'` to keep
+  the French admin of 0.3.
+- **`genga.getUser(request)`**: the signed-in admin user of a request, for a site that runs
+  Genga in the same process.
+
 ## New in 0.3
 
 The [changelog](https://github.com/sakuga-software/genga/blob/main/CHANGELOG.md) lists every change. The main ones:
