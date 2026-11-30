@@ -16,7 +16,7 @@
     "i18n:check": "npx --yes @git8n/cli@0.1.1 check --locales packages/genga/src/i18n/locales"
   },
   "devDependencies": {
-    "oxfmt": "^0.79.0",
+    "oxfmt": "^0.80.0",
     "oxlint": "^1.94.0",
     "typescript": "^7.0.2"
   },
