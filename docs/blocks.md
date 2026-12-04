@@ -33,6 +33,22 @@ export const heroBlock = defineBlock({
 
 ## Render the blocks
 
+With `@genga-cms/react`, the config keeps the schemas only, and the site maps each block type to
+its component. `defineBlockComponents` throws on a key that is not a block type of the config:
+
+```tsx
+import { Blocks, defineBlockComponents, type BlockProps } from '@genga-cms/react';
+
+export function Hero({ title, image }: BlockProps<typeof heroBlock>) {
+  /* … */
+}
+export const blocks = defineBlockComponents(gengaConfig, { hero: Hero });
+
+<Blocks blocks={data.body} registry={blocks} preview={preview} />;
+```
+
+`RenderBlocks` of `genga/client` still reads the `component` of each block definition, until 1.0:
+
 ```tsx
 import { RenderBlocks } from 'genga/client';
 import { gengaConfig } from '~/genga.config';

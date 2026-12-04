@@ -31,18 +31,20 @@ Turn the endpoint on with the `mcp` option of `createGenga`, then let
 and DELETE of the path to it. With React Router, a resource route does this:
 
 ```ts
-// app/routes.ts
-route('/mcp', 'routes/mcp.ts'),
+// app/routes.ts: the same module as the admin and the media
+route('/mcp', 'routes/genga.ts', { id: 'genga-mcp' }),
+route('/.well-known/*', 'routes/genga.ts', { id: 'genga-well-known' }),
 ```
 
 ```ts
-// app/routes/mcp.ts
+// app/routes/genga.ts
 // createGenga(config, { …, mcp: { path: '/mcp' } })
+import { gengaResourceRoute } from '@genga-cms/react-router';
 import { genga } from '../.server/genga';
 
-export const loader = async ({ request }: { request: Request }) =>
-  (await genga.handle(request)) ?? new Response('Not found', { status: 404 });
-export const action = loader;
+const route = gengaResourceRoute(genga);
+export const loader = route.loader;
+export const action = route.action;
 ```
 
 `genga.mcp(request)`, the handler of 0.2, still works and is deprecated.

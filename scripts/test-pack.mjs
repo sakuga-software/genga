@@ -12,6 +12,7 @@
 // `--react-router=7` installs React Router 7 in the copy, at the range of the peer dependency of
 // `genga`. The default is the React Router 8 of the example.
 import { spawn, execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -234,7 +235,9 @@ async function checkLegacyAdmin(tarballs) {
 
   const suffix = Date.now().toString(36);
   const email = `legacy-${suffix}@genga.test`;
-  const password = 'a-long-password-for-the-legacy-check';
+  const password = randomBytes(24).toString('base64url');
+  const sqlScript = (statement) =>
+    execFileSync('node', ['--input-type=module', '-e', statement], { cwd: legacy, stdio: 'inherit' });
   const seed = [
     "import postgres from 'postgres';",
     "import { hashPassword } from 'genga/server';",
@@ -242,11 +245,12 @@ async function checkLegacyAdmin(tarballs) {
     `await sql\`INSERT INTO genga_users (email, name, role, password_hash) VALUES ('${email}', 'Legacy', 'admin', \${await hashPassword(${JSON.stringify(password)})})\`;`,
     'await sql.end();',
   ].join('\n');
-  execFileSync('node', ['--input-type=module', '-e', seed], { cwd: legacy, stdio: 'inherit' });
+  sqlScript(seed);
 
   const legacyPort = port + 1;
   const base = `http://localhost:${legacyPort}`;
   const child = startServer(legacy, legacyPort);
+  let cleanUp = async () => {};
   try {
     await waitFor(base);
     const login = await expectStatus(`${base}/admin/login`, 200, 'name="password"');
@@ -287,6 +291,7 @@ async function checkLegacyAdmin(tarballs) {
       201,
     );
     const id = created.id ?? created.document?.id;
+    cleanUp = () => call(`${base}/admin/api/documents/${id}`, { method: 'DELETE', headers: { cookie, origin: base } });
     const draftRev = (doc) => doc.draftRev ?? doc.document?.draftRev;
     let current = await expectJson(`${base}/admin/api/documents/${id}`, { headers: { cookie } }, 200);
     await expectJson(
@@ -333,7 +338,18 @@ async function checkLegacyAdmin(tarballs) {
       `\nThe route modules of 0.3 and @genga-cms/react-router work on one database with React Router ${reactRouterMajor}.`,
     );
   } finally {
+    // The check leaves no post and no account that can sign in.
+    await cleanUp().catch((error) => console.error('The post of the check was not deleted:', error));
     await stopServer(child);
+    sqlScript(
+      [
+        "import postgres from 'postgres';",
+        'const sql = postgres(process.env.DATABASE_URL, { max: 1 });',
+        `await sql\`UPDATE genga_users SET disabled_at = now(), password_hash = NULL WHERE email = '${email}'\`;`,
+        `await sql\`DELETE FROM genga_sessions WHERE user_id IN (SELECT id FROM genga_users WHERE email = '${email}')\`;`,
+        'await sql.end();',
+      ].join('\n'),
+    );
   }
 }
 
