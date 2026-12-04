@@ -162,6 +162,16 @@ describe('createEmbeddedSource', () => {
     expect(nextState.cached).toHaveLength(1);
   });
 
+  it('listens to the publishes from the first read, before any admin request', async () => {
+    const { genga, listeners, publish } = fakeGenga();
+    const source = createEmbeddedSource(genga);
+    await source.getDocument('posts', 'hello');
+    await gengaRoute(genga).GET(new Request(`${SITE}/admin`));
+    expect(listeners).toHaveLength(1);
+    publish(['genga:c:posts']);
+    expect(nextState.revalidated.map(({ tag }) => tag)).toEqual(['genga:c:posts']);
+  });
+
   it('never caches a preview read', async () => {
     const { genga } = fakeGenga();
     const source = createEmbeddedSource(genga);

@@ -136,7 +136,11 @@ export function createEmbeddedSource(
 ): GengaNextEmbeddedSource {
   const { maxAge = DEFAULT_MAX_AGE_SECONDS } = options;
   if (!Number.isInteger(maxAge) || maxAge < 1) throw new Error('Genga: maxAge must be a positive number of seconds.');
-  const instance = () => required(genga);
+  const instance = () => {
+    const embedded = required(genga);
+    listenToPublishes(embedded);
+    return embedded;
+  };
 
   function cached<T>(key: string[], tags: string[], read: () => Promise<T>): Promise<T> {
     return unstable_cache(read, ['genga', ...key], { tags, revalidate: maxAge })();

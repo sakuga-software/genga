@@ -80,7 +80,7 @@ server, set `previewUrl` of each collection to `https://www.example.com/api/geng
 
 - **Reads.** `createEmbeddedSource` reads in process, and keeps published reads in the Data Cache
   of Next.js (`unstable_cache`) with the Genga cache tags, for one hour at most (`maxAge`).
-- **Publish.** `gengaRoute` adds one listener per instance to the publish events. A publish runs
+- **Publish.** `gengaRoute` and `createEmbeddedSource` add one listener per instance to the publish events. A publish runs
   in a request of the admin, and the listener calls `revalidateTag(tag, { expire: 0 })` for each
   tag of the event. A scheduled publish runs outside a request: its pages change after `maxAge`.
 - **Preview.** The admin opens the entry route on the same origin, without a token. The route
