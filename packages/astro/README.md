@@ -63,6 +63,8 @@ and `sharp` from `node_modules`. The preview uses the session of the admin, on t
 - `.astro` blocks show the draft after each autosave, not at each keystroke. A framework island
   in the registry does not hydrate: Astro needs a static import for `client:*`.
 - A block that throws stops the page: Astro has no error boundary for a component.
+- The webhook purges the route cache of the instance that receives it. With more than one
+  instance, use a shared cache provider, or one webhook target per instance.
 - No live content loader, no rebuild hook for a static site (use `onEvent` of the webhook), and no
   reconciliation with `/api/v1/events`: a missed webhook expires after `maxAge`.
 
