@@ -67,15 +67,17 @@ describe('the listener of the headless server', () => {
     expect(health.headers.get('cache-control')).toBe('no-store');
     expect(await health.json()).toEqual({ status: 'ok' });
     expect(await (await fetch(`${base}/readyz`)).json()).toEqual({ status: 'ready' });
+    expect((await fetch(`${base}/healthz/`)).status).toBe(200);
   });
 
-  it('redirects / to the admin path, and serves the admin app there', async () => {
+  // The tests run before the build: the admin API stands for the admin paths, not the admin app.
+  it('redirects / to the admin path, and serves the admin API there', async () => {
     const root = await fetch(`${base}/`, { redirect: 'manual' });
     expect(root.status).toBe(302);
     expect(root.headers.get('location')).toBe('/cms');
-    const admin = await fetch(`${base}/cms/login`);
+    const admin = await fetch(`${base}/cms/api/session`);
     expect(admin.status).toBe(200);
-    expect(await admin.text()).toContain('<meta name="genga-admin-path" content="/cms">');
+    expect(admin.headers.get('content-type')).toContain('application/json');
   });
 
   it('serves the public API, and 404 for other paths', async () => {

@@ -32,7 +32,8 @@ async function readyz({ genga }: GengaServer, res: ServerResponse) {
 
 function pathnameOf(req: IncomingMessage): string | null {
   try {
-    return new URL(req.url ?? '/', 'http://localhost').pathname;
+    const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+    return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   } catch {
     return null;
   }

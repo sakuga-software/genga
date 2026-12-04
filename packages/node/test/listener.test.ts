@@ -86,11 +86,11 @@ describe('toNodeListener with node:http', () => {
     );
   });
 
-  it('serves the admin app and gives the other paths to the fallback', async () => {
-    const admin = await fetch(`${base}/admin/login`);
+  // The tests run before the build: the admin API stands for the admin paths, not the admin app.
+  it('serves the admin API and gives the other paths to the fallback', async () => {
+    const admin = await fetch(`${base}/admin/api/session`);
     expect(admin.status).toBe(200);
-    expect(admin.headers.get('content-security-policy')).toContain("default-src 'self'");
-    expect(await admin.text()).toContain('genga-admin-path');
+    expect(admin.headers.get('cache-control')).toContain('no-store');
     const site = await fetch(`${base}/blog/hello`);
     expect(await site.text()).toBe('site');
   });
@@ -115,6 +115,30 @@ describe('toNodeListener with node:http', () => {
     const head = await fetch(`${base}${media.url}`, { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
+  });
+
+  it('answers 413 to a chunked body over the limit, and keeps the connection usable', async () => {
+    const cookie = await adminCookie();
+    const chunk = new TextEncoder().encode('x'.repeat(64 * 1024));
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // About 3 MB, over the 2 MB limit of a JSON body, without a Content-Length.
+        if (sent >= 48) controller.close();
+        else {
+          sent += 1;
+          controller.enqueue(chunk);
+        }
+      },
+    });
+    const response = await fetch(`${base}/admin/api/documents`, {
+      method: 'POST',
+      headers: { cookie, origin: SITE, 'content-type': 'application/json' },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect(response.status).toBe(413);
+    expect((await fetch(`${base}/admin/api/session`)).status).toBe(200);
   });
 
   it('answers MCP through the listener', async () => {
