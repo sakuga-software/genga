@@ -5,7 +5,8 @@
 // checks a few pages. With DATABASE_URL, it also builds the admin route modules of genga 0.3 next
 // to the new handler (scripts/fixtures/legacy-admin) and checks that both work on one database.
 // Then it checks the tarball of `@genga-cms/node` in a plain Node server, and builds a copy of
-// examples/next with the tarball of `@genga-cms/next`.
+// examples/next with the tarball of `@genga-cms/next`. It also builds a copy of
+// examples/nuxt with the tarball of `@genga-cms/nuxt`, then serves the admin from it.
 //
 // Usage: DATABASE_URL=postgres://… node scripts/test-pack.mjs [--keep] [--react-router=7|8]
 // Without DATABASE_URL, the script checks the build and the pages of a site with the CMS off.
@@ -140,7 +141,8 @@ async function stopServer(child, timeoutMs = 5_000) {
 function copyExample(name, target, dependencies, adjust = () => {}) {
   cpSync(path.join(root, 'examples', name), target, {
     recursive: true,
-    filter: (source) => !/[\\/](node_modules|build|\.react-router|\.next|data|test-results)([\\/]|$)/.test(source),
+    filter: (source) =>
+      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results)([\\/]|$)/.test(source),
   });
   // Turbopack reads no file outside the project: the copy gets its own base config.
   cpSync(path.join(root, 'tsconfig.base.json'), path.join(target, 'tsconfig.base.json'));
@@ -462,6 +464,51 @@ try {
   if (!/● \/blog\/\[slug\]/.test(build))
     throw new Error('The Next.js example does not build /blog/[slug] as a static route.');
   console.log('\nThe packed @genga-cms/next installs and builds the Next.js example.');
+
+  const nuxtTarball = pack('@genga-cms/nuxt');
+  const nuxtApp = path.join(work, 'nuxt');
+  copyExample('nuxt', nuxtApp, { genga: `file:../${tarball}`, '@genga-cms/nuxt': `file:../${nuxtTarball}` });
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], nuxtApp);
+  checkLockstepPeer(path.join(nuxtApp, 'node_modules/@genga-cms/nuxt'));
+  run('npm', ['run', 'build'], nuxtApp);
+  run('npm', ['run', 'typecheck'], nuxtApp);
+  if (databaseUrl) {
+    // Embedded mode: the Nuxt server serves the admin app of the tarball.
+    server = spawn('npm', ['run', 'start'], {
+      cwd: nuxtApp,
+      stdio: 'inherit',
+      detached: true,
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        GENGA_URL: '',
+        GENGA_SITE_URL: `http://127.0.0.1:${port}`,
+        GENGA_MEDIA_DIR: path.join(work, 'nuxt-media'),
+      },
+    });
+    const nuxtBase = `http://127.0.0.1:${port}`;
+    await waitFor(nuxtBase);
+    await expectStatus(`${nuxtBase}/`, 200, 'Genga example');
+    const login = await expectStatus(`${nuxtBase}/admin/login`, 200, 'id="genga-admin"');
+    const css = /href="(\/admin\/_app\/admin-[^"]+\.css)"/.exec(login)?.[1];
+    if (!css) throw new Error('The admin shell of the Nuxt example links no stylesheet under /admin/_app/.');
+    await expectStatus(`${nuxtBase}${css}`, 200);
+    await expectStatus(`${nuxtBase}/admin/api/views/layout`, 401);
+    await expectStatus(`${nuxtBase}/media/missing.png`, 404);
+    // A write reaches the origin check of Genga through the module handler.
+    const write = await fetch(`${nuxtBase}/admin/api/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: '{}',
+    });
+    if (write.status !== 403) throw new Error(`POST /admin/api/session: status ${write.status}, expected 403.`);
+    console.log('ok 403 POST /admin/api/session from another origin');
+    await stopServer(server);
+    server = undefined;
+  }
+  console.log('\nThe packed @genga-cms/nuxt installs and builds the Nuxt example.');
 } finally {
   await stopServer(server);
   if (keep) console.log(`Kept ${work}`);

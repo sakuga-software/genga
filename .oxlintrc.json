@@ -36,6 +36,13 @@
         ]
       },
       "excludeFiles": ["packages/genga/src/admin/**"]
+    },
+    {
+      "files": ["packages/nuxt/**", "examples/nuxt/**"],
+      "rules": {
+        "react-hooks/rules-of-hooks": "off",
+        "react/immutability": "off"
+      }
     }
   ]
 }

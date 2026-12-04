@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the `genga` and `@genga-cms/next` packages, which share one version.
+All notable changes to the `genga` and `@genga-cms/*` packages, which share one version.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
@@ -36,6 +36,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `genga.published.loadForRoute` logs one warning per process. Use `genga.resolveRoute(request,
   collection, slug)`, or `loadPage` of `@genga-cms/react-router`. It leaves at 1.0.
+- `@genga-cms/nuxt`, the Nuxt module (GNG-6). `useGengaPage(collection, slug)` reads a page
+  through a server route of the module, forwards the Genga headers, answers 301 for a renamed
+  slug and 404 for a missing page. In a preview, the document follows each keystroke of the
+  editor. Remote reads stay in an in-memory cache with their Genga cache tags; the webhook route
+  checks the signed publish webhooks, purges the tags and calls the Nitro hook `genga:event`.
+  `<GengaBlocks>` and `<GengaRichText>` render the blocks, each in its own error boundary.
+  `handlePaths` serves the admin app and the media from the Nuxt server in embedded mode. See
+  `packages/nuxt/README.md` and `examples/nuxt`.
 
 ## [0.4.0] - 2026-11-30
 

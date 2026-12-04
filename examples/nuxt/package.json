@@ -1,0 +1,25 @@
+{
+  "name": "genga-example-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --port 3300",
+    "start": "node .output/server/index.mjs",
+    "test:e2e": "node e2e/run.mjs",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@genga-cms/nuxt": "workspace:*",
+    "genga": "workspace:*",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "postgres": "^4.1.1",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.14"
+  }
+}

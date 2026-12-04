@@ -67,7 +67,8 @@ jobs:
       - name: Pack the packages
         run: |
           set -euo pipefail
-          for name in genga @genga-cms/react @genga-cms/react-router @genga-cms/node @genga-cms/next; do
+          for name in genga @genga-cms/react @genga-cms/react-router @genga-cms/node @genga-cms/next \
+            @genga-cms/nuxt; do
             pnpm --filter "$name" pack --pack-destination "$RUNNER_TEMP/tarballs"
           done
 
@@ -123,7 +124,8 @@ jobs:
           # The core first: the adapters have a peer dependency on its version.
           # `./` first: else npm reads `tarballs/x.tgz` as the GitHub repository `tarballs/x.tgz`.
           for pattern in 'genga-[0-9]*.tgz' 'genga-cms-react-[0-9]*.tgz' 'genga-cms-react-router-[0-9]*.tgz' \
-            'genga-cms-node-[0-9]*.tgz' 'genga-cms-next-[0-9]*.tgz'; do
+            'genga-cms-node-[0-9]*.tgz' 'genga-cms-next-[0-9]*.tgz' \
+            'genga-cms-nuxt-[0-9]*.tgz'; do
             tarball=$(find ./tarballs -maxdepth 1 -name "$pattern" | head -n 1)
             if [ -z "$tarball" ]; then
               echo "::error::No tarball matches $pattern."

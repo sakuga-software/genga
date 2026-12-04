@@ -666,6 +666,25 @@ const { doc, preview } = await useGengaPage('posts', route.params.slug as string
 </template>
 ```
 
+**The first release (GNG-6) differs from this section:**
+
+- The page route is `/api/_genga/page` (option `pageRoute`), and the module registers it with the
+  `collections` option. It has no rate limit of its own: its published reads come from the cache.
+- The read cache of remote mode is an in-memory map of the module, with the Genga cache tags, not
+  Nitro storage: `useStorage('cache')` cannot purge by tag. Each Nitro process needs the webhook.
+- The webhook route is `/api/genga/webhook` (option `webhookRoute`). After the purge, it calls the
+  Nitro hook `genga:event`.
+- `useGengaPage` gives `doc` as a computed ref, null after a redirect. A renamed slug navigates
+  with 301. The headers of the result go to the page response; the error page of Nuxt sends its own
+  `Cache-Control` on a 404.
+- Embedded mode: `handlePaths: ['/admin', '/media']` mounts `genga.handle` with `toWebRequest`, and
+  `useGengaSource()` reads in a server route. `server/genga.ts` exports the source (or a promise of
+  it) as its default export.
+- `<GengaBlocks>` passes `_id` and `_type` only to a component that declares them as props: Vue
+  renders an undeclared prop as an attribute.
+- The peer range is `nuxt ^4.7`, and CI tests 4.7 only, in remote mode. `test:pack` starts the
+  packed example in embedded mode and checks the admin app, without Playwright.
+
 ### 7.4 SvelteKit (`@genga-cms/sveltekit`), GNG-7
 
 Supported: SvelteKit `^3` with Svelte `^5.57.1`, Node `>=22.17`. SvelteKit 3 moves options from `svelte.config.js`
