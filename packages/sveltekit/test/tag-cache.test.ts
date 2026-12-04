@@ -68,6 +68,28 @@ describe('cachedSource', () => {
     expect(resolveRoute).toHaveBeenCalledTimes(2);
   });
 
+  it('does not keep a read that ends after a purge of its tags, also with a second caller', async () => {
+    const { source, resolveRoute } = fakeSource();
+    let finish = () => {};
+    resolveRoute.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({ kind: 'not-found', cache: { tags: [] }, headers: new Headers() } as GengaRouteResult);
+        }),
+    );
+    const cache = createTagCache();
+    const cached = cachedSource(source, cache);
+    const loading = cached.resolveRoute({ documentId: '' }, 'posts', 'hello');
+    // A second read joins the first one, then the purge comes before the first load ends.
+    const joined = cached.resolveCached({ documentId: '' }, 'posts', 'hello');
+    cache.purge(['genga:c:pages']);
+    cache.purge(['genga:d:posts:hello']);
+    finish();
+    await Promise.all([loading, joined]);
+    expect((await cached.resolveCached({ documentId: '' }, 'posts', 'hello')).hit).toBe(false);
+  });
+
   it('never caches a preview', async () => {
     const { source, resolveRoute } = fakeSource();
     const cached = cachedSource(source, createTagCache());
