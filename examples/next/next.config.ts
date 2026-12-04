@@ -1,5 +1,3 @@
-import type { NextConfig } from 'next';
+import { withGenga } from '@genga-cms/next/config';
 
-const nextConfig: NextConfig = {};
-
-export default nextConfig;
+export default withGenga({});

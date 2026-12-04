@@ -1,5 +1,14 @@
 export { Blocks, defineBlockComponents, type BlockProps, type BlockRegistry, type BlocksProps } from './blocks';
 export { GengaPreview, type GengaPreviewProps } from './client';
+export {
+  createEmbeddedSource,
+  gengaInstance,
+  gengaRoute,
+  type EmbeddedGenga,
+  type EmbeddedGengaInstance,
+  type EmbeddedSourceOptions,
+  type GengaNextEmbeddedSource,
+} from './embedded';
 export { loadPage } from './load-page';
 export { PREVIEW_COOKIE } from './preview-cookie';
 export { GengaPreviewBridge, type GengaPreviewBridgeProps } from './preview-bridge';

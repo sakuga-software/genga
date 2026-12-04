@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </Link>
             <nav aria-label="Main">
               <Link href="/">Home</Link>
-              <a href={`${genga.adminOrigin}/admin`}>Admin</a>
+              <a href={`${genga.adminOrigin ?? ''}/admin`}>Admin</a>
             </nav>
           </header>
           <main id="content">{children}</main>

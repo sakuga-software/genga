@@ -3,7 +3,8 @@ import { readPreviewCookie } from './preview-cookie';
 import type { GengaNextSource } from './source';
 
 export type GengaPreviewBridgeProps = {
-  source: Pick<GengaNextSource, 'adminOrigin'>;
+  /** The source. Its `adminOrigin` is null in embedded mode: the admin is on the origin of the site. */
+  source: { readonly adminOrigin: GengaNextSource['adminOrigin'] | null };
   /** The path of the preview entry route. Default: `/api/genga/preview`. */
   endpoint?: string;
 };
