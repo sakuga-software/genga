@@ -116,7 +116,10 @@ test('a published post renders on the server, then comes from the route cache', 
   expect(page.html).not.toContain('data-genga-block-id="');
   expect(page.headers['cache-control']).toBe('public, max-age=0, must-revalidate');
   expect(page.headers['etag']).toMatch(/^"/);
-  expect((await visit(request, `/blog/${SLUG}`)).headers['x-astro-cache']).toBe('HIT');
+  // The webhook of the publish can arrive after the first visit: visit until the cache keeps the page.
+  await expect
+    .poll(async () => (await visit(request, `/blog/${SLUG}`)).headers['x-astro-cache'], { timeout: 5_000 })
+    .toBe('HIT');
 });
 
 test('a publish purges the cached page within 5 seconds, without a restart', async ({ request }) => {
