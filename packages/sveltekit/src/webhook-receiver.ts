@@ -11,6 +11,19 @@ const REMEMBERED_IDS = 1000;
  * for a new event. Returns the status of the answer.
  */
 export function createWebhookReceiver(handled = new Set<string>()) {
+  const running = new Map<string, Promise<void>>();
+
+  async function handle(
+    event: GengaEvent,
+    cache: Pick<TagCache, 'purge'> | null,
+    onEvent?: (event: GengaEvent) => void | Promise<void>,
+  ) {
+    cache?.purge(event.tags);
+    await onEvent?.(event);
+    handled.add(event.id);
+    if (handled.size > REMEMBERED_IDS) handled.delete(handled.values().next().value as string);
+  }
+
   return async function receive(
     request: Request,
     secret: string | undefined,
@@ -35,18 +48,15 @@ export function createWebhookReceiver(handled = new Set<string>()) {
       }
       throw error;
     }
-    // Delivery is at least once: a retry of a handled event changes nothing.
+    // Delivery is at least once: a retry of a handled event changes nothing. A concurrent retry
+    // waits for the first delivery and gets its result, so a failed `onEvent` fails both.
     if (handled.has(event.id)) return 204;
-    // The id goes in before the `await`: a concurrent retry of the same event changes nothing.
-    handled.add(event.id);
-    if (handled.size > REMEMBERED_IDS) handled.delete(handled.values().next().value as string);
-    cache?.purge(event.tags);
-    try {
-      await onEvent?.(event);
-    } catch (error) {
-      handled.delete(event.id);
-      throw error;
+    let work = running.get(event.id);
+    if (!work) {
+      work = handle(event, cache, onEvent).finally(() => running.delete(event.id));
+      running.set(event.id, work);
     }
+    await work;
     return 204;
   };
 }
