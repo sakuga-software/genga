@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runs the React Router example on the prebuilt admin, then the Playwright tests. It empties the
 // database, migrates it, builds and starts the example, and gives the tests the setup link that
-// the server logs. A second pass builds the example with the admin under `/cms`, in French.
+// the server logs. The admin tests run twice, with a light then a dark system color scheme. A last
+// pass builds the example with the admin under `/cms`, in French.
 //
 // Usage: pnpm build && E2E_DATABASE_URL=postgres://…/genga_e2e node examples/react-router/e2e/run.mjs
 import { execFileSync, spawn } from 'node:child_process';
@@ -138,24 +139,34 @@ function playwright(project, env) {
   });
 }
 
-let status = 1;
-let stage = 'the reset of the database';
-try {
+/** Starts the site on an empty database, and waits for the setup link of the first admin. */
+async function startFresh(adminPath) {
   await resetDatabase();
-  stage = 'the build with /admin';
-  build('/admin');
-  stage = 'the start of the site';
-  const setup = start('/admin');
+  const setup = start(adminPath);
   await waitFor(`${siteUrl}/`);
   const setupUrl = await Promise.race([setup, new Promise((resolve) => setTimeout(() => resolve(null), 15_000))]);
   if (!setupUrl) throw new Error('The server logged no setup link.');
-  stage = 'Playwright, admin';
-  status = await playwright('admin', { E2E_SETUP_URL: setupUrl });
+  return setupUrl;
+}
+
+let status = 1;
+let stage = 'the build with /admin';
+try {
+  build('/admin');
+  // The admin pass runs once for each system color scheme. Each pass needs a new setup link.
+  for (const scheme of ['light', 'dark']) {
+    if (scheme !== 'light') await stop();
+    stage = `the start of the site, ${scheme}`;
+    const setupUrl = await startFresh('/admin');
+    stage = `Playwright, admin, ${scheme}`;
+    status = await playwright(`admin-${scheme}`, { E2E_SETUP_URL: setupUrl });
+    if (status !== 0) break;
+  }
   if (status === 0) {
     await stop();
     stage = 'the build with /cms';
     build('/cms');
-    // The second pass also runs the admin in French, from the config.
+    // The second pass also runs the admin in French, from the config. It uses the data of the dark pass.
     start('/cms', 'fr');
     await waitFor(`${siteUrl}/`);
     stage = 'Playwright, custom admin path';

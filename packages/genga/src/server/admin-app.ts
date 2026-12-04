@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isUnderPath } from '../paths';
 import { originOf } from './origin';
+import { parseCookies } from './auth';
+import { ADMIN_THEME_COOKIE, adminThemeAttributes, adminThemeOf } from '../admin-theme';
 import type { GengaContext } from './context';
 import { createCatalog } from '../i18n/catalog';
 import en from '../i18n/locales/en/app-routes.json';
@@ -116,11 +118,12 @@ export function createAdminApp(ctx: GengaContext, assetsDir?: string) {
     return null;
   }
 
-  function shell(found: Assets): Response {
+  function shell(found: Assets, request: Request): Response {
     // The id of the stylesheet link stops React Aria from adding a <style> element (see admin.css).
     const admin = escapeAttribute(ctx.adminPath);
+    const theme = adminThemeOf(parseCookies(request.headers.get('cookie')).get(ADMIN_THEME_COOKIE));
     const html = `<!doctype html>
-<html lang="${ctx.adminLocale}" class="dark" data-theme="dark" data-genga-admin>
+<html lang="${ctx.adminLocale}"${adminThemeAttributes(theme)} data-genga-admin>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -189,7 +192,7 @@ export function createAdminApp(ctx: GengaContext, assetsDir?: string) {
       const name = pathname.slice(assetsPath.length + 1);
       return pathname.startsWith(`${assetsPath}/`) ? asset(found, name, method) : notFoundAsset();
     }
-    const response = shell(found);
+    const response = shell(found, request);
     return method === 'HEAD' ? new Response(null, response) : response;
   };
 }

@@ -60,6 +60,23 @@ describe('admin app', () => {
     }
   });
 
+  it('sets the theme of the cookie on <html>, and follows the system without a valid choice', async () => {
+    const genga = start();
+    const shell = async (cookie?: string) => {
+      const response = await genga.handle(at('/admin', cookie ? { headers: { cookie } } : undefined));
+      return /<html[^>]*>/.exec((await response?.text()) ?? '')?.[0];
+    };
+    expect(await shell()).toBe('<html lang="en" data-genga-admin>');
+    expect(await shell('genga-session=x; genga-admin-theme=light')).toBe(
+      '<html lang="en" class="light" data-theme="light" data-genga-admin>',
+    );
+    expect(await shell('genga-admin-theme=dark')).toBe(
+      '<html lang="en" class="dark" data-theme="dark" data-genga-admin>',
+    );
+    expect(await shell('genga-admin-theme=%22%3E%3Cscript%3E')).toBe('<html lang="en" data-genga-admin>');
+    expect(await shell('genga-admin-theme=system')).toBe('<html lang="en" data-genga-admin>');
+  });
+
   it('sends the admin headers and a strict CSP on the shell', async () => {
     const response = (await start().handle(at('/admin/media'))) as Response;
     expect(response.headers.get('cache-control')).toBe('private, no-store');

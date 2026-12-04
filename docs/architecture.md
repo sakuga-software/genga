@@ -9,7 +9,7 @@ and a live editor of the app's own React components.
 - **Accessible.** The admin follows WCAG 2.2 AA: keyboard first, real form controls,
   visible focus, labels, and live regions for the save and publish status.
 - **Access control.** Roles with permissions per collection and per action.
-- **Designed.** The admin has its own dark look on HeroUI v3 tokens, not a generic
+- **Designed.** The admin has its own look, light and dark, on HeroUI v3 tokens, not a generic
   dashboard kit. It uses only open-source components.
 - **Live edit of components.** Pages are lists of blocks. A block is a React component of
   the site with a field schema. The editor shows the real site in a frame and updates it at

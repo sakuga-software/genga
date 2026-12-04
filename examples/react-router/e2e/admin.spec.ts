@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { watchCsp, type CspWatch } from './csp';
+import { checkScreen, systemScheme, tokenContrasts } from './theme';
 
 const SITE = process.env.E2E_SITE_URL ?? 'http://localhost:3920';
 const SETUP_URL = process.env.E2E_SETUP_URL ?? '';
@@ -22,7 +23,7 @@ let csp: CspWatch;
 let editorUrl = '';
 
 test.beforeAll(async ({ browser }) => {
-  context = await browser.newContext();
+  context = await browser.newContext({ colorScheme: systemScheme() });
   csp = await watchCsp(context);
   page = await context.newPage();
 });
@@ -55,6 +56,7 @@ test('the setup link creates the first admin', async () => {
   expect(SETUP_URL, 'E2E_SETUP_URL').not.toBe('');
   await page.goto(SETUP_URL);
   await expect(page.getByRole('heading', { name: 'Create the first administrator' })).toBeVisible();
+  await checkScreen(page, 'setup');
   await page.getByLabel('Name').fill('Admin');
   await expect(page.getByLabel('Email')).toHaveValue(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -62,6 +64,7 @@ test('the setup link creates the first admin', async () => {
   await page.getByRole('button', { name: 'Create the account' }).click();
   await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/admin');
+  await checkScreen(page, 'dashboard');
 });
 
 test('the login page refuses a wrong password, then opens the page in next', async () => {
@@ -73,6 +76,7 @@ test('the login page refuses a wrong password, then opens the page in next', asy
   await page.getByLabel('Password').fill('not-the-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Wrong email or password.')).toBeVisible();
+  await checkScreen(page, 'login');
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin\/media$/);
@@ -90,6 +94,7 @@ test('a media file uploads in the library', async () => {
   expect((await upload).status()).toBe(201);
   await expect(page.getByText('pixel.png').first()).toBeVisible();
   await expect(page.locator('img[src^="/media/"]').first()).toBeVisible();
+  await checkScreen(page, 'media');
 });
 
 test('the editor saves the draft and the preview follows the title', async () => {
@@ -110,6 +115,7 @@ test('the editor saves the draft and the preview follows the title', async () =>
   const saved = await (await autosave).json();
   expect(saved.draftRev).toBeGreaterThan(0);
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  await checkScreen(page, 'editor');
 });
 
 test('publish puts the post on the site, and the versions list it', async ({ request }) => {
@@ -121,6 +127,7 @@ test('publish puts the post on the site, and the versions list it', async ({ req
   await page.getByRole('button', { name: 'Versions' }).click();
   const drawer = page.getByRole('dialog', { name: 'Versions' });
   await expect(drawer.getByText('Live')).toBeVisible();
+  await checkScreen(page, 'versions');
   await page.keyboard.press('Escape');
 });
 
@@ -129,6 +136,7 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Hello, live preview');
   await page.goto(`${SITE}/admin/collections/posts?status=published`);
   await expect(page.getByRole('link', { name: /Hello, live preview/ })).toBeVisible();
+  await checkScreen(page, 'collection');
 });
 
 test('an invitation gives a one-time link', async () => {
@@ -136,6 +144,7 @@ test('an invitation gives a one-time link', async () => {
   await page.getByLabel('Email').fill('author@example.com');
   await page.getByRole('button', { name: 'Create the invitation link' }).click();
   await expect(page.getByText(/\/admin\/setup\?token=/)).toBeVisible();
+  await checkScreen(page, 'users');
 });
 
 test('a personal token shows once', async () => {
@@ -144,6 +153,7 @@ test('a personal token shows once', async () => {
   await page.getByRole('button', { name: /Create the token/ }).click();
   await expect(page.getByText('Token created')).toBeVisible();
   await expect(page.getByText(/^gga_/)).toBeVisible();
+  await checkScreen(page, 'tokens');
 });
 
 test('the OAuth consent page gives a code to the client', async ({ request }) => {
@@ -168,6 +178,7 @@ test('the OAuth consent page gives a code to the client', async ({ request }) =>
   expect(response?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   await expect(page.getByRole('heading', { name: 'Allow access' })).toBeVisible();
   await expect(page.getByText('E2E client')).toBeVisible();
+  await checkScreen(page, 'oauth-consent');
   // The client app: a page at the callback URL.
   await page.route(`${callback}?**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
   await page.getByRole('button', { name: 'Allow' }).click();
@@ -200,4 +211,51 @@ test('the language menu turns the admin French for this browser, with French dat
     .click();
   await page.getByRole('option', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
+});
+
+test('the theme menu overrides the system, the server keeps the choice, and the preview keeps the system', async () => {
+  const system = systemScheme();
+  const chosen = system === 'dark' ? 'light' : 'dark';
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme ?? 'system');
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto(`${SITE}/admin`);
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible();
+  expect(await theme()).toBe('system');
+  const systemBackground = await background();
+  const menu = page.getByRole('radiogroup', { name: 'Theme' }).first();
+  await expect(menu.getByRole('radio', { name: 'System' })).toBeChecked();
+  await menu.getByRole('radio', { name: chosen === 'light' ? 'Light' : 'Dark' }).click();
+  expect(await theme()).toBe(chosen);
+  expect(await background()).not.toBe(systemBackground);
+
+  const shell = await (await page.request.get(`${SITE}/admin`)).text();
+  expect(shell).toContain(`<html lang="en" class="${chosen}" data-theme="${chosen}" data-genga-admin>`);
+  await page.goto(editorUrl);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Hello, live preview');
+  expect(await theme()).toBe(chosen);
+  await checkScreen(page, `editor-${chosen}-chosen`);
+  const frame = page.frameLocator('iframe[title]').first();
+  await expect(frame.getByRole('heading', { name: 'Hello, live preview' })).toBeVisible();
+  const frameScheme = await frame
+    .locator('html')
+    .evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  expect(frameScheme, 'the preview follows the system, not the admin').toBe(system);
+
+  const surfaces = [
+    '--background',
+    '--surface',
+    '--surface-secondary',
+    '--surface-tertiary',
+    '--overlay',
+    '--field-background',
+  ];
+  for (const [surface, ratio] of Object.entries(await tokenContrasts(page, '--focus', surfaces))) {
+    expect(ratio, `--focus on ${surface}`).toBeGreaterThanOrEqual(3);
+  }
+
+  await page.goto(`${SITE}/admin`);
+  await page.getByRole('radiogroup', { name: 'Theme' }).first().getByRole('radio', { name: 'System' }).click();
+  expect(await theme()).toBe('system');
+  const reset = await (await page.request.get(`${SITE}/admin`)).text();
+  expect(reset).toContain('<html lang="en" data-genga-admin>');
 });

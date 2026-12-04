@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A light theme for the admin (GNG-52). The admin follows the color scheme of the system, and
+  each person can choose System, Light or Dark at the bottom of the sidebar, next to the
+  language. The server sets the theme from the `genga-admin-theme` cookie, so the page shows in
+  that theme with no flash. The live preview keeps the color scheme of the system. Both themes
+  meet the WCAG 2.2 AA contrast ratios, and the admin e2e checks them with axe.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added
