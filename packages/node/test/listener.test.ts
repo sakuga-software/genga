@@ -223,6 +223,32 @@ describe('toNodeListener with node:http', () => {
     expect(seen).toEqual(['127.0.0.1']);
   });
 
+  it('leaves the response of the fallback without its close listener', async () => {
+    let listeners = -1;
+    const url = await listen(
+      toNodeListener(
+        { handle: async () => null },
+        {
+          fallback: (_req, res) => {
+            listeners = res.listenerCount('close');
+            res.end('site');
+          },
+        },
+      ) as http.RequestListener,
+    );
+    const before = await new Promise<number>((resolve) => {
+      const probe = http.createServer((_req, res) => {
+        resolve(res.listenerCount('close'));
+        res.end();
+      });
+      probe.listen(0, '127.0.0.1', () => {
+        void fetch(`http://127.0.0.1:${(probe.address() as AddressInfo).port}/`).finally(() => probe.close());
+      });
+    });
+    expect(await (await fetch(`${url}/`)).text()).toBe('site');
+    expect(listeners).toBe(before);
+  });
+
   it('answers 400 to a header that a Fetch request cannot carry', async () => {
     const written: { status?: number } = {};
     const req = {

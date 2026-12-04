@@ -27,19 +27,37 @@ const BODYLESS = new Set(['GET', 'HEAD']);
 /**
  * The body of a request as a Web stream that reads the Node stream at the first pull only.
  * If Genga does not answer, the body stays unread for the next middleware (`express.json()`).
+ * If Genga stops in the middle (a body over its limit), the rest of the body is read and
+ * dropped: a destroyed request would also close the connection before the answer.
  */
 function lazyBody(req: IncomingMessage): ReadableStream<Uint8Array> {
-  let chunks: AsyncIterator<Buffer> | undefined;
+  let started = false;
+  let canceled = false;
+  let onData: (chunk: Buffer) => void = () => {};
   return new ReadableStream<Uint8Array>(
     {
-      async pull(controller) {
-        chunks ??= req[Symbol.asyncIterator]();
-        const { value, done } = await chunks.next();
-        if (done) controller.close();
-        else controller.enqueue(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+      pull(controller) {
+        if (started) {
+          req.resume();
+          return;
+        }
+        started = true;
+        onData = (chunk) => {
+          controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+          if ((controller.desiredSize ?? 0) <= 0) req.pause();
+        };
+        req.on('data', onData);
+        req.once('end', () => {
+          if (!canceled) controller.close();
+        });
+        req.once('error', (error) => {
+          if (!canceled) controller.error(error);
+        });
       },
-      async cancel() {
-        await chunks?.return?.();
+      cancel() {
+        canceled = true;
+        req.off('data', onData);
+        req.resume();
       },
     },
     { highWaterMark: 0 },
@@ -108,9 +126,10 @@ function plain(res: ServerResponse, status: number, message: string) {
 export function toNodeListener(genga: GengaHandlerSource, options: ToNodeListenerOptions = {}): NodeListener {
   return async function gengaListener(req, res, next) {
     const controller = new AbortController();
-    res.once('close', () => {
+    const abortOnClose = () => {
       if (!res.writableFinished) controller.abort();
-    });
+    };
+    res.once('close', abortOnClose);
     let request: Request;
     try {
       request = toRequest(req, controller.signal);
@@ -128,6 +147,7 @@ export function toNodeListener(genga: GengaHandlerSource, options: ToNodeListene
       return;
     }
     if (!response) {
+      res.off('close', abortOnClose);
       if (options.fallback) await options.fallback(req, res, next);
       else if (next) next();
       else plain(res, 404, 'Not found.');
