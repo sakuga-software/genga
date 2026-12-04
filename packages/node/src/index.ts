@@ -37,6 +37,8 @@ function lazyBody(req: IncomingMessage): ReadableStream<Uint8Array> {
   let started = false;
   let canceled = false;
   let onData: (chunk: Buffer) => void = () => {};
+  let onEnd = () => {};
+  let onError: (error: Error) => void = () => {};
   return new ReadableStream<Uint8Array>(
     {
       pull(controller) {
@@ -50,16 +52,20 @@ function lazyBody(req: IncomingMessage): ReadableStream<Uint8Array> {
           if ((controller.desiredSize ?? 0) <= 0) req.pause();
         };
         req.on('data', onData);
-        req.once('end', () => {
+        onEnd = () => {
           if (!canceled) controller.close();
-        });
-        req.once('error', (error) => {
+        };
+        onError = (error) => {
           if (!canceled) controller.error(error);
-        });
+        };
+        req.once('end', onEnd);
+        req.once('error', onError);
       },
       cancel() {
         canceled = true;
         req.off('data', onData);
+        req.off('end', onEnd);
+        req.off('error', onError);
         req.resume();
       },
     },
