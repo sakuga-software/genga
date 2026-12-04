@@ -13,7 +13,7 @@ GENGA_WEBHOOKS='[{"url":"http://localhost:3300/api/genga/webhook","secret":"whse
 GENGA_MEDIA_DIR=/tmp/genga-media DATABASE_URL=postgres://genga:genga@localhost:54329/genga \
   node apps/server/dist/server.mjs
 # The site, with the same webhook secret:
-GENGA_URL=http://localhost:3000 GENGA_WEBHOOK_SECRET=whsec_… PORT=3300 pnpm --filter genga-example-nuxt start
+GENGA_URL=http://localhost:3000 NUXT_GENGA_WEBHOOK_SECRET=whsec_… PORT=3300 pnpm --filter genga-example-nuxt start
 ```
 
 | File                        | Role                                                      |

@@ -134,7 +134,7 @@ try {
     PORT: String(sitePort),
     GENGA_URL: gengaUrl,
     GENGA_SITE_URL: siteUrl,
-    GENGA_WEBHOOK_SECRET: webhookSecret,
+    NUXT_GENGA_WEBHOOK_SECRET: webhookSecret,
   });
   stage = 'the readiness of the Genga server and the site';
   await Promise.all([waitFor(`${gengaUrl}/readyz`), waitFor(`${siteUrl}/`)]);
