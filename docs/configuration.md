@@ -363,7 +363,6 @@ embedded mode of `@genga-cms/next` come in later releases.
 Nuxt: the `handlePaths` option of `@genga-cms/nuxt` (`['/admin', '/media']`). See
 `packages/nuxt/README.md` and `examples/nuxt`.
 
-
 SvelteKit: `gengaHandle(genga)` of `@genga-cms/sveltekit`, first in `sequence` in
 `src/hooks.server.ts`. See `packages/sveltekit/README.md` and `examples/sveltekit`.
 

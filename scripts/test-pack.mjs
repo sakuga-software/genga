@@ -144,7 +144,9 @@ function copyExample(name, target, dependencies, adjust = () => {}) {
   cpSync(path.join(root, 'examples', name), target, {
     recursive: true,
     filter: (source) =>
-      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results|\.svelte-kit)([\\/]|$)/.test(source),
+      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results|\.svelte-kit)([\\/]|$)/.test(
+        source,
+      ),
   });
   // Turbopack reads no file outside the project: the copy gets its own base config.
   cpSync(path.join(root, 'tsconfig.base.json'), path.join(target, 'tsconfig.base.json'));
