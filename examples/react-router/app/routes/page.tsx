@@ -1,14 +1,16 @@
-import { RenderBlocks, usePreviewData } from 'genga/client';
+import { Blocks, usePreviewData } from '@genga-cms/react';
+import { loadPage } from '@genga-cms/react-router';
 import { data } from 'react-router';
-import { gengaConfig, type PageData } from '../genga.config';
-import { documentData, getGenga } from '../.server/genga';
+import { blocks } from '../blocks';
+import type { PageData } from '../genga.config';
+import { getGenga } from '../.server/genga';
 import type { Route } from './+types/page';
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const genga = getGenga();
   if (!genga) throw data(null, { status: 404 });
   await genga.ready();
-  return documentData(await genga.published.loadForRoute<PageData>(request, 'pages', params.slug));
+  return loadPage<PageData>(genga, request, 'pages', params.slug);
 }
 
 export function headers({ loaderHeaders, errorHeaders }: Route.HeadersArgs) {
@@ -32,7 +34,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   return (
     <article className="stack">
       <h1>{page.title}</h1>
-      <RenderBlocks blocks={page.body} registry={gengaConfig.blocks} preview={loaderData.preview} />
+      <Blocks blocks={page.body} registry={blocks} preview={loaderData.preview} />
     </article>
   );
 }

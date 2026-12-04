@@ -2,8 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadConfigFile, parseConfig } from '../app/.server/config-file';
-import { readSettings } from '../app/.server/settings';
+import { loadConfigFile, parseConfig } from '../src/config-file';
+import { readSettings } from '../src/settings';
 
 const example = path.resolve(import.meta.dirname, '../config.example.json');
 

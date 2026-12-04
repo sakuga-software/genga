@@ -1,3 +1,4 @@
+import type { BlockProps } from '@genga-cms/react';
 import { defineBlock, media, text, textarea, url } from 'genga';
 
 export const heroBlock = defineBlock({
@@ -11,7 +12,10 @@ export const heroBlock = defineBlock({
     ctaLabel: text({ label: 'Button label' }),
     ctaUrl: url({ label: 'Button link', placeholder: 'https://… or /page' }),
   },
-  component: ({ title, text: body, image, ctaLabel, ctaUrl }) => (
+});
+
+export function Hero({ title, text: body, image, ctaLabel, ctaUrl }: BlockProps<typeof heroBlock>) {
+  return (
     <section className="block hero">
       <div>
         <h2>{title}</h2>
@@ -26,5 +30,5 @@ export const heroBlock = defineBlock({
         <img src={image.url} alt={image.alt} width={image.width ?? undefined} height={image.height ?? undefined} />
       )}
     </section>
-  ),
-});
+  );
+}

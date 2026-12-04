@@ -166,7 +166,7 @@ let proxy;
 try {
   await resetDatabase();
   stage = 'the start of the servers';
-  start('genga', 'node', [path.join(root, 'apps/server/server.mjs')], path.join(root, 'apps/server'), {
+  start('genga', 'node', [path.join(root, 'apps/server/dist/server.mjs')], path.join(root, 'apps/server'), {
     NODE_ENV: 'production',
     PORT: String(gengaPort),
     DATABASE_URL: databaseUrl,

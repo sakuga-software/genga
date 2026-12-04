@@ -18,11 +18,13 @@ function startGenga(...args: Parameters<typeof createGenga>): Genga {
   }
 }
 
-async function boot(): Promise<GengaServer> {
-  const settings = readSettings();
+/**
+ * Reads the settings and the config, then starts Genga. It throws a `SettingsError` or a
+ * `ConfigError` that lists every problem.
+ */
+export async function boot(env: NodeJS.ProcessEnv = process.env): Promise<GengaServer> {
+  const settings = readSettings(env);
   const config = await loadConfigFile(settings.configPath);
-  // This server appends the socket address to X-Forwarded-For, so it counts as one more proxy.
-  const trustedProxies = settings.trustedProxies + 1;
   const genga = startGenga(config, {
     databaseUrl: settings.databaseUrl,
     siteUrl: settings.publicUrl,
@@ -36,7 +38,8 @@ async function boot(): Promise<GengaServer> {
     mediaResourcePolicy: 'cross-origin',
     adminEmail: settings.adminEmail,
     secureCookies: settings.publicUrl.startsWith('https:'),
-    trustedProxies,
+    // The listener gives the socket address to Genga, which counts it as one more proxy.
+    trustedProxies: settings.trustedProxies,
     publicApi: { corsOrigins: settings.corsOrigins, rateLimit: settings.rateLimit },
     mcp: settings.mcp.enabled
       ? {
@@ -48,24 +51,4 @@ async function boot(): Promise<GengaServer> {
   });
   genga.ready().catch((error) => console.error('[genga] Start failed:', error));
   return { settings, genga };
-}
-
-const store = globalThis as typeof globalThis & { __gengaServer?: Promise<GengaServer> };
-
-// In development, Vite reloads modules, and the global keeps one database pool.
-store.__gengaServer ??= boot();
-// A bad setting or config stops the process at start, before the server listens.
-await store.__gengaServer;
-
-export function getServer(): Promise<GengaServer> {
-  return store.__gengaServer as Promise<GengaServer>;
-}
-
-/**
- * For the resource routes of the Genga paths. The root middleware answers them first; these
- * routes give React Router a match, so it does not render its 404 page.
- */
-export async function handleOrNotFound(request: Request): Promise<Response> {
-  const response = await (await getServer()).genga.handle(request);
-  return response ?? new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 }

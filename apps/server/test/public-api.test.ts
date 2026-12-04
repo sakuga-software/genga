@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createGenga, createPreviewToken, type Genga, type PublicApiOptions } from 'genga/server';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { parseConfig } from '../app/.server/config-file';
+import { parseConfig } from '../src/config-file';
 import { TEST_URL } from './global-setup';
 
 const PUBLIC_URL = 'https://cms.example.com';

@@ -42,8 +42,9 @@ GENGA_TEST_S3_ENDPOINT=http://localhost:59000 GENGA_TEST_S3_ACCESS_KEY=genga \
 
 The tests create and empty the `genga_test` and `genga_server_test` databases. To use another server, set
 `GENGA_TEST_ADMIN_URL` (a database that can create databases) and `GENGA_TEST_DATABASE_URL`.
-`pnpm test:pack` also runs the migrations if `DATABASE_URL` is set. It uses the React Router 8 of the
-example. `pnpm test:pack --react-router=7` installs React Router 7 and TypeScript 6 in the copy. CI runs both.
+`pnpm test:pack` also runs the migrations if `DATABASE_URL` is set, and then builds the admin route
+modules of 0.3 next to `@genga-cms/react-router` (`scripts/fixtures/legacy-admin`) and checks both on one
+database. It uses the React Router 8 of the example. `pnpm test:pack --react-router=7` installs React Router 7 and TypeScript 6 in the copy. CI runs both.
 `pnpm test:e2e` deletes all content of the database of `E2E_DATABASE_URL` (its name ends in `_e2e` or `_test`, for example `genga_e2e`), and needs
 `pnpm build` and two browsers of Playwright (`pnpm --filter genga-example-next exec playwright install chromium webkit`).
 
@@ -55,7 +56,8 @@ GENGA_SECRET="$(openssl rand -base64 48)" GENGA_IMAGE=genga \
   docker compose -f apps/server/docker-compose.example.yml up
 ```
 
-The server tests (`apps/server/test`) call the public API handler directly, against Postgres.
+The server tests (`apps/server/test`) call the public API handler and the listener of the server
+(`node:http` and `@genga-cms/node`, no React Router), against Postgres.
 
 ## Texts and translations
 
@@ -165,6 +167,10 @@ npm trust github genga --file release-npm.yml \
   --repository sakuga-software/genga --environment npm --allow-publish
 npm trust github @genga-cms/next --file release-npm.yml \
   --repository sakuga-software/genga --environment npm --allow-publish
+for name in @genga-cms/react @genga-cms/react-router @genga-cms/node; do
+  npm trust github "$name" --file release-npm.yml \
+    --repository sakuga-software/genga --environment npm --allow-publish
+done
 ```
 
 WARNING: set the trusted publisher of a new package before its first release. Without it, the

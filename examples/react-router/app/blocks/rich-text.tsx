@@ -1,14 +1,17 @@
+import { RichText, type BlockProps } from '@genga-cms/react';
 import { defineBlock, richText } from 'genga';
-import { RichText } from 'genga/render';
 
 export const richTextBlock = defineBlock({
   type: 'rich-text',
   label: 'Text',
   description: 'Headings, paragraphs, lists and links.',
   fields: { content: richText({ label: 'Content', required: true }) },
-  component: ({ content }) => (
+});
+
+export function RichTextSection({ content }: BlockProps<typeof richTextBlock>) {
+  return (
     <section className="block prose">
       <RichText value={content} />
     </section>
-  ),
-});
+  );
+}

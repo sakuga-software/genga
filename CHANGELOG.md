@@ -15,6 +15,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   meet the WCAG 2.2 AA contrast ratios, and the admin e2e checks them with axe and on the
   color tokens. In the dark theme, the danger color is lighter, with dark text on it: the old
   red was below 4.5:1 as text and under white text.
+- `@genga-cms/react-router` (GNG-29): `gengaResourceRoute(genga)` gives the `loader` and the
+  `action` of one splat resource route per Genga path, and `loadPage(genga, request, collection,
+  slug)` gives the document of a page in the public shape, a 301 for a renamed slug, or a 404, with
+  the cache headers. Peer `react-router` `^7.18.4 || ^8.5.2`.
+- `@genga-cms/react`: `Blocks`, `defineBlockComponents`, `RichText` and `usePreviewData` for React
+  sites that read the public shape (`PublicDocument`).
+- `@genga-cms/node`: `toNodeListener(genga, { fallback })`, a listener for `node:http` and a
+  middleware for Express. It reads the body as a stream, so mount it before any body parser.
+- `examples/react-router` uses `@genga-cms/react-router` and `@genga-cms/react`, and gives the block
+  components with `defineBlockComponents`.
+
+### Changed
+
+- The server image runs on `node:http` with `@genga-cms/node`, without React Router, React and
+  React DOM. Its entry is `dist/server.mjs`. The settings, the paths and the health routes do not
+  change.
+
+### Deprecated
+
+- `genga.published.loadForRoute` logs one warning per process. Use `genga.resolveRoute(request,
+  collection, slug)`, or `loadPage` of `@genga-cms/react-router`. It leaves at 1.0.
 
 ## [0.4.0] - 2026-11-30
 

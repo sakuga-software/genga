@@ -1,6 +1,6 @@
 name: Release npm
 
-# `genga` and `@genga-cms/next` go to npm from the tag of a release, with a provenance
+# `genga` and the `@genga-cms/*` adapters go to npm from the tag of a release, with a provenance
 # attestation that ties each tarball to the commit and the run that built it. All packages
 # have one version (lockstep).
 #
@@ -61,14 +61,15 @@ jobs:
             fi
           done
 
-      - run: pnpm --filter genga --filter @genga-cms/next build
+      - run: pnpm --filter genga --filter "@genga-cms/*" build
 
       # `pnpm pack` turns the `workspace:` ranges into the published versions.
       - name: Pack the packages
         run: |
           set -euo pipefail
-          pnpm --filter genga pack --pack-destination "$RUNNER_TEMP/tarballs"
-          pnpm --filter @genga-cms/next pack --pack-destination "$RUNNER_TEMP/tarballs"
+          for name in genga @genga-cms/react @genga-cms/react-router @genga-cms/node @genga-cms/next; do
+            pnpm --filter "$name" pack --pack-destination "$RUNNER_TEMP/tarballs"
+          done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -121,7 +122,8 @@ jobs:
           set -euo pipefail
           # The core first: the adapters have a peer dependency on its version.
           # `./` first: else npm reads `tarballs/x.tgz` as the GitHub repository `tarballs/x.tgz`.
-          for pattern in 'genga-[0-9]*.tgz' 'genga-cms-next-[0-9]*.tgz'; do
+          for pattern in 'genga-[0-9]*.tgz' 'genga-cms-react-[0-9]*.tgz' 'genga-cms-react-router-[0-9]*.tgz' \
+            'genga-cms-node-[0-9]*.tgz' 'genga-cms-next-[0-9]*.tgz'; do
             tarball=$(find ./tarballs -maxdepth 1 -name "$pattern" | head -n 1)
             if [ -z "$tarball" ]; then
               echo "::error::No tarball matches $pattern."
