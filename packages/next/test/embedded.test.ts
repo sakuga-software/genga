@@ -83,6 +83,10 @@ describe('withGenga', () => {
 
 describe('gengaInstance', () => {
   it('creates the instance at the first call only, and keeps it on globalThis', () => {
+    const nothing = vi.fn(() => null);
+    const off = gengaInstance(nothing, 'test-off');
+    expect([off(), off()]).toEqual([null, null]);
+    expect(nothing).toHaveBeenCalledTimes(1);
     const create = vi.fn(() => ({ id: 1 }));
     const first = gengaInstance(create, 'test-instance');
     const second = gengaInstance(() => ({ id: 2 }), 'test-instance');
@@ -100,6 +104,17 @@ describe('gengaRoute', () => {
     expect(await (await route.GET(new Request(`${SITE}/admin/login`))).text()).toBe('admin');
     expect((await route.POST(new Request(`${SITE}/other`, { method: 'POST' }))).status).toBe(404);
     expect((await gengaRoute(() => null).GET(new Request(`${SITE}/admin`))).status).toBe(404);
+  });
+
+  it('expires the other tags when Next.js refuses one, outside a request', async () => {
+    const { genga, publish } = fakeGenga();
+    await gengaRoute(genga).GET(new Request(`${SITE}/admin`));
+    nextState.refuseTag = 'genga:c:posts';
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    publish(['genga:c:posts', 'genga:d:posts:hello']);
+    expect(nextState.revalidated.map(({ tag }) => tag)).toEqual(['genga:d:posts:hello']);
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
   });
 
   it('expires the tags of each publish, with one listener per instance', async () => {

@@ -32,6 +32,7 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/cache', () => ({
   revalidateTag: (tag: string, profile: unknown) => {
+    if (tag === nextState.refuseTag) throw new Error('Invariant: static generation store missing');
     nextState.revalidated.push({ tag, profile });
   },
   unstable_cache: (read: () => Promise<unknown>, keys: string[], options: { tags: string[]; revalidate: number }) => {
