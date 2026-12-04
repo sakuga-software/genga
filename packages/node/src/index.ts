@@ -31,6 +31,9 @@ const BODYLESS = new Set(['GET', 'HEAD']);
  * dropped: a destroyed request would also close the connection before the answer.
  */
 function lazyBody(req: IncomingMessage): ReadableStream<Uint8Array> {
+  // An aborted request emits `error`. Without a listener, the error before the first read, or
+  // after a cancel, ends the process.
+  req.on('error', () => {});
   let started = false;
   let canceled = false;
   let onData: (chunk: Buffer) => void = () => {};
