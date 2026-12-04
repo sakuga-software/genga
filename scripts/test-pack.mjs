@@ -7,6 +7,7 @@
 // Then it checks the tarball of `@genga-cms/node` in a plain Node server, and builds a copy of
 // examples/next with the tarball of `@genga-cms/next`. It also builds a copy of
 // examples/nuxt with the tarball of `@genga-cms/nuxt`, then serves the admin from it.
+// It does the same for examples/sveltekit and `@genga-cms/sveltekit`.
 //
 // Usage: DATABASE_URL=postgres://… node scripts/test-pack.mjs [--keep] [--react-router=7|8]
 // Without DATABASE_URL, the script checks the build and the pages of a site with the CMS off.
@@ -124,7 +125,8 @@ async function stopServer(child, timeoutMs = 5_000) {
     try {
       process.kill(-child.pid, signal);
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
+      // macOS answers EPERM, not ESRCH, for a group that holds only exited processes.
+      if (error.code !== 'ESRCH' && error.code !== 'EPERM') throw error;
     }
   };
   if (child.exitCode === null && child.signalCode === null) {
@@ -142,7 +144,9 @@ function copyExample(name, target, dependencies, adjust = () => {}) {
   cpSync(path.join(root, 'examples', name), target, {
     recursive: true,
     filter: (source) =>
-      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results)([\\/]|$)/.test(source),
+      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results|\.svelte-kit)([\\/]|$)/.test(
+        source,
+      ),
   });
   // Turbopack reads no file outside the project: the copy gets its own base config.
   cpSync(path.join(root, 'tsconfig.base.json'), path.join(target, 'tsconfig.base.json'));
@@ -509,6 +513,55 @@ try {
     server = undefined;
   }
   console.log('\nThe packed @genga-cms/nuxt installs and builds the Nuxt example.');
+
+  const svelteTarball = pack('@genga-cms/sveltekit');
+  const svelteApp = path.join(work, 'sveltekit');
+  copyExample('sveltekit', svelteApp, {
+    genga: `file:../${tarball}`,
+    '@genga-cms/sveltekit': `file:../${svelteTarball}`,
+  });
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], svelteApp);
+  checkLockstepPeer(path.join(svelteApp, 'node_modules/@genga-cms/sveltekit'));
+  run('npm', ['run', 'typecheck'], svelteApp);
+  run('npm', ['run', 'build'], svelteApp);
+  if (databaseUrl) {
+    // Embedded mode: the SvelteKit server serves the admin app of the tarball.
+    const svelteBase = `http://127.0.0.1:${port}`;
+    server = spawn('npm', ['run', 'start'], {
+      cwd: svelteApp,
+      stdio: 'inherit',
+      detached: true,
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        ORIGIN: svelteBase,
+        GENGA_URL: '',
+        GENGA_SITE_URL: svelteBase,
+        GENGA_MEDIA_DIR: path.join(work, 'sveltekit-media'),
+      },
+    });
+    await waitFor(svelteBase);
+    await expectStatus(`${svelteBase}/`, 200, 'Genga example');
+    const login = await expectStatus(`${svelteBase}/admin/login`, 200, 'id="genga-admin"');
+    const css = /href="(\/admin\/_app\/admin-[^"]+\.css)"/.exec(login)?.[1];
+    if (!css) throw new Error('The admin shell of the SvelteKit example links no stylesheet under /admin/_app/.');
+    await expectStatus(`${svelteBase}${css}`, 200);
+    await expectStatus(`${svelteBase}/admin/api/views/layout`, 401);
+    await expectStatus(`${svelteBase}/media/missing.png`, 404);
+    // A write reaches the origin check of Genga through the hook.
+    const write = await fetch(`${svelteBase}/admin/api/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: '{}',
+    });
+    if (write.status !== 403) throw new Error(`POST /admin/api/session: status ${write.status}, expected 403.`);
+    console.log('ok 403 POST /admin/api/session from another origin');
+    await stopServer(server);
+    server = undefined;
+  }
+  console.log('\nThe packed @genga-cms/sveltekit installs and builds the SvelteKit example.');
 } finally {
   await stopServer(server);
   if (keep) console.log(`Kept ${work}`);
