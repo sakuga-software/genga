@@ -610,6 +610,30 @@ Astro.cache.set(result.preview ? false : { maxAge: 300, tags: result.cache === '
 {result.preview && <GengaPreview />}
 ```
 
+**The first release (GNG-5) differs from this section:**
+
+- No integration and no injected route. The site writes route files that re-export the helpers, as
+  in Next.js: `src/pages/api/genga/webhook.ts` exports `webhookEndpoint()` (Astro ignores the files
+  of `src/pages` that start with `_`), and in embedded mode `src/pages/admin/[...path].ts` and
+  `src/pages/media/[...path].ts` export `gengaEndpoint(genga)`. A route file keeps the admin path
+  in the hands of the site, and needs no virtual module.
+- `loadPage(Astro, source, collection, slug, { maxAge })` wraps `resolveRoute`: it copies the
+  headers of the result, calls `Astro.cache.set({ maxAge, tags })`, or `Astro.cache.set(false)` in
+  a preview. `cacheTags(Astro, tags)` caches a list page. There is no `Astro.locals.genga`.
+- The route cache needs a provider: the example sets `cache: { provider: memoryCache() }`. Without
+  one, the helpers set nothing and the webhook only calls `onEvent`.
+- In embedded mode, `gengaEndpoint` purges the tags of the events after the admin request that
+  published. A scheduled publish has no request: its tags are purged at the next admin request.
+  The site sets `vite.ssr.external: ['genga']`, so Genga finds its admin app in `node_modules`.
+- Refresh level only. `<GengaPreview>` replaces `[data-genga-root]` after each `genga:saved` and
+  each `genga:token`, with the token in memory. A framework island in the block registry does not
+  hydrate, because `client:*` needs a static import. `<Blocks>` has no error isolation: Astro has
+  no boundary for a component.
+- Not in this release: `gengaLiveLoader`, `rebuildHook` (use `onEvent`), and the reconciliation
+  with `GET /api/v1/events`: a missed webhook expires after `maxAge` (one hour by default).
+- The peer range is `astro ^7.4`, and CI tests 7.4 only, in remote mode. `test:pack` starts the
+  packed example in embedded mode and checks the admin app, without Playwright.
+
 ### 7.3 Nuxt (`@genga-cms/nuxt`), GNG-6
 
 Supported: Nuxt `^4.2` (Nitro 2, h3 1). Node 22 or later. The module keeps an eye on Nitro 3: `addServerHandler` and

@@ -29,6 +29,7 @@ pnpm test:e2e    # the Next.js example against the Genga server, with Playwright
 pnpm test:e2e:admin  # the admin of the React Router example, with Playwright (needs E2E_DATABASE_URL)
 pnpm test:e2e:nuxt   # the Nuxt example against the Genga server, with Playwright (needs E2E_DATABASE_URL)
 pnpm test:e2e:sveltekit  # the SvelteKit example against the Genga server, with Playwright (needs E2E_DATABASE_URL)
+pnpm test:e2e:astro  # the Astro example against the Genga server, with Playwright (needs E2E_DATABASE_URL)
 pnpm i18n:check  # git8n check: the locale files parse, and no translation loses a placeholder
 pnpm --filter genga-docs check:links  # after pnpm build: no broken link in the documentation site
 ```
@@ -170,7 +171,7 @@ npm trust github genga --file release-npm.yml \
   --repository sakuga-software/genga --environment npm --allow-publish
 npm trust github @genga-cms/next --file release-npm.yml \
   --repository sakuga-software/genga --environment npm --allow-publish
-for name in @genga-cms/react @genga-cms/react-router @genga-cms/node @genga-cms/nuxt @genga-cms/sveltekit; do
+for name in @genga-cms/react @genga-cms/react-router @genga-cms/node @genga-cms/nuxt @genga-cms/sveltekit @genga-cms/astro; do
   npm trust github "$name" --file release-npm.yml \
     --repository sakuga-software/genga --environment npm --allow-publish
 done

@@ -1,0 +1,39 @@
+---
+/**
+ * Renders a list of blocks, in order. In a preview, the editor can select each block, and the
+ * page shows the draft after each autosave.
+ */
+interface Props {
+  blocks: readonly { _id: string; _type: string }[] | null | undefined;
+  registry: Readonly<Record<string, any>>;
+  /** True in a preview. */
+  preview?: boolean;
+  class?: string;
+}
+
+const { blocks, registry, preview = false, class: className } = Astro.props;
+---
+
+{
+  blocks?.length ? (
+    <div class={className}>
+      {blocks.map((block, index) => {
+        const Component = registry[block._type];
+        if (!Component && !preview) return null;
+        return (
+          <div
+            data-genga-block-type={block._type}
+            data-genga-block={preview ? index : undefined}
+            data-genga-block-id={preview ? block._id : undefined}
+          >
+            {Component ? (
+              <Component {...block} />
+            ) : (
+              <p data-genga-block-missing="">No component for the block “{block._type}”.</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  ) : null
+}
