@@ -760,6 +760,20 @@ export default function Post({ loaderData }: Route.ComponentProps) {
 }
 ```
 
+**As built (GNG-29).**
+
+- A route module cannot write `export const { loader, action } = gengaResourceRoute(genga)`: React
+  Router removes `loader` and `action` from the browser build, and it cannot remove a destructured
+  export (`Cannot remove destructured export "loader"`). The module keeps the result in a constant
+  and exports `loader` and `action` one by one.
+- `gengaResourceRoute` also takes a function that gives the instance, or null when the CMS is off,
+  with an `unavailable` answer (default 503). `loadPage` takes any source with `resolveRoute`: the
+  embedded `genga` or a remote source.
+- `@genga-cms/react` exports `Blocks`, as in this document and in `@genga-cms/next`, not the
+  `RenderBlocks` of `genga/client`, whose registry is the list of block definitions.
+  `usePreviewData` keeps the options of `genga/client` (`adminOrigin`, `onSaved`, `head`).
+- `@genga-cms/react` has no `'use client'` directive. `@genga-cms/next` keeps its own components.
+
 ### 7.6 Node, Express, Hono (`@genga-cms/node`)
 
 For a headless setup in your own process, or a site in Express or Hono.
@@ -786,6 +800,14 @@ app.listen(3000);
 
 The server image (`apps/server`) becomes a `node:http` server with `toNodeListener`, the static `/healthz` and
 `/readyz` routes, and its settings. It no longer needs React Router.
+
+**As built (GNG-29).** `toNodeListener` reads the body at the first read of Genga only, so a request
+that Genga does not answer keeps its body for `express.json()`. It uses `originalUrl` under an
+Express mount path, answers 400 to a header that a Fetch request cannot carry, and passes the socket
+address as `peerAddress`. The server image therefore no longer adds one to `trustedProxies`
+itself. `verifyWebhook` stays in `genga` and `genga/remote`, and the Hono line needs no helper. The
+image bundles its code into `dist/server.mjs` with tsdown and ships only `postgres`, `sharp` and the
+files of `genga` that it reads at run time.
 
 ## 8. Server-side rendering
 
@@ -943,6 +965,11 @@ deprecation of `genga.admin.*` and `genga/admin`, the migration guide `docs/migr
 compatibility test. `@genga-cms/react-router`, `@genga-cms/react`, `@genga-cms/node` and the server image without
 React Router move to GNG-29, with `loadPage`: until then, `published.loadForRoute` logs no deprecation warning.
 Step 2b is GNG-28.
+
+**Step 2a, rest (GNG-29).** `@genga-cms/react-router`, `@genga-cms/react` and `@genga-cms/node`,
+`examples/react-router` on these packages, the server image on `toNodeListener` without React
+Router, the deprecation warning of `published.loadForRoute`, and a compatibility test in a real
+build of React Router 7 and 8 (`pnpm test:pack`).
 
 Step 1 ships a first adapter without the admin rewrite. Steps 3 to 5 can start in remote mode after step 1, and add
 embedded mode after step 2a.

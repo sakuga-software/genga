@@ -166,8 +166,9 @@ Genga's own components fill the gaps:
 ## The headless server
 
 `apps/server` runs Genga as a standalone headless CMS, published as the Docker image
-`ghcr.io/sakuga-software/genga`. It is a small React Router app that imports `genga` like any
-consumer. Its root middleware calls `genga.handle` with the public API and MCP on: the admin app,
-its API, the media and the public API. Its routes add the health checks.
+`ghcr.io/sakuga-software/genga`. It is a small `node:http` server that imports `genga` like any
+consumer, without React Router. It answers the health checks and redirects `/` to the admin, then
+calls `genga.handle` through `toNodeListener` of `@genga-cms/node`, with the public API and MCP on:
+the admin app, its API, the media, the public API and MCP.
 The config is a JSON or `.mjs` file, with blocks as schemas only. See
 [headless server](./headless-server.md) and [public API](./api.md).

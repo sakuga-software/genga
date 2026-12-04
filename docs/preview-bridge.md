@@ -14,20 +14,20 @@ There are two setups:
 ## Same origin: in a site route
 
 ```tsx
-import { RenderBlocks, usePreviewData } from 'genga/client';
+import { Blocks, usePreviewData } from '@genga-cms/react';
+import { loadPage } from '@genga-cms/react-router';
 
-export async function loader({ request, params }: Route.LoaderArgs) {
-  const result = await genga.published.loadForRoute<PageData>(request, 'pages', params.slug);
-  // result.kind: 'document' | 'redirect' | 'not-found'. Always forward result.headers.
-}
+export const loader = ({ request, params }: Route.LoaderArgs) =>
+  loadPage<PageData>(genga, request, 'pages', params.slug);
+export const headers = ({ loaderHeaders, errorHeaders }: Route.HeadersArgs) => errorHeaders ?? loaderHeaders;
 
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { data } = usePreviewData(loaderData.doc, loaderData.preview);
-  return <RenderBlocks blocks={data.body} registry={gengaConfig.blocks} preview={loaderData.preview} />;
+  return <Blocks blocks={data.body} registry={blocks} preview={loaderData.preview} />;
 }
 ```
 
-`loadForRoute` reads the published version. With `?genga-preview=<id>`, it reads the draft
+`loadPage` (or `genga.resolveRoute` in another framework) reads the published version. With `?genga-preview=<id>`, it reads the draft
 only if:
 
 - the request has a session,

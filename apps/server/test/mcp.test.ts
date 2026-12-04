@@ -10,7 +10,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createGenga, type Genga } from 'genga/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseConfig } from '../app/.server/config-file';
+import { parseConfig } from '../src/config-file';
 import { TEST_URL } from './global-setup';
 
 const config = parseConfig({

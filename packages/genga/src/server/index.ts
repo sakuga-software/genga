@@ -284,7 +284,18 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     documents,
     media: { ...media, serve: deprecated('genga.media.serve', 'genga.handle(request)', media.serve) },
     users,
-    published,
+    published: {
+      ...published,
+      /**
+       * @deprecated Use `genga.resolveRoute(request, collection, slug)`, or `loadPage` of
+       * `@genga-cms/react-router`: they give the public shape. Leaves at 1.0.
+       */
+      loadForRoute: deprecated(
+        'genga.published.loadForRoute',
+        'genga.resolveRoute(request, collection, slug) or loadPage of @genga-cms/react-router',
+        published.loadForRoute,
+      ),
+    },
     tokens,
     /** The OAuth server of the MCP endpoint. Null when the `mcp` option is off or sets `oauth: false`. */
     oauth,

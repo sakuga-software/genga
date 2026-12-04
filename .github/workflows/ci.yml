@@ -201,7 +201,8 @@ jobs:
           node-version: 22
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter genga build
+      # The packages that the example imports: genga, @genga-cms/react and @genga-cms/react-router.
+      - run: pnpm --filter "genga-example-react-router^..." build
       - run: pnpm --filter genga-example-react-router exec playwright install --with-deps chromium
       - name: Run the admin tests against the example
         run: |

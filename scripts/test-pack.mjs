@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// Proves that the published shape of `genga` works: it packs the library, installs the
-// tarball into a copy of examples/react-router outside the workspace, builds the copy,
-// runs `genga-migrate`, starts the production server and checks a few pages. Then it packs
-// `@genga-cms/next` and builds a copy of examples/next with both tarballs.
+// Proves that the published shape of the packages works. It packs `genga`, `@genga-cms/react`
+// and `@genga-cms/react-router`, installs the tarballs into a copy of examples/react-router
+// outside the workspace, builds the copy, runs `genga-migrate`, starts the production server and
+// checks a few pages. With DATABASE_URL, it also builds the admin route modules of genga 0.3 next
+// to the new handler (scripts/fixtures/legacy-admin) and checks that both work on one database.
+// Then it checks the tarball of `@genga-cms/node` in a plain Node server, and builds a copy of
+// examples/next with the tarball of `@genga-cms/next`.
 //
 // Usage: DATABASE_URL=postgres://… node scripts/test-pack.mjs [--keep] [--react-router=7|8]
 // Without DATABASE_URL, the script checks the build and the pages of a site with the CMS off.
 // `--react-router=7` installs React Router 7 in the copy, at the range of the peer dependency of
 // `genga`. The default is the React Router 8 of the example.
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,13 +171,228 @@ function checkNextPackage(dir) {
   console.log('ok @genga-cms/next keeps its client boundary and a lockstep peer range');
 }
 
+/** Packs a workspace package into the work directory and returns the file name of its tarball. */
+function pack(name) {
+  run('pnpm', ['--filter', name, 'pack', '--pack-destination', work], root);
+  const prefix = name.replace('@', '').replace('/', '-');
+  const tarball = readdirSync(work).find((file) => new RegExp(`^${prefix}-\\d+\\.\\d+\\.\\d+.*\\.tgz$`).test(file));
+  if (!tarball) throw new Error(`pnpm pack wrote no tarball of ${name}.`);
+  return tarball;
+}
+
+/** Fails when a packed adapter leaves a workspace range: its peer `genga` must be `~<version>`. */
+function checkLockstepPeer(dir) {
+  const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  if (pkg.peerDependencies.genga !== `~${pkg.version}`) {
+    throw new Error(`${pkg.name} has the peer genga "${pkg.peerDependencies.genga}", not "~${pkg.version}".`);
+  }
+  console.log(`ok ${pkg.name} has a lockstep peer range`);
+}
+
+function startServer(cwd, serverPort) {
+  return spawn('npm', ['run', 'start'], {
+    cwd,
+    stdio: 'inherit',
+    detached: true,
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(serverPort),
+      SITE_URL: `http://localhost:${serverPort}`,
+    },
+  });
+}
+
+async function call(url, init = {}) {
+  const response = await fetch(url, { redirect: 'manual', ...init });
+  const body = await response.text();
+  return { status: response.status, headers: response.headers, body };
+}
+
+async function expectJson(url, init, expected) {
+  const { status, body } = await call(url, init);
+  if (status !== expected)
+    throw new Error(`${init.method ?? 'GET'} ${url}: status ${status}, expected ${expected}: ${body}`);
+  console.log(`ok ${status} ${init.method ?? 'GET'} ${url}`);
+  return body ? JSON.parse(body) : null;
+}
+
+/**
+ * The admin route modules of 0.3 and the handler of @genga-cms/react-router on one database, in
+ * a real build: a sign-in with the old login action gives a cookie that the admin API accepts,
+ * and `loadPage` answers a published post, a renamed slug and a missing post.
+ */
+async function checkLegacyAdmin(tarballs) {
+  const legacy = path.join(work, 'legacy');
+  copyExample('react-router', legacy, tarballs, (pkg) => {
+    if (reactRouterMajor !== '8') pinReactRouter(pkg, reactRouterMajor);
+  });
+  rmSync(path.join(legacy, 'app/routes/page.tsx'));
+  cpSync(path.join(root, 'scripts/fixtures/legacy-admin'), legacy, { recursive: true });
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], legacy);
+  run('npm', ['run', 'typecheck'], legacy);
+  run('npm', ['run', 'build'], legacy);
+
+  const suffix = Date.now().toString(36);
+  const email = `legacy-${suffix}@genga.test`;
+  const password = randomBytes(24).toString('base64url');
+  const sqlScript = (statement) =>
+    execFileSync('node', ['--input-type=module', '-e', statement], { cwd: legacy, stdio: 'inherit' });
+  const seed = [
+    "import postgres from 'postgres';",
+    "import { hashPassword } from 'genga/server';",
+    'const sql = postgres(process.env.DATABASE_URL, { max: 1 });',
+    `await sql\`INSERT INTO genga_users (email, name, role, password_hash) VALUES ('${email}', 'Legacy', 'admin', \${await hashPassword(${JSON.stringify(password)})})\`;`,
+    'await sql.end();',
+  ].join('\n');
+  sqlScript(seed);
+
+  const legacyPort = port + 1;
+  const base = `http://localhost:${legacyPort}`;
+  const child = startServer(legacy, legacyPort);
+  let cleanUp = async () => {};
+  try {
+    await waitFor(base);
+    const login = await expectStatus(`${base}/admin/login`, 200, 'name="password"');
+    if (login.includes('genga-admin-path'))
+      throw new Error('/admin/login is the admin app, not the route module of 0.3.');
+
+    const form = new URLSearchParams({ email, password, next: '/admin' });
+    const signIn = await call(`${base}/admin/login`, {
+      method: 'POST',
+      headers: { origin: base, 'content-type': 'application/x-www-form-urlencoded' },
+      body: form,
+    });
+    const cookie = signIn.headers.get('set-cookie')?.split(';')[0];
+    if (signIn.status !== 302 || !cookie)
+      throw new Error(`The login action answered ${signIn.status}, without a cookie.`);
+    console.log('ok 302 POST /admin/login (route module of 0.3) with a cookie');
+
+    const json = { cookie, origin: base, 'content-type': 'application/json' };
+    await expectJson(`${base}/admin/api/views/layout`, { headers: { cookie } }, 200);
+    const dashboard = await call(`${base}/admin`, { headers: { cookie } });
+    if (dashboard.status !== 200) throw new Error(`The dashboard of 0.3 answered ${dashboard.status}.`);
+    console.log('ok 200 /admin (route module of 0.3) with the cookie');
+
+    const data = {
+      title: 'Legacy post',
+      slug: `legacy-old-${suffix}`,
+      publishedDate: '2026-12-01',
+      tags: [],
+      body: [],
+    };
+    const created = await expectJson(
+      `${base}/admin/api/documents`,
+      {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ collection: 'posts', data }),
+      },
+      201,
+    );
+    const id = created.id ?? created.document?.id;
+    cleanUp = () => call(`${base}/admin/api/documents/${id}`, { method: 'DELETE', headers: { cookie, origin: base } });
+    const draftRev = (doc) => doc.draftRev ?? doc.document?.draftRev;
+    let current = await expectJson(`${base}/admin/api/documents/${id}`, { headers: { cookie } }, 200);
+    await expectJson(
+      `${base}/admin/api/documents/${id}/publish`,
+      {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ draftRev: draftRev(current) }),
+      },
+      200,
+    );
+    await expectStatus(`${base}/blog/legacy-old-${suffix}`, 200, 'Legacy post');
+    current = await expectJson(`${base}/admin/api/documents/${id}`, { headers: { cookie } }, 200);
+    const saved = await expectJson(
+      `${base}/admin/api/documents/${id}/draft`,
+      {
+        method: 'PUT',
+        headers: json,
+        body: JSON.stringify({ data: { ...data, slug: `legacy-new-${suffix}` }, draftRev: draftRev(current) }),
+      },
+      200,
+    );
+    await expectJson(
+      `${base}/admin/api/documents/${id}/publish`,
+      {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ draftRev: draftRev(saved) }),
+      },
+      200,
+    );
+    const moved = await call(`${base}/blog/legacy-old-${suffix}`);
+    if (moved.status !== 301 || moved.headers.get('location') !== `/blog/legacy-new-${suffix}`) {
+      throw new Error(
+        `/blog/legacy-old-${suffix} answered ${moved.status} to ${moved.headers.get('location')}, not a 301.`,
+      );
+    }
+    console.log('ok 301 from the old slug to the new slug (loadPage)');
+    const page = await call(`${base}/blog/legacy-new-${suffix}`);
+    if (page.status !== 200 || !page.headers.get('etag')) throw new Error('The renamed post has no ETag.');
+    console.log('ok 200 the renamed post with an ETag (loadPage)');
+    await expectStatus(`${base}/blog/legacy-missing`, 404);
+    console.log(
+      `\nThe route modules of 0.3 and @genga-cms/react-router work on one database with React Router ${reactRouterMajor}.`,
+    );
+  } finally {
+    // The check leaves no post and no account that can sign in.
+    await cleanUp().catch((error) => console.error('The post of the check was not deleted:', error));
+    await stopServer(child);
+    sqlScript(
+      [
+        "import postgres from 'postgres';",
+        'const sql = postgres(process.env.DATABASE_URL, { max: 1 });',
+        `await sql\`UPDATE genga_users SET disabled_at = now(), password_hash = NULL WHERE email = '${email}'\`;`,
+        `await sql\`DELETE FROM genga_sessions WHERE user_id IN (SELECT id FROM genga_users WHERE email = '${email}')\`;`,
+        'await sql.end();',
+      ].join('\n'),
+    );
+  }
+}
+
+/** Runs the packed `@genga-cms/node` in a plain Node server, outside the workspace. */
+function checkNodePackage(gengaTarball, nodeTarball) {
+  const dir = path.join(work, 'node');
+  mkdirSync(dir);
+  writeFileSync(
+    path.join(dir, 'package.json'),
+    `${JSON.stringify({ name: 'genga-node-check', private: true, type: 'module', dependencies: { genga: `file:../${gengaTarball}`, '@genga-cms/node': `file:../${nodeTarball}` } }, null, 2)}\n`,
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], dir);
+  checkLockstepPeer(path.join(dir, 'node_modules/@genga-cms/node'));
+  const script = [
+    "import http from 'node:http';",
+    "import { toNodeListener } from '@genga-cms/node';",
+    'const listener = toNodeListener({',
+    "  handle: async (request) => (new URL(request.url).pathname === '/admin' ? new Response(await request.text()) : null),",
+    "}, { fallback: (_req, res) => res.end('site') });",
+    'const server = http.createServer(listener);',
+    "await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));",
+    'const base = `http://127.0.0.1:${server.address().port}`;',
+    "const admin = await (await fetch(`${base}/admin`, { method: 'POST', body: 'body' })).text();",
+    'const site = await (await fetch(`${base}/blog`)).text();',
+    'server.close();',
+    "if (admin !== 'body' || site !== 'site') throw new Error(`admin: ${admin}, site: ${site}`);",
+  ].join('\n');
+  execFileSync('node', ['--input-type=module', '-e', script], { cwd: dir, stdio: 'inherit' });
+  console.log('ok the packed @genga-cms/node serves a Genga path and a site path');
+}
+
 let server;
 try {
-  run('pnpm', ['--filter', 'genga', 'pack', '--pack-destination', work], root);
-  const tarball = readdirSync(work).find((name) => /^genga-\d.*\.tgz$/.test(name));
-  if (!tarball) throw new Error('pnpm pack wrote no tarball.');
+  const tarball = pack('genga');
+  const reactTarball = pack('@genga-cms/react');
+  const reactRouterTarball = pack('@genga-cms/react-router');
+  const tarballs = {
+    genga: `file:../${tarball}`,
+    '@genga-cms/react': `file:../${reactTarball}`,
+    '@genga-cms/react-router': `file:../${reactRouterTarball}`,
+  };
 
-  copyExample('react-router', app, { genga: `file:../${tarball}` }, (pkg) => {
+  copyExample('react-router', app, tarballs, (pkg) => {
     if (reactRouterMajor !== '8') pinReactRouter(pkg, reactRouterMajor);
   });
 
@@ -181,6 +400,8 @@ try {
   for (const name of ['react-router', '@react-router/dev', '@react-router/serve']) {
     checkInstalledMajor(name, reactRouterMajor);
   }
+  checkLockstepPeer(path.join(app, 'node_modules/@genga-cms/react'));
+  checkLockstepPeer(path.join(app, 'node_modules/@genga-cms/react-router'));
   checkEdgeSafe(path.join(app, 'node_modules/genga/dist/remote.mjs'));
   checkAdminApp(path.join(app, 'node_modules/genga'));
   run('npm', ['run', 'typecheck'], app);
@@ -194,12 +415,7 @@ try {
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) run(path.join(app, 'node_modules/.bin/genga-migrate'), [], app);
 
-  server = spawn('npm', ['run', 'start'], {
-    cwd: app,
-    stdio: 'inherit',
-    detached: true,
-    env: { ...process.env, NODE_ENV: 'production', PORT: String(port), SITE_URL: `http://localhost:${port}` },
-  });
+  server = startServer(app, port);
   const base = `http://localhost:${port}`;
   await waitFor(base);
 
@@ -214,6 +430,7 @@ try {
     await expectStatus(`${base}/admin`, 200, 'id="genga-admin"');
     await expectStatus(`${base}/admin/_app/missing.js`, 404);
     await expectStatus(`${base}/admin/api/views/layout`, 401);
+    await expectStatus(`${base}/blog/missing`, 404);
   } else {
     if (!home.includes('The CMS is off')) throw new Error('The home page does not say that the CMS is off.');
     await expectStatus(`${base}/admin/login`, 503);
@@ -222,9 +439,10 @@ try {
   await stopServer(server);
   server = undefined;
 
-  run('pnpm', ['--filter', '@genga-cms/next', 'pack', '--pack-destination', work], root);
-  const nextTarball = readdirSync(work).find((name) => /^genga-cms-next-\d.*\.tgz$/.test(name));
-  if (!nextTarball) throw new Error('pnpm pack wrote no tarball of @genga-cms/next.');
+  if (databaseUrl) await checkLegacyAdmin(tarballs);
+  checkNodePackage(tarball, pack('@genga-cms/node'));
+
+  const nextTarball = pack('@genga-cms/next');
   const nextApp = path.join(work, 'next');
   copyExample('next', nextApp, { genga: `file:../${tarball}`, '@genga-cms/next': `file:../${nextTarball}` });
   run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], nextApp);

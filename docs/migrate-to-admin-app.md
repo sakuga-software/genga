@@ -16,13 +16,20 @@ Nothing breaks when you update `genga`:
   `createGenga` until you move: `genga.handle` then leaves the admin pages to your route modules.
 - `genga/admin.css` is still in the package, for the route modules.
 - The same-origin preview with the admin session does not change.
+- `genga.published.loadForRoute` still works and logs the same kind of warning. `loadPage` of
+  `@genga-cms/react-router` replaces it (step 6).
 
-A test of the package runs the old route modules in React Router next to the admin API, on one
-database (`packages/genga/test/legacy-routes.test.ts`).
+Two tests run the old route modules next to the new handler, on one database: a test of the
+package in React Router (`packages/genga/test/legacy-routes.test.ts`), and `pnpm test:pack`, which
+builds an app with the route modules of 0.3, `@genga-cms/react-router` and `loadPage` with React
+Router 7 and 8 (`scripts/fixtures/legacy-admin`).
 
 ## Steps
 
-1. **Replace the admin routes with one route.** Remove the admin route modules: `shell.tsx`,
+1. **Install the adapters.** `npm i @genga-cms/react-router @genga-cms/react`. They have the
+   version of `genga`.
+
+2. **Replace the admin routes with one route.** Remove the admin route modules: `shell.tsx`,
    `login.tsx`, `setup.tsx`, `app.tsx`, `dashboard.tsx`, `collection.tsx`, `document.tsx`,
    `media.tsx`, `users.tsx`, `tokens.tsx`, `oauth-authorize.tsx` and `api.ts`, and the routes of
    the media and MCP (`routes/media.ts`, `routes/mcp.ts`). One module replaces them all:
@@ -35,29 +42,54 @@ database (`packages/genga/test/legacy-routes.test.ts`).
 
    ```ts
    // app/routes/genga.ts
+   import { gengaResourceRoute } from '@genga-cms/react-router';
    import { genga } from '../.server/genga';
-   import type { Route } from './+types/genga';
 
-   export const loader = async ({ request }: Route.LoaderArgs) =>
-     (await genga.handle(request)) ?? new Response('Not found', { status: 404 });
-   export const action = loader;
+   const route = gengaResourceRoute(genga);
+   export const loader = route.loader;
+   export const action = route.action;
    ```
+
+   WARNING: do not write `export const { loader, action } = gengaResourceRoute(genga)`. React
+   Router cannot remove a destructured `loader` from the browser build, and the build fails.
 
    With a custom `adminPath`, for example `/cms`, use `route('/cms/*', …)`. With the `mcp` option,
    route `/mcp` and `/.well-known/*` to the same module.
 
-2. **Remove the admin code of the root layout.** The admin page is no longer a page of your app:
+3. **Remove the admin code of the root layout.** The admin page is no longer a page of your app:
    remove `data-genga-admin`, `className="dark"` and `data-theme` from `<html>` for the admin
    paths, and the link to `genga/admin.css`.
 
-3. **Check your CSP.** `genga.handle` sets a Content Security Policy on the admin pages. If your
+4. **Check your CSP.** `genga.handle` sets a Content Security Policy on the admin pages. If your
    app adds its own CSP to every response, exclude the admin path from it. The admin pages need no
    inline script and no inline style.
 
-4. **Remove the theme overrides of `genga/admin.css`.** The admin app ships its own stylesheet.
+5. **Remove the theme overrides of `genga/admin.css`.** The admin app ships its own stylesheet.
    An override of the `--genga-*` variables in your app no longer reaches the admin.
 
-5. **Remove `react-router` imports for Genga.** `genga/server` no longer imports `react-router`.
+6. **Load the pages with `loadPage`.** It replaces `published.loadForRoute` and the
+   `documentData` helper of the example: it returns the document with its cache headers, or throws
+   a 301 for a renamed slug, or a 404. The same-origin preview still uses the session: no new
+   secret.
+
+   ```ts
+   import { loadPage } from '@genga-cms/react-router';
+   export const loader = ({ request, params }: Route.LoaderArgs) =>
+     loadPage<PostData>(genga, request, 'posts', params.slug);
+   export const headers = ({ loaderHeaders, errorHeaders }: Route.HeadersArgs) => errorHeaders ?? loaderHeaders;
+   ```
+
+   `loadPage` gives the public shape: media URLs are absolute (they start with `siteUrl`), and
+   each rich text value also has its `html`. A component that compares a media URL with a path
+   must change.
+
+7. **Move the block components out of the config.** `defineBlock({ component })` still works
+   with `RenderBlocks` of `genga/client`. With `@genga-cms/react`, the config holds the fields and
+   `defineBlockComponents(gengaConfig, { hero: Hero })` gives the components to `<Blocks>`.
+   `usePreviewData` and `RichText` of `@genga-cms/react` have the same options as those of
+   `genga/client`.
+
+8. **Remove `react-router` imports for Genga.** `genga/server` no longer imports `react-router`.
    If your app used the `data()` errors of `genga.admin.*` in its own code, read the plain
    `Response` that Genga now throws: a 302 with `Location`, or a JSON body `{ message }` with a status.
 

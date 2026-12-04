@@ -8,13 +8,13 @@ export async function loader() {
   if (!genga) return { enabled: false, pages: [], posts: [] };
   await genga.ready();
   const [pages, posts] = await Promise.all([
-    genga.published.list<PageData>('pages'),
-    genga.published.list<PostData>('posts', { limit: 10 }),
+    genga.listDocuments<PageData>('pages', { limit: 100 }),
+    genga.listDocuments<PostData>('posts', { limit: 10 }),
   ]);
   return {
     enabled: true,
-    pages: pages.map(({ data }) => ({ slug: data.slug, title: data.title })),
-    posts: posts.map(({ data }) => ({ slug: data.slug, title: data.title, excerpt: data.excerpt })),
+    pages: pages.documents.map(({ data }) => ({ slug: data.slug, title: data.title })),
+    posts: posts.documents.map(({ data }) => ({ slug: data.slug, title: data.title, excerpt: data.excerpt })),
   };
 }
 

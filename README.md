@@ -124,15 +124,17 @@ Requirements: Node 22.12 or later (React Router 8 needs 22.22), React 19, React 
 or 8, Postgres 14 or later.
 
 ```sh
-npm i genga
+npm i genga @genga-cms/react-router @genga-cms/react
 ```
 
 > Genga accepts React Router 7.18 and React Router 8.5 or later.
 
-**1. Define a block and a collection.** A block is a component and its fields.
+**1. Define a block and a collection.** The config holds the fields of a block. The site gives
+its component.
 
 ```tsx
 // app/blocks/hero.tsx
+import type { BlockProps } from '@genga-cms/react';
 import { defineBlock, text, textarea } from 'genga';
 
 export const heroBlock = defineBlock({
@@ -142,13 +144,16 @@ export const heroBlock = defineBlock({
     title: text({ label: 'Title', required: true, maxLength: 120 }),
     text: textarea({ label: 'Text', rows: 2 }),
   },
-  component: ({ title, text: body }) => (
+});
+
+export function Hero({ title, text: body }: BlockProps<typeof heroBlock>) {
+  return (
     <section className="hero">
       <h2>{title}</h2>
       {body && <p>{body}</p>}
     </section>
-  ),
-});
+  );
+}
 ```
 
 ```ts
@@ -175,6 +180,10 @@ export const gengaConfig = defineConfig({
   },
   blocks: [heroBlock],
 });
+
+// app/blocks/index.ts
+import { defineBlockComponents } from '@genga-cms/react';
+export const blocks = defineBlockComponents(gengaConfig, { hero: Hero });
 ```
 
 **2. Create one instance per process.**
@@ -207,38 +216,37 @@ export default [
 
 ```ts
 // app/routes/genga.ts
+import { gengaResourceRoute } from '@genga-cms/react-router';
 import { genga } from '../.server/genga';
-import type { Route } from './+types/genga';
 
-export const loader = async ({ request }: Route.LoaderArgs) =>
-  (await genga.handle(request)) ?? new Response('Not found', { status: 404 });
-export const action = loader;
+const route = gengaResourceRoute(genga);
+// React Router removes `loader` and `action` from the browser build: do not destructure them.
+export const loader = route.loader;
+export const action = route.action;
 ```
 
 **4. Render a page, with live preview.**
 
 ```tsx
 // app/routes/page.tsx
-import { RenderBlocks, usePreviewData } from 'genga/client';
-import { data, redirect } from 'react-router';
+import { Blocks, usePreviewData } from '@genga-cms/react';
+import { loadPage } from '@genga-cms/react-router';
 import { genga } from '../.server/genga';
-import { gengaConfig, type PageData } from '../genga.config';
+import { blocks } from '../blocks';
+import type { PageData } from '../genga.config';
 import type { Route } from './+types/page';
 
-export async function loader({ request, params }: Route.LoaderArgs) {
-  await genga.ready();
-  const result = await genga.published.loadForRoute<PageData>(request, 'pages', params.slug);
-  if (result.kind === 'redirect') throw redirect(result.location, { status: 301, headers: result.headers });
-  if (result.kind === 'not-found') throw data(null, { status: 404, headers: result.headers });
-  return data({ doc: result.doc, preview: result.preview }, { headers: result.headers });
-}
+// The document, a 301 for a renamed slug, or a 404, with the cache headers.
+export const loader = ({ request, params }: Route.LoaderArgs) =>
+  loadPage<PageData>(genga, request, 'pages', params.slug);
+export const headers = ({ loaderHeaders, errorHeaders }: Route.HeadersArgs) => errorHeaders ?? loaderHeaders;
 
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { data: page } = usePreviewData(loaderData.doc, loaderData.preview);
   return (
     <article>
       <h1>{page.title}</h1>
-      <RenderBlocks blocks={page.body} registry={gengaConfig.blocks} preview={loaderData.preview} />
+      <Blocks blocks={page.body} registry={blocks} preview={loaderData.preview} />
     </article>
   );
 }
@@ -339,8 +347,15 @@ flowchart LR
 | `genga/client`  | `RenderBlocks`, `RichText`, `usePreviewData`, the preview bridge              |
 | `genga/preview` | `connectPreview` for any framework, no React                                  |
 
-The headless server in [`apps/server`](./apps/server) is a small React Router app that
-imports `genga` like any other app. Read [architecture](./docs/architecture.md) for the data
+| Package                   | Content                                                             |
+| ------------------------- | ------------------------------------------------------------------- |
+| `@genga-cms/react-router` | `gengaResourceRoute` for the Genga paths, `loadPage` for site pages |
+| `@genga-cms/react`        | `Blocks`, `defineBlockComponents`, `RichText`, `usePreviewData`     |
+| `@genga-cms/node`         | `toNodeListener` for `node:http` and Express                        |
+| `@genga-cms/next`         | Next.js App Router in remote mode                                   |
+
+The headless server in [`apps/server`](./apps/server) is a small `node:http` server with
+`@genga-cms/node`, without React Router. Read [architecture](./docs/architecture.md) for the data
 model, the cache and the operations.
 
 ## Public API

@@ -147,6 +147,9 @@ describe('genga.handle', () => {
     await genga.media.serve('nope');
     expect(warnings.filter((message) => message.includes('genga.api'))).toHaveLength(1);
     expect(warnings.filter((message) => message.includes('genga.media.serve'))).toHaveLength(1);
+    await genga.published.loadForRoute(at('/journal/a'), 'journal', 'a');
+    await genga.published.loadForRoute(at('/journal/b'), 'journal', 'b');
+    expect(warnings.filter((message) => message.includes('genga.published.loadForRoute'))).toHaveLength(1);
   });
 });
 

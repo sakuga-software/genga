@@ -1,5 +1,4 @@
-import { createGenga, type Genga, type RouteResult } from 'genga/server';
-import { data, redirect } from 'react-router';
+import { createGenga, type Genga } from 'genga/server';
 import { gengaConfig } from '../genga.config';
 
 const globalStore = globalThis as typeof globalThis & { __genga?: Genga | null };
@@ -37,11 +36,4 @@ export function getGenga(): Genga | null {
   // In dev, Vite reloads this module. The global keeps one database pool.
   if (globalStore.__genga === undefined) globalStore.__genga = start();
   return globalStore.__genga;
-}
-
-/** Turns a Genga route result into the loader answer: data, a 301, or a 404. */
-export function documentData<T>(result: RouteResult<T>) {
-  if (result.kind === 'redirect') throw redirect(result.location, { status: 301, headers: result.headers });
-  if (result.kind === 'not-found') throw data(null, { status: 404, statusText: 'Not Found', headers: result.headers });
-  return data({ doc: result.doc, preview: result.preview }, { headers: result.headers });
 }

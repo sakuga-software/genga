@@ -12,8 +12,9 @@ gives:
 The collections, fields and blocks come from a config file that you mount into the
 container. The blocks are schemas only: your site renders them.
 
-The source is [`apps/server`](../apps/server): a small React Router app that imports
-`genga` like any other app.
+The source is [`apps/server`](../apps/server): a small `node:http` server that imports
+`genga` like any other app, with `toNodeListener` of `@genga-cms/node`. The image has no React
+Router and no React.
 
 ## Quick start
 
@@ -271,4 +272,4 @@ GENGA_MEDIA_DIR=./data/media \
 pnpm --filter genga-server start
 ```
 
-`pnpm --filter genga-server dev` starts the same app with Vite.
+`pnpm --filter genga-server dev` builds the server again at each change and restarts it.
