@@ -1,0 +1,6 @@
+.nuxt/
+.output/
+.data/
+data/
+test-results/
+playwright-report/

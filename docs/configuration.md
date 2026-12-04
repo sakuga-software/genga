@@ -360,6 +360,9 @@ React Router: see [the admin app](#the-admin-app) below and `examples/react-rout
 for `node:http` and Express (`toNodeListener`), the `@genga-cms/react-router` package and the
 embedded mode of `@genga-cms/next` come in later releases.
 
+Nuxt: the `handlePaths` option of `@genga-cms/nuxt` (`['/admin', '/media']`). See
+`packages/nuxt/README.md` and `examples/nuxt`.
+
 ## The admin app
 
 The app mounts one route for each Genga path, and each route calls `genga.handle`:

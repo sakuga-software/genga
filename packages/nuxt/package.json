@@ -1,0 +1,73 @@
+{
+  "name": "@genga-cms/nuxt",
+  "version": "0.4.0",
+  "description": "Genga for Nuxt: a module with published content in useGengaPage, a read cache purged by signed webhooks, the live preview of Vue blocks, and the Genga admin on the site.",
+  "keywords": [
+    "cms",
+    "genga",
+    "headless",
+    "live-preview",
+    "nuxt",
+    "nuxt-module",
+    "vue"
+  ],
+  "homepage": "https://github.com/sakuga-software/genga/tree/main/packages/nuxt#readme",
+  "bugs": {
+    "url": "https://github.com/sakuga-software/genga/issues"
+  },
+  "license": "MIT",
+  "author": "Sakuga Software",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sakuga-software/genga.git",
+    "directory": "packages/nuxt"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/module.d.mts",
+      "default": "./dist/module.mjs"
+    },
+    "./remote": {
+      "types": "./dist/remote.d.mts",
+      "default": "./dist/remote.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@nuxt/kit": "^4.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "genga": "workspace:*",
+    "h3": "^1.15.11",
+    "nitropack": "^2.14.0",
+    "nuxt": "^4.7.1",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47"
+  },
+  "peerDependencies": {
+    "genga": "workspace:~",
+    "nuxt": "^4.7.0",
+    "vue": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
