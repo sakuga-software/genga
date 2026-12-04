@@ -74,6 +74,19 @@ describe('the webhook receiver', () => {
     expect(onEvent).toHaveBeenCalledOnce();
   });
 
+  it('fails a concurrent delivery when the first onEvent fails', async () => {
+    const receive = createWebhookReceiver();
+    const onEvent = vi.fn(
+      () => new Promise<void>((_resolve, reject) => setTimeout(() => reject(new Error('cdn')), 10)),
+    );
+    const results = await Promise.allSettled([
+      receive(await delivery(), SECRET, null, onEvent),
+      receive(await delivery(), SECRET, null, onEvent),
+    ]);
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+    expect(onEvent).toHaveBeenCalledOnce();
+  });
+
   it('answers 401 for a bad signature, and purges nothing', async () => {
     const cache = cacheWithPost();
     const request = await delivery();
