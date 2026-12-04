@@ -8,6 +8,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     client: 'src/client/index.ts',
+    config: 'src/config.ts',
   },
   format: 'esm',
   platform: 'neutral',

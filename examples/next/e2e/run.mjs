@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Runs the Next.js example against a Genga server (remote mode), then the Playwright tests.
-// It empties the database, migrates it, starts the built server image app (apps/server) and
-// the built example, and gives the tests a one-time setup link for the first admin.
-// The admin is on `localhost` and the site on `127.0.0.1`: two sites, as a CMS on another domain.
+// Runs the Next.js example, then the Playwright tests, in one of two modes (E2E_MODE):
+// - `remote` (default): the site reads a Genga server. The run starts the built server image app
+//   (apps/server). The admin is on `localhost` and the site on `127.0.0.1`: two sites, as a CMS
+//   on another domain.
+// - `embedded`: Genga runs inside the Next.js server. The admin is on the origin of the site.
+// It empties the database, migrates it, starts the built example, and gives the tests a one-time
+// setup link for the first admin.
 // The site is behind a local HTTPS proxy with a certificate of the run: WebKit on Linux keeps no
 // `Secure` cookie on plain HTTP, and the preview cookies are `Secure` in production.
 //
-// Usage: pnpm build && E2E_DATABASE_URL=postgres://…/genga_e2e node examples/next/e2e/run.mjs
+// Usage: pnpm build && E2E_DATABASE_URL=postgres://…/genga_e2e [E2E_MODE=embedded] node examples/next/e2e/run.mjs
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -34,12 +37,18 @@ if (!/_(e2e|test)$/.test(databaseName)) {
   process.exit(1);
 }
 
+const mode = process.env.E2E_MODE ?? 'remote';
+if (mode !== 'remote' && mode !== 'embedded') {
+  console.error(`E2E_MODE is remote or embedded, not "${mode}".`);
+  process.exit(1);
+}
 const gengaPort = Number(process.env.E2E_GENGA_PORT ?? 3910);
 const sitePort = Number(process.env.E2E_SITE_PORT ?? 3911);
 const httpsPort = Number(process.env.E2E_SITE_HTTPS_PORT ?? 3912);
-const gengaUrl = `http://localhost:${gengaPort}`;
 /** The site for the browser and the Genga server. */
 const siteUrl = `https://127.0.0.1:${httpsPort}`;
+/** The Genga admin: its own server in remote mode, the site in embedded mode. */
+const gengaUrl = mode === 'remote' ? `http://localhost:${gengaPort}` : siteUrl;
 /** The site without the proxy, for the webhook. */
 const siteDirect = `http://127.0.0.1:${sitePort}`;
 const webhookSecret = `whsec_${randomBytes(32).toString('base64')}`;
@@ -166,6 +175,45 @@ let proxy;
 try {
   await resetDatabase();
   stage = 'the start of the servers';
+  if (mode === 'remote') startGengaServer();
+  else startEmbeddedSite();
+  proxy = startHttpsProxy(mediaDir);
+  stage = 'the readiness of the Genga server and the site';
+  await Promise.all([mode === 'remote' ? waitFor(`${gengaUrl}/readyz`) : null, waitFor(`${siteDirect}/`)]);
+  stage = 'the setup link';
+  const setupUrl = await inviteAdmin();
+  stage = 'Playwright';
+  // The WebKit test checks a frame on another site: embedded mode has none.
+  const projects = mode === 'embedded' ? ['--project=chromium'] : [];
+  const args = ['exec', 'playwright', 'test', ...projects, ...process.argv.slice(2)];
+  const playwright = spawn('pnpm', args, {
+    cwd: example,
+    stdio: 'inherit',
+    env: { ...process.env, E2E_MODE: mode, E2E_GENGA_URL: gengaUrl, E2E_SITE_URL: siteUrl, E2E_SETUP_URL: setupUrl },
+  });
+  status = await new Promise((resolve) => {
+    playwright.on('exit', (code) => resolve(code ?? 1));
+    playwright.on('error', (error) => {
+      console.error('[e2e] Playwright did not start:', error);
+      resolve(1);
+    });
+  });
+} catch (error) {
+  console.error(`[e2e] The run failed at ${stage}:`, error);
+} finally {
+  proxy?.close();
+  for (const child of children) {
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // The server already stopped.
+    }
+  }
+  rmSync(mediaDir, { recursive: true, force: true });
+}
+process.exit(status);
+
+function startGengaServer() {
   start('genga', 'node', [path.join(root, 'apps/server/dist/server.mjs')], path.join(root, 'apps/server'), {
     NODE_ENV: 'production',
     PORT: String(gengaPort),
@@ -189,36 +237,15 @@ try {
     GENGA_SITE_URL: siteUrl,
     GENGA_WEBHOOK_SECRET: webhookSecret,
   });
-  proxy = startHttpsProxy(mediaDir);
-  stage = 'the readiness of the Genga server and the site';
-  await Promise.all([waitFor(`${gengaUrl}/readyz`), waitFor(`${siteDirect}/`)]);
-  stage = 'the setup link';
-  const setupUrl = await inviteAdmin();
-  stage = 'Playwright';
-  const args = ['exec', 'playwright', 'test', ...process.argv.slice(2)];
-  const playwright = spawn('pnpm', args, {
-    cwd: example,
-    stdio: 'inherit',
-    env: { ...process.env, E2E_GENGA_URL: gengaUrl, E2E_SITE_URL: siteUrl, E2E_SETUP_URL: setupUrl },
-  });
-  status = await new Promise((resolve) => {
-    playwright.on('exit', (code) => resolve(code ?? 1));
-    playwright.on('error', (error) => {
-      console.error('[e2e] Playwright did not start:', error);
-      resolve(1);
-    });
-  });
-} catch (error) {
-  console.error(`[e2e] The run failed at ${stage}:`, error);
-} finally {
-  proxy?.close();
-  for (const child of children) {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      // The server already stopped.
-    }
-  }
-  rmSync(mediaDir, { recursive: true, force: true });
 }
-process.exit(status);
+
+function startEmbeddedSite() {
+  start('site', path.join(example, 'node_modules/.bin/next'), ['start', '--port', String(sitePort)], example, {
+    NODE_ENV: 'production',
+    DATABASE_URL: databaseUrl,
+    GENGA_SITE_URL: siteUrl,
+    GENGA_MEDIA_DIR: mediaDir,
+    GENGA_TRUSTED_PROXIES: '1',
+    GENGA_ADMIN_LOCALE: 'fr',
+  });
+}
