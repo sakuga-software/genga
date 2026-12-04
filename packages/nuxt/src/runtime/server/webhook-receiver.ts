@@ -37,10 +37,16 @@ export function createWebhookReceiver(handled = new Set<string>()) {
     }
     // Delivery is at least once: a retry of a handled event changes nothing.
     if (handled.has(event.id)) return 204;
-    cache?.purge(event.tags);
-    await onEvent?.(event);
+    // The id goes in before the `await`: a concurrent retry of the same event changes nothing.
     handled.add(event.id);
     if (handled.size > REMEMBERED_IDS) handled.delete(handled.values().next().value as string);
+    cache?.purge(event.tags);
+    try {
+      await onEvent?.(event);
+    } catch (error) {
+      handled.delete(event.id);
+      throw error;
+    }
     return 204;
   };
 }

@@ -47,7 +47,7 @@ export default defineEventHandler(async (event): Promise<GengaPagePayload> => {
       }
     : null;
   if (!slug || !SLUG_PATTERN.test(slug)) {
-    setResponseHeaders(event, { 'Cache-Control': 'no-store' });
+    setResponseHeaders(event, { 'Cache-Control': 'private, no-store' });
     return { kind: 'not-found', headers: {} };
   }
   let result: GengaRouteResult;
@@ -62,6 +62,8 @@ export default defineEventHandler(async (event): Promise<GengaPagePayload> => {
     result = await source.resolveRoute(preview ?? { documentId: '' }, collection, slug);
   }
   const headers = Object.fromEntries(result.headers);
+  // A URL with a preview id is never shared, whatever the answer.
+  if (preview) Object.assign(headers, { 'Cache-Control': 'private, no-store', Vary: 'Cookie' });
   setResponseHeaders(event, { ...headers, 'X-Genga-Cache': hit ? 'HIT' : 'MISS' });
   if (result.kind === 'redirect') return { kind: 'redirect', location: result.location, headers };
   if (result.kind === 'not-found') return { kind: 'not-found', headers };

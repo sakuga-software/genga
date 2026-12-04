@@ -57,6 +57,17 @@ describe('cachedSource', () => {
     expect(listDocuments).toHaveBeenCalledTimes(2);
   });
 
+  it('drops a read that is still loading when a purge removes its tags', async () => {
+    const { source, resolveRoute } = fakeSource();
+    const cache = createTagCache();
+    const cached = cachedSource(source, cache);
+    const loading = cached.resolveRoute({ documentId: '' }, 'posts', 'hello');
+    cache.purge(['genga:d:posts:hello']);
+    await loading;
+    await cached.resolveRoute({ documentId: '' }, 'posts', 'hello');
+    expect(resolveRoute).toHaveBeenCalledTimes(2);
+  });
+
   it('never caches a preview', async () => {
     const { source, resolveRoute } = fakeSource();
     const cached = cachedSource(source, createTagCache());
