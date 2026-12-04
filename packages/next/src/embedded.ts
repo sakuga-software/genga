@@ -50,7 +50,7 @@ export function gengaInstance<T extends object | null>(create: () => T, name = '
   const key = Symbol.for(`@genga-cms/next.instance.${name}`);
   const store = globalThis as typeof globalThis & Record<symbol, T | undefined>;
   return () => {
-    if (store[key] === undefined) store[key] = create();
+    if (!(key in store)) store[key] = create();
     return store[key] as T;
   };
 }
@@ -63,7 +63,14 @@ function listenToPublishes(genga: EmbeddedGenga) {
   if (flagged[LISTENING]) return;
   flagged[LISTENING] = true;
   genga.events.on('*', (event: GengaEvent) => {
-    for (const tag of event.tags) revalidateTag(tag, { expire: 0 });
+    for (const tag of event.tags) {
+      try {
+        revalidateTag(tag, { expire: 0 });
+      } catch (error) {
+        // A scheduled publish runs outside a request, where Next.js refuses `revalidateTag`.
+        console.error(`[genga] The cache tag ${tag} was not expired. It expires after maxAge.`, error);
+      }
+    }
   });
 }
 
