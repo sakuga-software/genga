@@ -49,6 +49,16 @@ describe('loadPage', () => {
     expect(resolveRoute).not.toHaveBeenCalled();
   });
 
+  it('reads the published document in remote mode with a cookie of embedded mode (no token)', async () => {
+    nextState.draftMode = true;
+    nextState.cookies.set('genga-preview', { value: DOC_ID, options: {} });
+    const { source, resolveRoute } = fakeSource();
+    const page = await loadPage(source, 'posts', 'hello');
+    expect(page.kind === 'document' && page.preview).toBe(false);
+    expect(resolveRoute).toHaveBeenCalledTimes(1);
+    expect(resolveRoute.mock.calls[0][0]).toEqual({ documentId: '' });
+  });
+
   it('ignores a cookie that is not a preview cookie', async () => {
     nextState.draftMode = true;
     nextState.cookies.set('genga-preview', { value: 'not a cookie', options: {} });

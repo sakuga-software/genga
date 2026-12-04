@@ -17,12 +17,12 @@ async function load<T = Record<string, unknown>>(
     return { kind: 'not-found', cache: { tags: source.tagsFor(collection, slug) }, headers: new Headers() };
   }
   const preview = await readPreviewCookie();
-  if (preview) {
-    // Embedded mode: the admin session of the request is the credential. Remote mode: the token.
-    const input: PreviewInput =
-      source.mode === 'embedded'
-        ? { documentId: preview.documentId, cookie: (await headers()).get('cookie') }
-        : { documentId: preview.documentId, token: preview.token };
+  const embedded = source.mode === 'embedded';
+  // Embedded mode: the admin session of the request is the credential. Remote mode: the token.
+  if (preview && (embedded || preview.token)) {
+    const input: PreviewInput = embedded
+      ? { documentId: preview.documentId, cookie: (await headers()).get('cookie') }
+      : { documentId: preview.documentId, token: preview.token };
     const result = await source.resolveRoute<T>(input, collection, slug);
     if (result.kind === 'document') return result;
   }
