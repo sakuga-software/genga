@@ -135,6 +135,18 @@ describe('createEmbeddedSource', () => {
     expect(nextState.cached.at(-1)?.tags).toEqual(['genga', 'genga:c:posts']);
   });
 
+  it('stores no missing document: a random slug leaves no cache entry', async () => {
+    const { genga } = fakeGenga();
+    const source = createEmbeddedSource(genga);
+    const missing = await source.resolveRoute({ documentId: '' }, 'posts', 'random-slug');
+    expect(missing.kind).toBe('not-found');
+    (genga.getDocument as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    expect(await source.getDocument('posts', 'random-slug')).toBeNull();
+    expect(nextState.cached).toHaveLength(0);
+    await source.getDocument('posts', 'hello');
+    expect(nextState.cached).toHaveLength(1);
+  });
+
   it('never caches a preview read', async () => {
     const { genga } = fakeGenga();
     const source = createEmbeddedSource(genga);
