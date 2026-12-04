@@ -527,6 +527,25 @@ and `draftMode()`, `revalidateTag(tag, profile)`, and `proxy.ts` in place of `mi
 - A renamed slug answers `308` (`permanentRedirect`), not `301`.
 - The peer range is `next >=16.4.0 <17`: CI tests 16.4 only.
 
+**Embedded mode, as built (GNG-28):**
+
+- `withGenga` comes from its own entry, `@genga-cms/next/config`: `next.config.ts` must not load the
+  server code of the adapter.
+- `gengaInstance(create)` keeps the instance on `globalThis` and creates it at the first call, so
+  `next build` needs no database. `gengaRoute` and `createEmbeddedSource` take the instance or this
+  function.
+- In-process reads leave no tag on a page. `createEmbeddedSource` keeps each published read in the
+  Data Cache with `unstable_cache` and the Genga tags, so the `revalidateTag` of a publish reaches
+  the static pages. The site does not need `cacheComponents`.
+- The preview entry route needs `path` (or `fallbackPath`) in embedded mode: without a token, the
+  draft is read by the page, with the session. It answers 401 without a session, and 405 to a token
+  renewal.
+- A scheduled publish runs on a timer, outside a request, where Next.js refuses `revalidateTag`:
+  its pages change after `maxAge` (one hour).
+- `instrumentation.ts` imports the module of the instance: Next.js keeps it apart from the route
+  bundles, and `globalThis` keeps one instance. CI runs the e2e tests of `examples/next` in both
+  modes.
+
 ```ts
 // genga.ts: createGenga(config, …) behind `import 'server-only'`, one instance on globalThis
 

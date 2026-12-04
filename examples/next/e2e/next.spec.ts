@@ -3,6 +3,8 @@ import { expect, test, type APIRequestContext, type BrowserContext, type Page } 
 const GENGA = process.env.E2E_GENGA_URL ?? 'http://localhost:3910';
 const SITE = process.env.E2E_SITE_URL ?? 'https://127.0.0.1:3912';
 const SETUP_URL = process.env.E2E_SETUP_URL ?? '';
+/** Embedded mode: Genga runs in the Next.js server, and the admin is on the origin of the site. */
+const EMBEDDED = process.env.E2E_MODE === 'embedded';
 const PASSWORD = 'a-long-e2e-password';
 
 /** A PNG of 1 × 1 pixel. */
@@ -157,7 +159,26 @@ test('a visitor still sees the published post', async ({ request }) => {
   expect(page.html).not.toContain('Typed in the editor');
 });
 
+test('the preview entry route checks the admin session (embedded mode)', async ({ request }) => {
+  test.skip(!EMBEDDED, 'Remote mode checks a token.');
+  const { preview } = await call('GET', `/documents/${postId}/preview`);
+  expect(preview.url).toMatch(/^\/api\/genga\/preview\?/);
+  expect(preview.url).not.toContain('genga-token');
+
+  const anonymous = await request.get(`${SITE}${preview.url}`, { maxRedirects: 0 });
+  expect(anonymous.status()).toBe(401);
+  expect(anonymous.headers()['cache-control']).toBe('private, no-store');
+
+  const entry = await api.get(`${SITE}${preview.url}`, { maxRedirects: 0 });
+  expect(entry.status()).toBe(307);
+  expect(entry.headers()['location']).toBe(`/blog/${SLUG}`);
+  const cookies = entry.headersArray().filter((header) => header.name.toLowerCase() === 'set-cookie');
+  // The cookie holds the id of the document only: the admin session is the credential.
+  expect(cookies.map((cookie) => cookie.value).join('\n')).toContain(`genga-preview=${postId};`);
+});
+
 test('the preview entry route checks the token', async ({ request }) => {
+  test.skip(EMBEDDED, 'Embedded mode checks the admin session.');
   const bad = await request.get(`${SITE}/api/genga/preview?genga-preview=${postId}&genga-token=bad.token`, {
     timeout: 10_000,
     maxRedirects: 0,
@@ -176,6 +197,7 @@ test('the preview entry route checks the token', async ({ request }) => {
 });
 
 test('the editor renews the token through the bridge, also on a page without the draft', async () => {
+  test.skip(EMBEDDED, 'Embedded mode has no token.');
   const frameElement = admin.locator('iframe[title="Aperçu de la page sur le site"]');
   const frame = admin.frames().find((candidate) => candidate.url().startsWith(SITE));
   expect(frame, 'the preview frame is open').toBeTruthy();
@@ -204,6 +226,7 @@ test('the editor renews the token through the bridge, also on a page without the
 });
 
 test('the entry route refuses a renewal with a bad token', async () => {
+  test.skip(EMBEDDED, 'Embedded mode has no token.');
   const frame = admin.frames().find((candidate) => candidate.url().startsWith(SITE));
   const status = await frame!.evaluate(
     (documentId) =>

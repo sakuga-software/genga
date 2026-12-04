@@ -1,17 +1,50 @@
 # @genga-cms/next
 
-[Genga](https://github.com/sakuga-software/genga) for the Next.js App Router, in remote mode: the
-site reads a Genga server over its public API. Published pages stay static and change at each
-publish. Editors see the live preview of the real page in the Genga admin.
+[Genga](https://github.com/sakuga-software/genga) for the Next.js App Router, in two modes:
+
+- **Embedded**: Genga runs inside the Next.js server, with the admin under `/admin` of the site.
+  One long-running Node process and one Postgres database.
+- **Remote**: the site reads a Genga server over its public API. Use it on serverless hosts, on
+  more than one instance of the site, or for a static site.
+
+Published pages stay static and change at each publish. Editors see the live preview of the real
+page in the Genga admin.
 
 | Package           | Next.js      | React   | Node      | Runtime of the routes |
 | ----------------- | ------------ | ------- | --------- | --------------------- |
 | `@genga-cms/next` | `>=16.4 <17` | `^19.0` | `>=22.12` | Node.js               |
 
-The version of `@genga-cms/next` is the version of `genga`. Embedded mode (Genga inside the Next.js
-server) comes in a later release.
+The version of `@genga-cms/next` is the version of `genga`.
 
-## Set up
+## Set up: embedded mode
+
+```tsx
+// next.config.ts: genga and postgres stay in node_modules
+import { withGenga } from '@genga-cms/next/config';
+export default withGenga({});
+
+// lib/genga.ts: one instance per process, created at the first request
+import 'server-only';
+import { createEmbeddedSource, gengaInstance } from '@genga-cms/next';
+import { createGenga } from 'genga/server';
+export const embeddedGenga = gengaInstance(() =>
+  createGenga(config, { databaseUrl: process.env.DATABASE_URL!, siteUrl: 'https://www.example.com' }),
+);
+export const genga = createEmbeddedSource(embeddedGenga);
+
+// app/admin/[[...path]]/route.ts and app/media/[...key]/route.ts (and app/mcp/route.ts with the mcp option)
+export const { GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS } = gengaRoute(embeddedGenga);
+
+// instrumentation.ts: the migrations run at start
+export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') await (await import('./lib/genga')).embeddedGenga().ready();
+}
+```
+
+The preview route, the layout and the pages are the same as in remote mode, without the webhook
+route. Set `previewUrl` of each collection to `https://www.example.com/api/genga/preview?path={path}`.
+
+## Set up: remote mode
 
 ```tsx
 // lib/genga.ts
@@ -43,7 +76,22 @@ server, set `previewUrl` of each collection to `https://www.example.com/api/geng
 `GENGA_PREVIEW_ORIGINS` to the site origin, and `GENGA_WEBHOOKS` to
 `[{"url":"https://www.example.com/api/genga/webhook","secret":"whsec_…"}]`.
 
-## How it works
+## How it works in embedded mode
+
+- **Reads.** `createEmbeddedSource` reads in process, and keeps published reads in the Data Cache
+  of Next.js (`unstable_cache`) with the Genga cache tags, for one hour at most (`maxAge`).
+- **Publish.** `gengaRoute` and `createEmbeddedSource` add one listener per instance to the publish events. A publish runs
+  in a request of the admin, and the listener calls `revalidateTag(tag, { expire: 0 })` for each
+  tag of the event. A scheduled publish runs outside a request: its pages change after `maxAge`.
+- **Preview.** The admin opens the entry route on the same origin, without a token. The route
+  checks the admin session, turns Draft Mode on, and keeps only the document id in the
+  `genga-preview` cookie. `loadPage` checks the session again at each request.
+- **Admin.** The routes serve the prebuilt admin app and its own CSP. If `proxy.ts` sets a CSP,
+  its `matcher` must exclude `/admin` and `/media`.
+- **Hosting.** One long-running Node process (`next start`, a container). Serverless hosts and
+  more than one instance need remote mode.
+
+## How it works in remote mode
 
 - **Reads.** `loadPage` reads Draft Mode first, and the cookies only in Draft Mode, so public
   pages stay static. Published reads go to the Data Cache with the Genga cache tags, for one

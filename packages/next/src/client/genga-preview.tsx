@@ -6,8 +6,8 @@ import { setDraft } from './store';
 export type GengaPreviewProps = {
   /** The id of the document in preview: `page.doc.id`. */
   documentId: string;
-  /** The origin of the Genga admin: `source.adminOrigin`. */
-  adminOrigin: string;
+  /** The origin of the Genga admin: `source.adminOrigin`. Null: the origin of the page (embedded mode). */
+  adminOrigin: string | null;
   /** The path of the preview entry route. Default: `/api/genga/preview`. */
   endpoint?: string;
 };
@@ -27,7 +27,7 @@ export function GengaPreview({ documentId, adminOrigin, endpoint = '/api/genga/p
     () =>
       connectBridge({
         documentId,
-        adminOrigin,
+        adminOrigin: adminOrigin ?? window.location.origin,
         onDraft: (data) => setDraft(documentId, data),
         onSaved: () => startTransition(() => router.refresh()),
         onToken: (token) => {
