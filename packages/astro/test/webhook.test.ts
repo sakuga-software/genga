@@ -57,6 +57,19 @@ describe('webhookEndpoint', () => {
     expect(cache.invalidate).toHaveBeenCalledOnce();
   });
 
+  it('fails a concurrent delivery when the first onEvent fails', async () => {
+    const onEvent = vi.fn(
+      () => new Promise<void>((_resolve, reject) => setTimeout(() => reject(new Error('cdn')), 10)),
+    );
+    const POST = webhookEndpoint({ secret: SECRET, onEvent });
+    const results = await Promise.allSettled([
+      POST({ request: await delivery(), cache: fakeCache() }),
+      POST({ request: await delivery(), cache: fakeCache() }),
+    ]);
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+    expect(onEvent).toHaveBeenCalledOnce();
+  });
+
   it('handles the event again after a failed onEvent', async () => {
     const onEvent = vi.fn().mockRejectedValueOnce(new Error('cdn'));
     const POST = webhookEndpoint({ secret: SECRET, onEvent });

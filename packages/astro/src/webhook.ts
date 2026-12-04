@@ -20,9 +20,12 @@ export type WebhookEndpointOptions = {
  */
 export function webhookEndpoint(options: WebhookEndpointOptions = {}) {
   const handled = new Set<string>();
+  const running = new Map<string, Promise<void>>();
 
-  function remember(id: string) {
-    handled.add(id);
+  async function handle(event: GengaEvent, cache: APIContext['cache']) {
+    if (cache.enabled && event.tags.length) await cache.invalidate({ tags: event.tags });
+    await options.onEvent?.(event);
+    handled.add(event.id);
     if (handled.size > REMEMBERED_IDS) handled.delete(handled.values().next().value as string);
   }
 
@@ -46,16 +49,15 @@ export function webhookEndpoint(options: WebhookEndpointOptions = {}) {
       }
       throw error;
     }
-    // Delivery is at least once. The id goes in before the first `await`, so a retry changes nothing, also a concurrent one.
+    // Delivery is at least once: a retry of a handled event changes nothing. A concurrent retry
+    // waits for the first delivery and gets its result, so a failed `onEvent` fails both.
     if (handled.has(event.id)) return new Response(null, { status: 204 });
-    remember(event.id);
-    try {
-      if (cache.enabled && event.tags.length) await cache.invalidate({ tags: event.tags });
-      await options.onEvent?.(event);
-    } catch (error) {
-      handled.delete(event.id);
-      throw error;
+    let work = running.get(event.id);
+    if (!work) {
+      work = handle(event, cache).finally(() => running.delete(event.id));
+      running.set(event.id, work);
     }
+    await work;
     return new Response(null, { status: 204 });
   };
 }
