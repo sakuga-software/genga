@@ -35,8 +35,14 @@ export function gengaHandle(source: GengaSource, options: GengaHandleOptions = {
   return async ({ event, resolve }) => {
     if (webhookPath && event.url.pathname === webhookPath && event.request.method === 'POST') {
       const secret = options.webhookSecret ?? process.env.GENGA_WEBHOOK_SECRET;
-      const status = await receive(event.request, secret, isCachedSource(source) ? source : null, onEvent);
-      return new Response(null, { status });
+      try {
+        const status = await receive(event.request, secret, isCachedSource(source) ? source : null, onEvent);
+        return new Response(null, { status });
+      } catch (error) {
+        // The Genga server sends the event again after a 500.
+        console.error('[genga] The publish webhook failed.', error);
+        return new Response(null, { status: 500 });
+      }
     }
     if (isEmbedded(source)) {
       const response = await source.handle(event.request, { peerAddress: event.getClientAddress() });

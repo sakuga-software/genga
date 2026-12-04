@@ -49,6 +49,30 @@ describe('gengaHandle', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('answers 500 when onEvent fails, so the Genga server sends the event again', async () => {
+    const body = JSON.stringify(event);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const request = new Request('https://www.example.com/api/genga/webhook', {
+      method: 'POST',
+      headers: {
+        'webhook-id': event.id,
+        'webhook-timestamp': String(timestamp),
+        'webhook-signature': await signWebhook(SECRET, event.id, timestamp, body),
+      },
+      body,
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const handle = gengaHandle({ purge: vi.fn() } as unknown as GengaSource, {
+      webhookSecret: SECRET,
+      onEvent: () => Promise.reject(new Error('cdn')),
+    });
+    const resolve = vi.fn();
+    const response = await handle({ event: requestEvent(request), resolve } as never);
+    expect(response.status).toBe(500);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('answers 401 for a bad signature', async () => {
     const purge = vi.fn();
     const request = new Request('https://www.example.com/api/genga/webhook', {
