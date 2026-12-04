@@ -141,6 +141,7 @@ export function toNodeListener(genga: GengaHandlerSource, options: ToNodeListene
     try {
       response = await genga.handle(request, { peerAddress: req.socket.remoteAddress });
     } catch (error) {
+      res.off('close', abortOnClose);
       if (next) return next(error);
       console.error('[genga] The request failed:', error);
       plain(res, 500, 'Internal error.');
