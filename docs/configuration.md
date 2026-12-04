@@ -387,6 +387,11 @@ export const action = loader;
   under `<adminPath>/_app/`. There is no inline script. The admin path stays a runtime option: the
   router of the app reads it from the meta tag, and the bundle loads its chunks from the URL of its
   entry script.
+- **Theme.** The admin follows the color scheme of the system (`prefers-color-scheme`). A person
+  can choose System, Light or Dark at the bottom of the sidebar. The choice is kept in the
+  `genga-admin-theme` cookie (`light` or `dark`, path `<adminPath>`), and the shell sets
+  `class` and `data-theme` on `<html>` from it, so the page shows in that theme at once. The
+  live preview keeps the color scheme of the system: the site shows as a visitor sees it.
 - **Frames.** No site can frame the admin (`frame-ancestors 'none'`).
 - **Pages.** Login, setup, invitation links, the OAuth consent page (`<adminPath>/oauth/authorize`)
   and the screens of the admin are routes of the app. The forms post to the admin API with `fetch`.

@@ -21,6 +21,7 @@ import { adminPath, setAdminPath } from '../../client/admin-path';
 import { useBrowserValue } from '../ui/use-browser-value';
 import { messages, setConfiguredLocale } from '../../i18n/admin';
 import { LocaleMenu } from '../components/locale-menu';
+import { ThemeMenu } from '../components/theme-menu';
 import { labels } from '../labels';
 import en from '../../i18n/locales/en/app-shell.json';
 import fr from '../../i18n/locales/fr/app-shell.json';
@@ -178,7 +179,12 @@ function UserFooter({ data, collapsed }: { data: AppLayoutData; collapsed: boole
   const name = data.user.name || data.user.email;
   return (
     <>
-      {!collapsed && <LocaleMenu className="px-3 pt-3" />}
+      {!collapsed && (
+        <div className="flex items-center gap-2 px-3 pt-3">
+          <LocaleMenu className="min-w-0 flex-1" />
+          <ThemeMenu />
+        </div>
+      )}
       <div
         className={`flex items-center gap-3 border-t border-[var(--separator)] px-3 py-3 ${collapsed ? 'flex-col' : ''}`}
       >

@@ -102,7 +102,7 @@ export function checkPassword(password: unknown): string {
   return password;
 }
 
-function parseCookies(header: string | null): Map<string, string> {
+export function parseCookies(header: string | null): Map<string, string> {
   const cookies = new Map<string, string>();
   for (const part of header?.split(';') ?? []) {
     const index = part.indexOf('=');

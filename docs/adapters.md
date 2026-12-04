@@ -186,7 +186,7 @@ loader becomes a client loader that calls the JSON routes of R2, each `Form` act
 router to the login page. This is real work, so it is step 2 of the plan (section 12).
 
 **The HTML shell.** The core renders it at each request, with no inline script:
-`<html class="dark" data-theme="dark" data-genga-admin>`, a `robots` meta tag, a `genga-admin-path` meta tag with
+`<html data-genga-admin>` (with `class` and `data-theme` set to `light` or `dark` when the person chose a theme), a `robots` meta tag, a `genga-admin-path` meta tag with
 the admin path, one stylesheet and one module script under `<adminPath>/_app/`, and an empty root element.
 
 - **Base path.** The bundle builds with a relative base, so its dynamic imports resolve from the URL of the entry

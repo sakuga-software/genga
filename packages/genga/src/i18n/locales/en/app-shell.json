@@ -18,5 +18,9 @@
   "viewSite": "View the site",
   "newTab": "(new tab)",
   "authorMode": "Author mode",
-  "mainNavigation": "Main navigation"
+  "mainNavigation": "Main navigation",
+  "theme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark"
 }

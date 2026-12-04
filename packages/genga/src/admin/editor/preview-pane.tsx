@@ -185,7 +185,7 @@ export function PreviewPane({
           src={src}
           title={t('frameTitle')}
           onLoad={() => post({ type: 'genga:hello', documentId })}
-          className="h-full rounded-lg border border-[var(--border)] bg-[#050505] transition-[width] duration-300"
+          className="h-full rounded-lg border border-[var(--border)] bg-[var(--surface)] [color-scheme:light_dark] transition-[width] duration-300"
           style={{ width: device === 'mobile' ? 390 : '100%' }}
         />
       </div>

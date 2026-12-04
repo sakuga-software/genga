@@ -14,3 +14,6 @@ npm-debug.log*
 # Genga media in development
 /examples/*/data
 .astro/
+
+# Screenshots of the admin e2e
+/examples/react-router/screens

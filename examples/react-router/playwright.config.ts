@@ -16,7 +16,8 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   projects: [
-    { name: 'admin', testMatch: 'admin.spec.ts' },
+    { name: 'admin-light', testMatch: 'admin.spec.ts', use: { colorScheme: 'light' } },
+    { name: 'admin-dark', testMatch: 'admin.spec.ts', use: { colorScheme: 'dark' } },
     { name: 'custom-path', testMatch: 'custom-path.spec.ts' },
   ],
 });
