@@ -39,6 +39,20 @@ describe('gengaEndpoint', () => {
     expect(response.status).toBe(404);
   });
 
+  it('keeps the answer of a publish and the tags when the purge fails', async () => {
+    const genga = fakeGenga();
+    const cache = fakeCache();
+    cache.invalidate.mockRejectedValueOnce(new Error('cache down'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ALL = gengaEndpoint(genga);
+    const publish = new Request('https://www.example.com/admin/api/documents/1/publish', { method: 'POST' });
+    expect((await ALL({ request: publish, clientAddress: '::1', cache })).status).toBe(200);
+    await ALL({ request: new Request('https://www.example.com/admin'), clientAddress: '::1', cache });
+    expect(cache.invalidate).toHaveBeenCalledTimes(2);
+    expect(cache.invalidate).toHaveBeenLastCalledWith({ tags: ['genga:c:posts', 'genga:d:posts:hello'] });
+    error.mockRestore();
+  });
+
   it('purges the tags of the events of a publish from the route cache', async () => {
     const genga = fakeGenga();
     const cache = fakeCache();

@@ -41,8 +41,13 @@ export function gengaEndpoint(genga: GengaHandler) {
       (await genga.handle(request, { peerAddress: clientAddress })) ?? new Response(null, { status: 404 });
     if (pending.size && cache.enabled) {
       const tags = [...pending];
-      pending.clear();
-      await cache.invalidate({ tags });
+      try {
+        await cache.invalidate({ tags });
+        for (const tag of tags) pending.delete(tag);
+      } catch (error) {
+        // The publish succeeded: keep its answer, and try the tags again at the next admin request.
+        console.error('[genga] The purge of the route cache failed.', error);
+      }
     }
     return response;
   };
