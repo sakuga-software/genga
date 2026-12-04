@@ -5,6 +5,7 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "dev": "pnpm -F genga-example-react-router dev",
+    "docs:dev": "pnpm -F genga-docs dev",
     "lint": "oxlint .",
     "format": "oxfmt --check .",
     "format:fix": "oxfmt .",

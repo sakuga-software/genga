@@ -28,6 +28,7 @@ pnpm test:pack   # packs the packages, installs the tarballs in copies of the ex
 pnpm test:e2e    # the Next.js example against the Genga server, with Playwright (needs E2E_DATABASE_URL)
 pnpm test:e2e:admin  # the admin of the React Router example, with Playwright (needs E2E_DATABASE_URL)
 pnpm i18n:check  # git8n check: the locale files parse, and no translation loses a placeholder
+pnpm --filter genga-docs check:links  # after pnpm build: no broken link in the documentation site
 ```
 
 The tests of the S3 adapter run against MinIO when `GENGA_TEST_S3_ENDPOINT` is set (CI sets it):
@@ -91,6 +92,31 @@ packages/genga/src/i18n/locales/
 - A new language needs a folder, a value of `Locale` in `src/i18n/index.ts`, its files passed to
   `messages()` in `src/i18n/admin.ts` and in each component (they import `fr/*.json` today), and
   the language in the git8n settings.
+
+## Documentation site
+
+`apps/docs` builds the documentation site with Starlight. It has no text of its own: each page
+reads a Markdown file of the repository when the site builds. So you change the documentation in
+`docs/`, in the READMEs, in `CONTRIBUTING.md` or in `CHANGELOG.md`, and the site follows.
+
+- `apps/docs/src/sources.ts` lists the pages. A page takes its title from the first `# ` heading
+  of its file. A page can also take some `## ` sections of a file, as the home page does with
+  `README.md`. If one of these sections gets a new name, change `sources.ts` too: the build fails
+  until you do.
+- The README of each package in `packages/` other than `genga` is a page of the "Adapters" group.
+  A new adapter package gets its page with no change to the site.
+- Relative links between these files go to the pages of the site. A link to another file of the
+  repository goes to that file on GitHub. The images of `docs/assets/` are served by the site.
+- The API reference comes from `docs/openapi.yaml`.
+
+```sh
+pnpm docs:dev                          # the site at http://localhost:4321, reloads when a file changes
+pnpm --filter genga-docs build         # the static site in apps/docs/dist
+pnpm --filter genga-docs check:links   # fails on a link to a page or a heading that does not exist
+```
+
+`DOCS_SITE` and `DOCS_BASE` set the public URL of the site at build time, for example
+`DOCS_BASE=/genga` for a site under a sub-path.
 
 ## Conventions
 

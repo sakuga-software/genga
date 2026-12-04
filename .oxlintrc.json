@@ -1,6 +1,6 @@
 {
   "plugins": ["oxc", "react", "typescript"],
-  "ignorePatterns": ["**/dist/**", "**/build/**", "**/.react-router/**"],
+  "ignorePatterns": ["**/dist/**", "**/build/**", "**/.react-router/**", "**/.astro/**"],
   "rules": {
     "no-nested-ternary": "error",
     "react/no-did-update-set-state": "error",

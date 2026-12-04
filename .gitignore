@@ -13,3 +13,4 @@ npm-debug.log*
 
 # Genga media in development
 /examples/*/data
+.astro/

@@ -4,5 +4,12 @@
   "singleQuote": true,
   "semi": true,
   "trailingComma": "all",
-  "ignorePatterns": ["**/dist/**", "**/build/**", "**/.react-router/**", "pnpm-lock.yaml", "CHANGELOG.md"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/build/**",
+    "**/.react-router/**",
+    "**/.astro/**",
+    "pnpm-lock.yaml",
+    "CHANGELOG.md"
+  ]
 }
