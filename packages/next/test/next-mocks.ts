@@ -36,9 +36,11 @@ vi.mock('next/cache', () => ({
   },
   unstable_cache: (read: () => Promise<unknown>, keys: string[], options: { tags: string[]; revalidate: number }) => {
     return async () => {
+      // The Data Cache stores JSON: the mock gives back a copy, as a cache hit would. A read that
+      // throws stores nothing.
+      const value = JSON.parse(JSON.stringify(await read())) as unknown;
       nextState.cached.push({ keys, tags: options.tags, revalidate: options.revalidate });
-      // The Data Cache stores JSON: the mock gives back a copy, as a cache hit would.
-      return JSON.parse(JSON.stringify(await read())) as unknown;
+      return value;
     };
   },
 }));

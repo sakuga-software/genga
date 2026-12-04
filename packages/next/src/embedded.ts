@@ -113,6 +113,11 @@ type CachedRoute = {
 
 const PUBLISHED: PreviewInput = { documentId: '' };
 
+/** A read that found nothing. It leaves `unstable_cache` by a throw, so nothing is stored. */
+class Missing {
+  constructor(readonly value: unknown) {}
+}
+
 /**
  * The embedded Genga as a source of Next.js. Published reads go to the Data Cache of Next.js
  * with the Genga cache tags, so `revalidateTag` after a publish clears the pages that read them.
@@ -130,17 +135,44 @@ export function createEmbeddedSource(
     return unstable_cache(read, ['genga', ...key], { tags, revalidate: maxAge })();
   }
 
+  /**
+   * Like `cached`, but a missing document is not stored: as with the remote source, a random slug
+   * leaves no entry in the Data Cache. `unstable_cache` stores nothing when the read throws.
+   */
+  async function cachedUnlessMissing<T>(
+    key: string[],
+    tags: string[],
+    read: () => Promise<T>,
+    isMissing: (value: T) => boolean,
+  ): Promise<T> {
+    try {
+      return await cached(key, tags, async () => {
+        const value = await read();
+        if (isMissing(value)) throw new Missing(value);
+        return value;
+      });
+    } catch (error) {
+      if (error instanceof Missing) return error.value as T;
+      throw error;
+    }
+  }
+
   async function publishedRoute<T>(collection: string, slug: string): Promise<GengaRouteResult<T>> {
-    const stored = await cached<CachedRoute>(['route', collection, slug], tagsFor(collection, slug), async () => {
-      const result = await instance().resolveRoute(PUBLISHED, collection, slug);
-      return {
-        kind: result.kind,
-        doc: result.kind === 'document' ? result.doc : undefined,
-        location: result.kind === 'redirect' ? result.location : undefined,
-        cache: result.cache,
-        headers: [...result.headers],
-      };
-    });
+    const stored = await cachedUnlessMissing<CachedRoute>(
+      ['route', collection, slug],
+      tagsFor(collection, slug),
+      async () => {
+        const result = await instance().resolveRoute(PUBLISHED, collection, slug);
+        return {
+          kind: result.kind,
+          doc: result.kind === 'document' ? result.doc : undefined,
+          location: result.kind === 'redirect' ? result.location : undefined,
+          cache: result.cache,
+          headers: [...result.headers],
+        };
+      },
+      (route) => route.kind === 'not-found',
+    );
     const headers = new Headers(stored.headers);
     if (stored.kind === 'document') {
       return { kind: 'document', doc: stored.doc as never, preview: false, cache: stored.cache, headers };
@@ -156,8 +188,11 @@ export function createEmbeddedSource(
     adminOrigin: null,
     genga: instance,
     getDocument: async <T>(collection: string, slug: string) =>
-      cached(['document', collection, slug], tagsFor(collection, slug), () =>
-        instance().getDocument<T>(collection, slug),
+      cachedUnlessMissing(
+        ['document', collection, slug],
+        tagsFor(collection, slug),
+        () => instance().getDocument<T>(collection, slug),
+        (doc) => doc === null,
       ),
     listDocuments: async <T>(collection: string, query: ListQuery = {}) =>
       cached(['list', collection, JSON.stringify(query)], tagsFor(collection), () =>
