@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { watchCsp, type CspWatch } from './csp';
-import { checkScreen, systemScheme, tokenContrasts } from './theme';
+import { checkScreen, systemScheme, textTokenPairs, tokenContrasts } from './theme';
 
 const SITE = process.env.E2E_SITE_URL ?? 'http://localhost:3920';
 const SETUP_URL = process.env.E2E_SETUP_URL ?? '';
@@ -144,7 +144,7 @@ test('an invitation gives a one-time link', async () => {
   await page.getByLabel('Email').fill('author@example.com');
   await page.getByRole('button', { name: 'Create the invitation link' }).click();
   await expect(page.getByText(/\/admin\/setup\?token=/)).toBeVisible();
-  await checkScreen(page, 'users');
+  await checkScreen(page, 'users', [page.getByText(/\/admin\/setup\?token=/)]);
 });
 
 test('a personal token shows once', async () => {
@@ -153,7 +153,13 @@ test('a personal token shows once', async () => {
   await page.getByRole('button', { name: /Create the token/ }).click();
   await expect(page.getByText('Token created')).toBeVisible();
   await expect(page.getByText(/^gga_/)).toBeVisible();
-  await checkScreen(page, 'tokens');
+  await checkScreen(page, 'tokens', [page.getByText(/^gga_/)]);
+  await page.getByRole('button', { name: /^Revoke the token e2e/ }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByRole('button', { name: 'Revoke' })).toBeVisible();
+  await checkScreen(page, 'tokens-revoke', [page.getByText(/^gga_/)]);
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
 });
 
 test('the OAuth consent page gives a code to the client', async ({ request }) => {
@@ -249,9 +255,14 @@ test('the theme menu overrides the system, the server keeps the choice, and the 
     '--overlay',
     '--field-background',
   ];
-  for (const [surface, ratio] of Object.entries(await tokenContrasts(page, '--focus', surfaces))) {
-    expect(ratio, `--focus on ${surface}`).toBeGreaterThanOrEqual(3);
-  }
+  const focus = surfaces.map((back) => ({ front: '--focus', back }));
+  const text = textTokenPairs();
+  const ratios = await tokenContrasts(page, [...focus, ...text]);
+  const low = [
+    ...focus.map((pair, index) => ({ ...pair, ratio: ratios[index], min: 3 })),
+    ...text.map((pair, index) => ({ ...pair, ratio: ratios[focus.length + index], min: 4.5 })),
+  ].filter(({ ratio, min }) => ratio < min);
+  expect(low, `contrast of the ${chosen} tokens`).toEqual([]);
 
   await page.goto(`${SITE}/admin`);
   await page.getByRole('radiogroup', { name: 'Theme' }).first().getByRole('radio', { name: 'System' }).click();

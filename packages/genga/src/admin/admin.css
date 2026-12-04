@@ -60,7 +60,7 @@ html[data-genga-admin] {
   --default-foreground: #111113;
   --accent: #c8391d;
   --accent-foreground: #ffffff;
-  --success: #15803d;
+  --success: #137a3a;
   --success-foreground: #ffffff;
   --warning: #a15c07;
   --warning-foreground: #ffffff;
@@ -120,8 +120,8 @@ html[data-genga-admin] {
     --success-foreground: oklch(0.2103 0.0059 285.89);
     --warning: oklch(0.8203 0.1388 76.34);
     --warning-foreground: oklch(0.2103 0.0059 285.89);
-    --danger: oklch(0.594 0.1967 24.63);
-    --danger-foreground: oklch(0.9911 0 0);
+    --danger: #f87171;
+    --danger-foreground: #050505;
     --field-background: #18181b;
     --field-foreground: #ebebeb;
     --field-placeholder: #8b8b94;
