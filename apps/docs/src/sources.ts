@@ -20,7 +20,7 @@ export const pages: PageSource[] = [
     title: 'Getting started',
     sections: ['Quick start: inside a React Router app', 'Quick start: headless with Docker'],
   },
-  { id: 'live-preview', file: 'README.md', title: 'How live preview works', sections: ['How live preview works'] },
+  { id: 'live-preview', file: 'README.md', title: 'Live preview', sections: ['How live preview works'] },
   { id: 'configuration', file: 'docs/configuration.md' },
   { id: 'blocks', file: 'docs/blocks.md' },
   { id: 'preview-bridge', file: 'docs/preview-bridge.md' },
