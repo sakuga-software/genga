@@ -43,7 +43,8 @@ const { doc, preview } = await useGengaPage<PostData>('posts', String(route.para
 `blocks` is `defineBlockComponents(config, { hero: Hero })`. On the Genga server, set `previewUrl`
 of each collection to `https://www.example.com{path}`, `GENGA_PREVIEW_ORIGINS` to the site
 origin, and `GENGA_WEBHOOKS` to `[{"url":"https://www.example.com/api/genga/webhook","secret":"whsec_…"}]`.
-The site reads the same secret from `GENGA_WEBHOOK_SECRET` (or `NUXT_GENGA_WEBHOOK_SECRET`).
+The site reads the same secret from `NUXT_GENGA_WEBHOOK_SECRET`, on every Nitro preset. On Node,
+`GENGA_WEBHOOK_SECRET` works too.
 
 ## Options
 

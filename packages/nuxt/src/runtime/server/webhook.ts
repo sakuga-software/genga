@@ -11,7 +11,10 @@ const receive = createWebhookReceiver();
  */
 export default defineEventHandler(async (event) => {
   const { cache } = await useGengaServer();
-  const secret = useRuntimeConfig().genga.webhookSecret || process.env.GENGA_WEBHOOK_SECRET;
+  // `NUXT_GENGA_WEBHOOK_SECRET` fills the runtime config on every preset; `process.env` exists on Node only.
+  const secret =
+    useRuntimeConfig().genga.webhookSecret ||
+    (typeof process === 'undefined' ? undefined : process.env.GENGA_WEBHOOK_SECRET);
   const status = await receive(toWebRequest(event), secret, cache, (gengaEvent) =>
     useNitroApp().hooks.callHook('genga:event', gengaEvent),
   );
