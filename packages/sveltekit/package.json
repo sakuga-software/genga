@@ -1,0 +1,70 @@
+{
+  "name": "@genga-cms/sveltekit",
+  "version": "0.4.0",
+  "description": "Genga for SvelteKit: a handle hook, published content in load functions, a read cache purged by signed webhooks, the live preview of Svelte blocks, and the Genga admin on the site.",
+  "keywords": [
+    "cms",
+    "genga",
+    "headless",
+    "live-preview",
+    "svelte",
+    "sveltekit"
+  ],
+  "homepage": "https://github.com/sakuga-software/genga/tree/main/packages/sveltekit#readme",
+  "bugs": {
+    "url": "https://github.com/sakuga-software/genga/issues"
+  },
+  "license": "MIT",
+  "author": "Sakuga Software",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sakuga-software/genga.git",
+    "directory": "packages/sveltekit"
+  },
+  "files": [
+    "dist",
+    "components"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "svelte": "./components/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./components": {
+      "types": "./components/index.d.ts",
+      "svelte": "./components/index.js",
+      "default": "./components/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@sveltejs/kit": "^3.4.1",
+    "@types/node": "^22.20.7",
+    "genga": "workspace:*",
+    "svelte": "^5.59.2",
+    "tsdown": "^0.23.7",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^3.4.1",
+    "genga": "workspace:~",
+    "svelte": "^5.57.1"
+  },
+  "engines": {
+    "node": ">=22.17"
+  }
+}

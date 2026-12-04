@@ -743,6 +743,26 @@ export async function load({ request, params, setHeaders, depends }) {
 <Blocks blocks={doc.current.data.body} registry={blocks} preview={data.preview} />
 ```
 
+**The first release (GNG-7) differs from this section:**
+
+- `gengaHandle(source, options)` takes the source, not only `genga`: it also receives the publish
+  webhook (`/api/genga/webhook`, option `webhookPath`) and purges the tags of the remote source. It
+  calls `genga.handle` only when the source is embedded.
+- `loadPage(event, source, collection, slug)` wraps `resolveRoute`: it sets the headers of the
+  result, redirects with 301, throws a 404, and returns `{ doc, preview, adminOrigin }`. It does not
+  call `depends()`.
+- `gengaPreview(doc, preview, adminOrigin)` takes three getters and returns `{ current }`. It
+  gives the live level only: no `refreshAll()` on `genga:saved`, because a reload would run `load`
+  without the token, which the page keeps in memory.
+- `createRemoteSource` keeps published reads in an in-memory cache with the Genga cache tags, for
+  `maxAge` (one hour by default). No ETag-based CDN setup and no Vercel ISR helper in this release.
+- SvelteKit 3 replaces `$lib` with `#lib` (the `imports` of `package.json`), and moves `Handle` to
+  `@sveltejs/kit/hooks`. The example imports `#lib/…` paths with their extension, which TypeScript
+  needs for a subpath import.
+- No warning at start for a low `BODY_SIZE_LIMIT`: the README says to raise it in embedded mode.
+- The peer range is `@sveltejs/kit ^3.4.1`, and CI tests 3.4 only, in remote mode. `test:pack`
+  starts the packed example in embedded mode and checks the admin app, without Playwright.
+
 ### 7.5 React Router (`@genga-cms/react-router`)
 
 Supported: React Router `^7.18.4 || ^8.5` in framework mode. RR 8 needs Node `>=22.22` and React `>=19.2.7`.

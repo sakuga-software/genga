@@ -33,6 +33,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `<GengaBlocks>` and `<GengaRichText>` render the blocks, each in its own error boundary.
   `handlePaths` serves the admin app and the media from the Nuxt server in embedded mode. See
   `packages/nuxt/README.md` and `examples/nuxt`.
+- `@genga-cms/sveltekit`, the SvelteKit adapter (GNG-7). `gengaHandle(source)` is the `handle`
+  hook: it receives the signed publish webhooks and purges their cache tags, and in embedded
+  mode it serves the admin app and the media with `genga.handle`. `loadPage` reads a page in a
+  `load` function, sets the Genga headers, redirects a renamed slug with 301 and throws a 404.
+  `createRemoteSource` keeps the published reads in memory with their cache tags.
+  `<Blocks>` renders each block in a `<svelte:boundary>`, and `gengaPreview` gives the live
+  draft of the editor to Svelte blocks. See `packages/sveltekit/README.md` and
+  `examples/sveltekit`.
 
 ### Changed
 
