@@ -1,0 +1,20 @@
+---
+import { loadPage } from '@genga-cms/astro';
+import { Blocks } from '@genga-cms/astro/components';
+import { blocks } from '../blocks';
+import Site from '../layouts/Site.astro';
+import { genga } from '../lib/genga';
+import type { PageData } from '../lib/types';
+
+const page = await loadPage<PageData>(Astro, genga, 'pages', Astro.params.slug);
+if (page.kind === 'redirect') return Astro.redirect(page.location, 301);
+if (page.kind === 'not-found') return new Response('Not found', { status: 404, headers: Astro.response.headers });
+const { doc, preview } = page;
+---
+
+<Site title={doc.data.title} description={doc.data.description || undefined} previewOf={preview ? doc.id : undefined}>
+  <article class="stack">
+    <h1>{doc.data.title}</h1>
+    <Blocks blocks={doc.data.body} registry={blocks} preview={preview} />
+  </article>
+</Site>

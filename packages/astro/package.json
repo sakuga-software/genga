@@ -1,0 +1,68 @@
+{
+  "name": "@genga-cms/astro",
+  "version": "0.4.0",
+  "description": "Genga for Astro: published content in on-demand pages, route cache tags purged by signed webhooks, the live preview, and the Genga admin on the site.",
+  "keywords": [
+    "astro",
+    "astro-component",
+    "cms",
+    "genga",
+    "headless",
+    "live-preview",
+    "withastro"
+  ],
+  "homepage": "https://github.com/sakuga-software/genga/tree/main/packages/astro#readme",
+  "bugs": {
+    "url": "https://github.com/sakuga-software/genga/issues"
+  },
+  "license": "MIT",
+  "author": "Sakuga Software",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sakuga-software/genga.git",
+    "directory": "packages/astro"
+  },
+  "files": [
+    "dist",
+    "components"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./components": "./components/index.ts",
+    "./preview-client": {
+      "types": "./dist/preview-client.d.mts",
+      "default": "./dist/preview-client.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm run build",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "astro": "^7.4.14",
+    "genga": "workspace:*",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "astro": "^7.4.0",
+    "genga": "workspace:~"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

@@ -1,0 +1,38 @@
+---
+import { GengaPreview } from '@genga-cms/astro/components';
+import { adminOrigin } from '../lib/genga';
+import '../site.css';
+
+type Props = {
+  title?: string;
+  description?: string;
+  /** The id of the document of a preview page. */
+  previewOf?: string;
+};
+const { title = 'Genga example', description, previewOf } = Astro.props;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {previewOf && <meta name="robots" content="noindex" />}
+  </head>
+  <body>
+    <div class="site">
+      <header class="site-header">
+        <a href="/" class="site-name">Genga example</a>
+        <nav aria-label="Main">
+          <a href="/">Home</a>
+          <a href={`${adminOrigin ?? ''}/admin`}>Admin</a>
+        </nav>
+      </header>
+      <main id="content" data-genga-root>
+        <slot />
+      </main>
+    </div>
+    {previewOf && <GengaPreview documentId={previewOf} adminOrigin={adminOrigin} />}
+  </body>
+</html>

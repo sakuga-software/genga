@@ -1,0 +1,25 @@
+---
+/**
+ * Connects a preview page to the Genga editor. Render it only in a preview, outside the
+ * element with `data-genga-root`: after each autosave, the page replaces that element.
+ */
+interface Props {
+  /** The id of the document in preview: `page.doc.id`. */
+  documentId: string;
+  /** The origin of the Genga admin: `source.adminOrigin`. Default: the origin of the site (embedded mode). */
+  adminOrigin?: string;
+}
+
+const { documentId, adminOrigin = Astro.url.origin } = Astro.props;
+---
+
+<genga-preview data-document-id={documentId} data-admin-origin={adminOrigin} hidden></genga-preview>
+
+<script>
+  import { startPreview } from '@genga-cms/astro/preview-client';
+
+  for (const element of document.querySelectorAll<HTMLElement>('genga-preview')) {
+    const { documentId, adminOrigin } = element.dataset;
+    if (documentId && adminOrigin) startPreview({ documentId, adminOrigin });
+  }
+</script>

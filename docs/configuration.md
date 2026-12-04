@@ -366,6 +366,9 @@ Nuxt: the `handlePaths` option of `@genga-cms/nuxt` (`['/admin', '/media']`). Se
 SvelteKit: `gengaHandle(genga)` of `@genga-cms/sveltekit`, first in `sequence` in
 `src/hooks.server.ts`. See `packages/sveltekit/README.md` and `examples/sveltekit`.
 
+Astro: `gengaEndpoint` of `@genga-cms/astro` on `src/pages/admin/[...path].ts` and
+`src/pages/media/[...path].ts`. See `packages/astro/README.md` and `examples/astro`.
+
 ## The admin app
 
 The app mounts one route for each Genga path, and each route calls `genga.handle`:
