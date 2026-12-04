@@ -153,7 +153,9 @@ function rewriteLinks(markdown: string, page: PageSource, pageOf: PageFinder, ba
   };
   return mapLinesOutsideFences(markdown, (line) =>
     line
-      .replace(/\]\(([^)\s]+)\)/g, (_, target: string) => `](${resolve(target)})`)
+      .replace(/\]\(<([^>]+)>\)/g, (_, target: string) => `](<${resolve(target)}>)`)
+      .replace(/\]\(([^<)\s]+)\)/g, (_, target: string) => `](${resolve(target)})`)
+      .replace(/^(\s{0,3}\[[^\]]+\]:\s*)(\S+)/, (_, label: string, target: string) => `${label}${resolve(target)}`)
       .replace(/\b(src|href|srcset)="([^"]+)"/g, (_, name: string, target: string) => `${name}="${resolve(target)}"`),
   );
 }
