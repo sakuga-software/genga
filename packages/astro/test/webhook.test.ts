@@ -50,6 +50,23 @@ describe('webhookEndpoint', () => {
     expect(cache.invalidate).toHaveBeenCalledTimes(1);
   });
 
+  it('purges one time for two concurrent deliveries of the same event', async () => {
+    const cache = fakeCache();
+    const POST = webhookEndpoint({ secret: SECRET });
+    await Promise.all([POST({ request: await delivery(), cache }), POST({ request: await delivery(), cache })]);
+    expect(cache.invalidate).toHaveBeenCalledOnce();
+  });
+
+  it('handles the event again after a failed onEvent', async () => {
+    const onEvent = vi.fn().mockRejectedValueOnce(new Error('cdn'));
+    const POST = webhookEndpoint({ secret: SECRET, onEvent });
+    await expect(POST({ request: await delivery(), cache: fakeCache() })).rejects.toThrow('cdn');
+    const cache = fakeCache();
+    expect((await POST({ request: await delivery(), cache })).status).toBe(204);
+    expect(cache.invalidate).toHaveBeenCalledOnce();
+    expect(onEvent).toHaveBeenCalledTimes(2);
+  });
+
   it('answers 401 for a bad signature', async () => {
     const cache = fakeCache();
     const request = await delivery();

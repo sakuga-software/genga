@@ -46,11 +46,15 @@ export function webhookEndpoint(options: WebhookEndpointOptions = {}) {
       }
       throw error;
     }
-    // Delivery is at least once: a retry of a handled event changes nothing.
-    if (!handled.has(event.id)) {
+    // Delivery is at least once. The id goes in before the first `await`, so a retry changes nothing, also a concurrent one.
+    if (handled.has(event.id)) return new Response(null, { status: 204 });
+    remember(event.id);
+    try {
       if (cache.enabled && event.tags.length) await cache.invalidate({ tags: event.tags });
       await options.onEvent?.(event);
-      remember(event.id);
+    } catch (error) {
+      handled.delete(event.id);
+      throw error;
     }
     return new Response(null, { status: 204 });
   };
