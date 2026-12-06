@@ -86,7 +86,11 @@ jobs:
       - name: Serve the pages, the 404 page and the headers
         run: |
           docker run -d --name genga-docs -p 8080:8080 "genga-docs:pr-${{ github.run_id }}"
-          for _ in $(seq 30); do curl -fs http://localhost:8080/healthz >/dev/null && break; sleep 1; done
+          for _ in $(seq 30); do
+            curl -fs http://localhost:8080/healthz >/dev/null && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/healthz >/dev/null || { echo "nginx did not answer on /healthz"; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/getting-started/)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/does-not-exist/)" = 404
@@ -99,6 +103,9 @@ jobs:
           assets="$(grep -o '/_astro/[^"]*\.css' <<< "$(curl -s http://localhost:8080/)")"
           asset="${assets%%$'\n'*}"
           grep -qi '^cache-control: public, max-age=31536000, immutable' <<< "$(curl -sI "http://localhost:8080$asset")"
+      - name: Show the log of the container
+        if: failure()
+        run: docker logs genga-docs || true
       - name: Remove the container and the image
         if: always()
         run: |
