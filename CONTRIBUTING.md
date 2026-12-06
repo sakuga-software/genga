@@ -121,8 +121,29 @@ pnpm --filter genga-docs build         # the static site in apps/docs/dist
 pnpm --filter genga-docs check:links   # fails on a link to a page or a heading that does not exist
 ```
 
-`DOCS_SITE` and `DOCS_BASE` set the public URL of the site at build time, for example
-`DOCS_BASE=/genga` for a site under a sub-path.
+The site is [gengacms.dev](https://gengacms.dev). `DOCS_SITE` (default `https://gengacms.dev`)
+and `DOCS_BASE` change the public URL at build time, for example `DOCS_BASE=/genga` for a site
+under a sub-path.
+
+### The image of the site
+
+`apps/docs/Dockerfile` builds the site and serves it with nginx (unprivileged) on port 8080. Build
+it from the repository root: `apps/docs/Dockerfile.dockerignore` replaces the root `.dockerignore`
+for this image, because the site needs `docs/`.
+
+```sh
+docker build -f apps/docs/Dockerfile -t genga-docs .
+docker run --rm -p 8080:8080 genga-docs   # http://localhost:8080, health check at /healthz
+```
+
+- nginx (`apps/docs/nginx/`) sends the 404 page of Starlight, compresses with gzip, caches the
+  hashed files of `_astro/` and of Pagefind for one year, and makes the browser check the HTML
+  again at each visit.
+- The security headers are in `apps/docs/nginx/security-headers.conf`. If the site loads a new
+  kind of resource (a font or an image from another origin, for example), change the
+  `Content-Security-Policy` there.
+- Dokploy on `em-sakuga-01` runs the image behind Traefik, which terminates TLS and redirects
+  `www.gengacms.dev` to `gengacms.dev`. The image has no TLS and no redirect of its own.
 
 ## Conventions
 
