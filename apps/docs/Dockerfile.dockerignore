@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/build
+**/.astro
+**/.react-router
+**/.next
+**/.nuxt
+**/.output
+**/.svelte-kit
+**/data
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tgz
+.git
+.env*

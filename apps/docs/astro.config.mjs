@@ -2,9 +2,9 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
-// The hosting is not chosen yet. DOCS_SITE and DOCS_BASE set the public URL at build time.
+// DOCS_SITE and DOCS_BASE change the public URL at build time, for example for a preview.
 export default defineConfig({
-  site: process.env.DOCS_SITE ?? 'https://genga.sakuga.dev',
+  site: process.env.DOCS_SITE ?? 'https://gengacms.dev',
   base: process.env.DOCS_BASE ?? '/',
   publicDir: '../../docs/assets',
   integrations: [

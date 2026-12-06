@@ -39,6 +39,8 @@ Use it in two ways:
 
 > **Status:** 0.4, early. The admin UI is in English and French.
 
+Read the documentation at **[gengacms.dev](https://gengacms.dev)**.
+
 ## Contents
 
 - [Why Genga](#why-genga)
@@ -448,12 +450,13 @@ These items are **planned**, not available yet:
 
 - Adapters for other JavaScript frameworks: Next.js, Astro, Nuxt and SvelteKit (React Router
   is supported now).
-- A documentation site.
 - S3-compatible media storage (the storage interface exists).
 - Localization of the content (i18n).
 - Scheduled publishing.
 
 ## Documentation
+
+The documentation site is [gengacms.dev](https://gengacms.dev). It shows the Markdown files below:
 
 - [Architecture](./docs/architecture.md)
 - [Configuration](./docs/configuration.md)
