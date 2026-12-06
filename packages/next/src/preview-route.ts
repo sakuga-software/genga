@@ -4,12 +4,15 @@ import { readText } from './body';
 import {
   DRAFT_MODE_COOKIE,
   encodePreviewCookie,
+  isDocumentId,
   isPreviewCredentials,
   PREVIEW_COOKIE,
   PREVIEW_COOKIE_MAX_AGE_SECONDS,
   previewCookieOptions,
+  type PreviewCookie,
   type PreviewCredentials,
 } from './preview-cookie';
+import type { GengaNextEmbeddedSource } from './embedded';
 
 const PRIVATE_HEADERS = {
   'Cache-Control': 'private, no-store',
@@ -61,7 +64,7 @@ function isSameOrigin(request: Request): boolean {
  * function sets the cookie again with the same value, `Partitioned` and the life of a token.
  * The preview client renews both cookies with each fresh token.
  */
-async function startPreview(credentials: PreviewCredentials) {
+async function startPreview(credentials: PreviewCookie) {
   (await draftMode()).enable();
   const jar = await cookies();
   const options = previewCookieOptions(PREVIEW_COOKIE_MAX_AGE_SECONDS);
@@ -88,18 +91,48 @@ export type PreviewRouteOptions = {
   fallbackPath?: string;
 };
 
+function isEmbedded(source: GengaSource): source is GengaNextEmbeddedSource {
+  return source.mode === 'embedded' && typeof (source as Partial<GengaNextEmbeddedSource>).genga === 'function';
+}
+
+/**
+ * Embedded mode: the admin session is the credential, and the page checks it again at each
+ * request. The cookie holds the id of the document only.
+ */
+async function startEmbeddedPreview(
+  source: GengaNextEmbeddedSource,
+  request: Request,
+  options: PreviewRouteOptions,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const documentId = params.get(PREVIEW_PARAM);
+  if (!isDocumentId(documentId)) {
+    return answer(400, 'The preview link is not valid. Open the preview from the Genga editor.');
+  }
+  if (!(await source.genga().getUser(request))) {
+    return answer(401, 'Sign in to the Genga admin, then open the preview again.');
+  }
+  const location = sitePath(params.get('path')) ?? sitePath(options.fallbackPath ?? null);
+  if (!location) return answer(400, 'The preview link has no path on this site.');
+  await startPreview({ documentId, token: null });
+  return new Response(null, { status: 307, headers: { ...PRIVATE_HEADERS, Location: location } });
+}
+
 /**
  * The preview entry route, `app/api/genga/preview/route.ts`:
  *
  * - `GET ?genga-preview=<id>&genga-token=<token>&path=<path>`: the preview URL of the editor.
  *   It checks the token with the Genga server, turns Draft Mode on, and redirects to `path`
- *   or to the path of the draft.
- * - `POST { documentId, token }`: the preview client sends each fresh token of the editor.
+ *   or to the path of the draft. In embedded mode it checks the admin session, and needs `path`
+ *   or `fallbackPath`.
+ * - `POST { documentId, token }`: the preview client sends each fresh token of the editor
+ *   (remote mode only).
  * - `DELETE`: turns the preview off.
  */
 export function previewRoute(source: GengaSource, options: PreviewRouteOptions = {}) {
   return {
     async GET(request: Request): Promise<Response> {
+      if (isEmbedded(source)) return startEmbeddedPreview(source, request, options);
       const params = new URL(request.url).searchParams;
       const credentials = { documentId: params.get(PREVIEW_PARAM), token: params.get(PREVIEW_TOKEN_PARAM) };
       if (!isPreviewCredentials(credentials.documentId, credentials.token)) {
@@ -117,6 +150,7 @@ export function previewRoute(source: GengaSource, options: PreviewRouteOptions =
 
     async POST(request: Request): Promise<Response> {
       if (!isSameOrigin(request)) return answer(403);
+      if (isEmbedded(source)) return answer(405);
       const text = await readText(request, MAX_BODY_BYTES);
       if (text === null) return answer(413);
       const body = parseJson(text);

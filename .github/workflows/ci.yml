@@ -133,9 +133,13 @@ jobs:
       - run: pnpm test:pack --react-router=${{ matrix.react-router }}
 
   e2e-next:
-    name: End-to-end, Next.js example (remote mode)
+    name: End-to-end, Next.js example (${{ matrix.mode }} mode)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [remote, embedded]
     services:
       postgres:
         image: postgres:18
@@ -162,14 +166,14 @@ jobs:
       # The WebKit test proves the Partitioned cookies on macOS only. On Linux, WebKit keeps no
       # cookie of a frame on another site, and the test is an expected failure.
       - run: pnpm --filter genga-example-next exec playwright install --with-deps chromium webkit
-      - name: Run the example against the Genga server
+      - name: Run the example, with Genga inside it or against the Genga server
         run: |
           export E2E_DATABASE_URL="postgres://genga:genga@localhost:${{ job.services.postgres.ports['5432'] }}/genga_e2e"
-          pnpm test:e2e
+          E2E_MODE=${{ matrix.mode }} pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: e2e-next-report
+          name: e2e-next-report-${{ matrix.mode }}
           path: |
             examples/next/playwright-report
             examples/next/test-results
