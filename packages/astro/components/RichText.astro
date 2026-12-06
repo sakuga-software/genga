@@ -1,0 +1,17 @@
+---
+/**
+ * Renders a rich text field. It builds the HTML from the TipTap JSON with the allowlist
+ * renderer of Genga, and ignores the `html` that came with it.
+ */
+import { richTextToHtml, type RichTextDoc } from 'genga';
+
+interface Props {
+  value: RichTextDoc | null | undefined;
+  class?: string;
+}
+
+const { value, class: className } = Astro.props;
+const html = richTextToHtml(value);
+---
+
+{html && <div class={className} set:html={html} />}

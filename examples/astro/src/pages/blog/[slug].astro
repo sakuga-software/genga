@@ -1,0 +1,37 @@
+---
+import { loadPage } from '@genga-cms/astro';
+import { Blocks } from '@genga-cms/astro/components';
+import { blocks } from '../../blocks';
+import Site from '../../layouts/Site.astro';
+import { genga } from '../../lib/genga';
+import type { PostData } from '../../lib/types';
+
+const page = await loadPage<PostData>(Astro, genga, 'posts', Astro.params.slug);
+if (page.kind === 'redirect') return Astro.redirect(page.location, 301);
+if (page.kind === 'not-found') return new Response('Not found', { status: 404, headers: Astro.response.headers });
+const { doc, preview } = page;
+const post = doc.data;
+---
+
+<Site title={post.title} description={post.excerpt || undefined} previewOf={preview ? doc.id : undefined}>
+  <article class="stack">
+    <header>
+      {post.publishedDate && <time datetime={post.publishedDate}>{post.publishedDate}</time>}
+      <h1>{post.title}</h1>
+      {post.excerpt && <p class="lead">{post.excerpt}</p>}
+    </header>
+    {
+      post.cover && (
+        <img
+          class="cover"
+          src={post.cover.url}
+          alt={post.cover.alt}
+          width={post.cover.width ?? undefined}
+          height={post.cover.height ?? undefined}
+        />
+      )
+    }
+    <Blocks blocks={post.body} registry={blocks} preview={preview} />
+    {post.tags.length > 0 && <p class="tags">{post.tags.join(' · ')}</p>}
+  </article>
+</Site>

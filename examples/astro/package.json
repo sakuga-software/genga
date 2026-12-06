@@ -1,0 +1,25 @@
+{
+  "name": "genga-example-astro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev --port 3200",
+    "start": "node ./dist/server/entry.mjs",
+    "test:e2e": "node e2e/run.mjs",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.15",
+    "@genga-cms/astro": "workspace:*",
+    "astro": "^7.4.14",
+    "genga": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "postgres": "^4.1.1",
+    "typescript": "^6.0.3"
+  }
+}

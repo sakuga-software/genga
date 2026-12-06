@@ -1,0 +1,9 @@
+---
+import { RichText } from '@genga-cms/astro/components';
+import type { RichTextDoc } from 'genga';
+
+type Props = { content: RichTextDoc | null };
+const { content } = Astro.props;
+---
+
+<RichText value={content} class="block prose" />

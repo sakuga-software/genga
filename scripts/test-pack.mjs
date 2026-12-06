@@ -7,6 +7,7 @@
 // Then it checks the tarball of `@genga-cms/node` in a plain Node server, and builds a copy of
 // examples/next with the tarball of `@genga-cms/next`. It also builds a copy of
 // examples/nuxt with the tarball of `@genga-cms/nuxt`, then serves the admin from it.
+// It does the same for examples/astro and `@genga-cms/astro`.
 // It does the same for examples/sveltekit and `@genga-cms/sveltekit`.
 //
 // Usage: DATABASE_URL=postgres://… node scripts/test-pack.mjs [--keep] [--react-router=7|8]
@@ -144,7 +145,7 @@ function copyExample(name, target, dependencies, adjust = () => {}) {
   cpSync(path.join(root, 'examples', name), target, {
     recursive: true,
     filter: (source) =>
-      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results|\.svelte-kit)([\\/]|$)/.test(
+      !/[\\/](node_modules|build|\.react-router|\.next|\.nuxt|\.output|data|test-results|\.svelte-kit|dist|\.astro)([\\/]|$)/.test(
         source,
       ),
   });
@@ -562,6 +563,49 @@ try {
     server = undefined;
   }
   console.log('\nThe packed @genga-cms/sveltekit installs and builds the SvelteKit example.');
+
+  const astroTarball = pack('@genga-cms/astro');
+  const astroApp = path.join(work, 'astro');
+  copyExample('astro', astroApp, { genga: `file:../${tarball}`, '@genga-cms/astro': `file:../${astroTarball}` });
+  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], astroApp);
+  checkLockstepPeer(path.join(astroApp, 'node_modules/@genga-cms/astro'));
+  run('npm', ['run', 'typecheck'], astroApp);
+  run('npm', ['run', 'build'], astroApp);
+  if (databaseUrl) {
+    // Embedded mode: the Astro server serves the admin app of the tarball.
+    server = spawn('npm', ['run', 'start'], {
+      cwd: astroApp,
+      stdio: 'inherit',
+      detached: true,
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        GENGA_URL: '',
+        GENGA_SITE_URL: `http://127.0.0.1:${port}`,
+        GENGA_MEDIA_DIR: path.join(work, 'astro-media'),
+      },
+    });
+    const astroBase = `http://127.0.0.1:${port}`;
+    await waitFor(astroBase);
+    await expectStatus(`${astroBase}/`, 200, 'Genga example');
+    const login = await expectStatus(`${astroBase}/admin/login`, 200, 'id="genga-admin"');
+    const css = /href="(\/admin\/_app\/admin-[^"]+\.css)"/.exec(login)?.[1];
+    if (!css) throw new Error('The admin shell of the Astro example links no stylesheet under /admin/_app/.');
+    await expectStatus(`${astroBase}${css}`, 200);
+    await expectStatus(`${astroBase}/admin/api/views/layout`, 401);
+    // `ALL` routes every method: a write reaches the origin check of Genga, not a 404 or a 405 of Astro.
+    const write = await fetch(`${astroBase}/admin/api/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: '{}',
+    });
+    if (write.status !== 403) throw new Error(`POST /admin/api/session: status ${write.status}, expected 403.`);
+    console.log('ok 403 POST /admin/api/session from another origin');
+    await expectStatus(`${astroBase}/media/missing.png`, 404);
+  }
+  console.log('\nThe packed @genga-cms/astro installs and builds the Astro example.');
 } finally {
   await stopServer(server);
   if (keep) console.log(`Kept ${work}`);

@@ -1,0 +1,24 @@
+---
+import type { MediaObject } from 'genga';
+
+type Props = { image: MediaObject | null; caption: string };
+const { image, caption } = Astro.props;
+const srcset = image?.sizes.map((size) => `${size.url} ${size.width}w`).join(', ');
+---
+
+{
+  image && (
+    <figure class="block image">
+      <img
+        src={image.url}
+        srcset={srcset || undefined}
+        sizes={srcset ? '(min-width: 48rem) 48rem, 100vw' : undefined}
+        alt={image.alt}
+        width={image.width ?? undefined}
+        height={image.height ?? undefined}
+        loading="lazy"
+      />
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  )
+}
