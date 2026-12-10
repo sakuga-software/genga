@@ -1,5 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PublishedCache } from '../src/server/cache';
+import { startCacheSync } from '../src/server/cache-sync';
+import type { GengaContext } from '../src/server/context';
 import { createGenga, type Genga } from '../src/server';
 import { TEST_URL } from './global-setup';
 import { createUser, pngFile, SITE, testConfig, useGenga } from './helpers';
@@ -171,5 +173,65 @@ describe('published cache across processes', () => {
     `;
     const read = () => other.published.find('journal', doc.slug);
     expect(titleOf(await within1s(read, (value) => titleOf(value) === 'Sans annonce'))).toBe('Sans annonce');
+  });
+});
+
+describe('cache sync start', () => {
+  /** A context whose `listen` fails `failures` times, then works. */
+  function fakeContext(failures: number) {
+    const calls = { listen: 0, unlisten: 0, clear: 0, warn: 0, info: 0 };
+    const cache = new PublishedCache();
+    const clear = cache.clear.bind(cache);
+    cache.clear = () => {
+      calls.clear += 1;
+      clear();
+    };
+    const sql = {
+      async listen() {
+        calls.listen += 1;
+        if (calls.listen <= failures) throw new Error('too many connections');
+        return {
+          state: {},
+          unlisten: async () => {
+            calls.unlisten += 1;
+          },
+        };
+      },
+    };
+    const log = { info: () => (calls.info += 1), warn: () => (calls.warn += 1), error: () => {} };
+    const ctx = { sql, cache, log } as unknown as Pick<GengaContext, 'sql' | 'cache' | 'log'>;
+    return { ctx, calls };
+  }
+
+  it('does not reject when LISTEN fails, tries again, and clears the cache when it works', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx, calls } = fakeContext(2);
+      const sync = await startCacheSync(ctx, 1_000);
+      expect(calls).toMatchObject({ listen: 1, warn: 1, clear: 0 });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(calls).toMatchObject({ listen: 2, warn: 1, clear: 0 });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(calls).toMatchObject({ listen: 3, warn: 1, clear: 1, info: 1 });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(calls.listen).toBe(3);
+      await sync.stop();
+      expect(calls.unlisten).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops the tries on stop()', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ctx, calls } = fakeContext(Infinity);
+      const sync = await startCacheSync(ctx, 1_000);
+      await sync.stop();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(calls).toMatchObject({ listen: 1, unlisten: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

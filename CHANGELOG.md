@@ -73,7 +73,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   a change of alt text now clears the cache of all the processes on the database, through Postgres
   `LISTEN/NOTIFY` on a dedicated connection. Before, the other replicas served the old content for
   up to 5 minutes, and a site that reloaded a page on a webhook could keep the old content until the
-  next publish. Each process uses one more database connection. `genga.close()` stops it.
+  next publish. Each process uses one more database connection. `genga.close()` stops it. If
+  the listen fails, `ready()` still resolves: Genga logs a warning and tries again every 30
+  seconds.
 
 ## [0.4.0] - 2026-11-30
 
