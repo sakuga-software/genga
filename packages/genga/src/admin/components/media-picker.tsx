@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, SearchField, Spinner } from '@heroui/react';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem } from '../../types';
@@ -26,9 +26,12 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
   const [isLoadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  // Changes with each new search or opening: a page that comes after it belongs to an old list.
+  const listVersion = useRef(0);
   const t = text();
 
   useEffect(() => {
+    listVersion.current += 1;
     if (!isOpen) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -47,21 +50,21 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
   async function loadMore() {
     if (!page?.nextCursor) return;
     const from = page;
+    const version = listVersion.current;
     setLoadingMore(true);
     setLoadError(null);
     try {
       const next = await apiRequest<PickerPage>(
         `media?${pickerQuery(search, imagesOnly)}&cursor=${encodeURIComponent(page.nextCursor)}`,
       );
+      if (version !== listVersion.current) return;
       const added = appendNew(from.media, next.media).slice(from.media.length);
-      // A new search during the request replaces the page: its result must not join the new list.
-      setPage((current) =>
-        current === from ? { media: [...from.media, ...added], nextCursor: next.nextCursor } : current,
-      );
+      setPage({ media: [...from.media, ...added], nextCursor: next.nextCursor });
       setAnnouncement(t('loadedMore', { n: added.length, shown: from.media.length + added.length }));
       focusMedia(added[0]);
     } catch (caught) {
-      setLoadError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
+      if (version === listVersion.current)
+        setLoadError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
     } finally {
       setLoadingMore(false);
     }
