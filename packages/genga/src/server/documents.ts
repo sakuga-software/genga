@@ -20,7 +20,8 @@ import { badRequest, forbidden, GengaError, isUniqueViolation, notFound } from '
 import { loadMediaMap } from './media';
 import { documentEvent } from './events';
 import { previewTarget } from './preview';
-import { invalidatePublished, referencingCollections, relatedRecord } from './relations';
+import { announceCacheChange } from './cache-sync';
+import { affectedCollections, invalidatePublished, referencingCollections, relatedRecord } from './relations';
 import { render, text, type LocalText } from '../i18n/messages';
 import type { Locale } from '../i18n';
 
@@ -496,6 +497,7 @@ export function createDocuments(ctx: GengaContext) {
       const events = [documentEvent('document.published', eventInput)];
       if (previousSlug) events.push(documentEvent('document.slug_changed', eventInput));
       await ctx.events.record(tx, events);
+      await announceCacheChange(tx, affectedCollections(ctx, row.collection));
       return {
         events,
         collection: row.collection,
@@ -566,6 +568,7 @@ export function createDocuments(ctx: GengaContext) {
           ]
         : [];
       await ctx.events.record(tx, events);
+      await announceCacheChange(tx, affectedCollections(ctx, row.collection));
       return { row, events };
     });
     if (result === NOT_DUE) return NOT_DUE;

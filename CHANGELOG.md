@@ -69,6 +69,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The published cache with several server replicas (GNG-35). A publish, an unpublish, a delete or
+  a change of alt text now clears the cache of all the processes on the database, through Postgres
+  `LISTEN/NOTIFY` on a dedicated connection. Before, the other replicas served the old content for
+  up to 5 minutes, and a site that reloaded a page on a webhook could keep the old content until the
+  next publish. Each process uses one more database connection. `genga.close()` stops it. If
+  the listen fails, `ready()` still resolves: Genga logs a warning and tries again every 30
+  seconds.
 - Slug redirects (GNG-36). A redirect now belongs to its document (migration
   `0007_redirect_document`). The old URL of a deleted document no longer sends visitors with a 301
   to a new document that took its slug, and the old URL of an unpublished document gives 404, not a
