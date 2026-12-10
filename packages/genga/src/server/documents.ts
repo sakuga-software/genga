@@ -461,10 +461,11 @@ export function createDocuments(ctx: GengaContext) {
           throw error;
         }
         if (row.first_published_at) {
-          await tx`UPDATE genga_redirects SET to_slug = ${slug} WHERE collection = ${row.collection} AND to_slug = ${row.slug}`;
+          await tx`UPDATE genga_redirects SET to_slug = ${slug} WHERE document_id = ${id}`;
           await tx`
-            INSERT INTO genga_redirects (collection, from_slug, to_slug) VALUES (${row.collection}, ${row.slug}, ${slug})
-            ON CONFLICT (collection, from_slug) DO UPDATE SET to_slug = EXCLUDED.to_slug
+            INSERT INTO genga_redirects (collection, from_slug, to_slug, document_id)
+            VALUES (${row.collection}, ${row.slug}, ${slug}, ${id})
+            ON CONFLICT (collection, from_slug) DO UPDATE SET to_slug = EXCLUDED.to_slug, document_id = EXCLUDED.document_id
           `;
         }
       }
@@ -543,8 +544,10 @@ export function createDocuments(ctx: GengaContext) {
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
       if (!row) throw notFound(text('documentNotFound'));
-      if (remove) await tx`DELETE FROM genga_schedules WHERE document_id = ${id}`;
-      else if (!(await consumeSchedule(tx, id, 'unpublish', options))) return NOT_DUE;
+      if (remove) {
+        await tx`DELETE FROM genga_schedules WHERE document_id = ${id}`;
+        await tx`DELETE FROM genga_redirects WHERE document_id = ${id}`;
+      } else if (!(await consumeSchedule(tx, id, 'unpublish', options))) return NOT_DUE;
       assertCan(user, action, row);
       await tx`
         UPDATE genga_documents

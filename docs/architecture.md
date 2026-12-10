@@ -77,7 +77,7 @@ Reads tolerate old JSONB: unknown keys are ignored, missing keys take their defa
 - `genga_versions(id, document_id, data, created_at, created_by, kind, note)`
 - `genga_media(id, key, filename, mime, size, width, height, alt, sizes, created_at, created_by)`
 - `genga_tokens`: one-time setup, invite and password links (hashed)
-- `genga_redirects(collection, from_slug, to_slug)`
+- `genga_redirects(collection, from_slug, to_slug, document_id)`
 - `genga_audit(id, at, user_id, action, collection, document_id, detail)`
 - `genga_api_tokens(id, user_id, name, token_hash, scopes, created_at, last_used_at, expires_at, revoked_at)`:
   personal access tokens of the [MCP endpoint](./mcp.md) (hashed)
@@ -111,7 +111,9 @@ Every admin loader and action calls `requireUser`, then `can`. See [security](./
   `publish` takes a `draft_rev`.
 - The slug lives on the row. It is editable until the first publish. After that, a slug
   change takes effect at publish and writes a `genga_redirects` row; the site answers 301.
-- Delete unpublishes first. The slug becomes free again.
+  The site follows a redirect only while its document is published under the new slug. An
+  unpublished document gives 404 from its old URLs, and 301 again when it is published.
+- Delete unpublishes first and removes the redirects of the document. The slug becomes free again.
 
 ## Blocks and the live editor
 
