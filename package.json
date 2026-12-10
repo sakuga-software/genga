@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "changeset": "changeset",
     "build": "pnpm -r --if-present build",
     "dev": "pnpm -F genga-example-react-router dev",
     "docs:dev": "pnpm -F genga-docs dev",
@@ -20,6 +21,8 @@
     "i18n:check": "npx --yes @git8n/cli@0.1.1 check --locales packages/genga/src/i18n/locales"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "1.0.1",
+    "@changesets/cli": "3.0.3",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.94.0",
     "typescript": "^7.0.2"
