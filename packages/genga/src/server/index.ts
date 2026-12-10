@@ -8,6 +8,7 @@ import { createApiTokens } from './api-tokens';
 import { createApi } from './api';
 import { createAuth } from './auth';
 import { PublishedCache } from './cache';
+import { listenCacheChanges } from './cache-sync';
 import type { GengaContext, GengaLogger } from './context';
 import { createDocuments } from './documents';
 import {
@@ -217,10 +218,12 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
   const scheduler = createScheduler(ctx, documents, options.scheduler || {}, options.maxConnections ?? 10);
 
   let ready: Promise<void> | null = null;
+  let stopCacheSync: (() => Promise<void>) | null = null;
   function whenReady(): Promise<void> {
     ready ??= (async () => {
       await runMigrations(sql);
       await auth.ensureSetupToken();
+      stopCacheSync ??= await listenCacheChanges(ctx);
       events.start();
       if (options.scheduler !== false) scheduler.start();
     })().catch((error) => {
@@ -343,6 +346,8 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     async close() {
       await scheduler.stop();
       await events.stop();
+      await stopCacheSync?.();
+      stopCacheSync = null;
       await sql.end({ timeout: 5 });
     },
   };

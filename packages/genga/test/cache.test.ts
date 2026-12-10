@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PublishedCache } from '../src/server/cache';
-import { createUser, pngFile, useGenga } from './helpers';
+import { createGenga, type Genga } from '../src/server';
+import { TEST_URL } from './global-setup';
+import { createUser, pngFile, SITE, testConfig, useGenga } from './helpers';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -88,5 +90,86 @@ describe('published cache with the database', () => {
     await holder;
     await reader;
     expect(await ctx.genga.published.find('journal', doc.slug)).toBeNull();
+  });
+});
+
+describe('published cache across processes', () => {
+  const ctx = useGenga();
+  let other: Genga;
+
+  beforeAll(async () => {
+    other = createGenga(testConfig, {
+      databaseUrl: TEST_URL,
+      siteUrl: SITE,
+      mediaDir: ctx.mediaDir,
+      secureCookies: false,
+      scheduler: false,
+      logger: { info: () => {}, warn: () => {}, error: console.error },
+    });
+    await other.ready();
+  });
+
+  afterAll(async () => {
+    await other.close();
+  });
+
+  /** Asks `other` until `check` passes, for at most one second. */
+  async function within1s(read: () => Promise<unknown>, check: (value: unknown) => boolean) {
+    const until = Date.now() + 1_000;
+    let value = await read();
+    while (!check(value) && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      value = await read();
+    }
+    return value;
+  }
+
+  const titleOf = (doc: unknown) => (doc as { data: { title: string } } | null)?.data.title;
+
+  it('clears the cache of the other process after a publish and an unpublish', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const doc = await ctx.genga.documents.create(editor, 'journal', { title: 'Avant' });
+    await ctx.genga.documents.publish(editor, doc.id, 1);
+    expect(titleOf(await other.published.find('journal', doc.slug))).toBe('Avant');
+
+    const saved = await ctx.genga.documents.saveDraft(editor, doc.id, { title: 'Après', slug: doc.slug }, 1);
+    await ctx.genga.documents.publish(editor, doc.id, saved.draftRev);
+    const read = () => other.published.find('journal', doc.slug);
+    expect(titleOf(await within1s(read, (value) => titleOf(value) === 'Après'))).toBe('Après');
+
+    await ctx.genga.documents.unpublish(editor, doc.id);
+    expect(await within1s(read, (value) => value === null)).toBeNull();
+  });
+
+  it('clears the cache of the other process after a change of alt text', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const { media } = await ctx.genga.media.upload(editor, await pngFile(), 'Ancien alt');
+    const doc = await ctx.genga.documents.create(editor, 'journal', { title: 'Image', cover: media.id });
+    await ctx.genga.documents.publish(editor, doc.id, 1);
+    const altOf = (value: unknown) => (value as { data: { cover: { alt: string } } } | null)?.data.cover.alt;
+    const read = () => other.published.find('journal', doc.slug);
+    expect(altOf(await read())).toBe('Ancien alt');
+
+    await ctx.genga.media.updateAlt(editor, media.id, 'Nouvel alt');
+    expect(altOf(await within1s(read, (value) => altOf(value) === 'Nouvel alt'))).toBe('Nouvel alt');
+  });
+
+  it('clears its whole cache when its listen connection comes back', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const doc = await ctx.genga.documents.create(editor, 'journal', { title: 'Avant' });
+    await ctx.genga.documents.publish(editor, doc.id, 1);
+    expect(titleOf(await other.published.find('journal', doc.slug))).toBe('Avant');
+
+    // A change that no process announces, as during a lost connection: only a full clear shows it.
+    await ctx.genga.sql`
+      UPDATE genga_versions SET data = jsonb_set(data, '{title}', '"Sans annonce"') WHERE document_id = ${doc.id}
+    `;
+    expect(titleOf(await other.published.find('journal', doc.slug))).toBe('Avant');
+    await ctx.genga.sql`
+      SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+      WHERE datname = current_database() AND query ILIKE 'listen%' AND pid <> pg_backend_pid()
+    `;
+    const read = () => other.published.find('journal', doc.slug);
+    expect(titleOf(await within1s(read, (value) => titleOf(value) === 'Sans annonce'))).toBe('Sans annonce');
   });
 });

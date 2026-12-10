@@ -241,8 +241,11 @@ that are already in the local directory do not move by themselves: copy them to 
 
 - **Replicas.** With the local media directory, run one container: the volume is local to it.
   With [S3 storage](#s3-storage), several containers share the files. Each container keeps its
-  own published cache and rate limits: after a publish, the other containers can serve the old
-  content for up to 5 minutes, and a client can make the rate limit once per container.
+  own published cache, and a publish clears it in all containers through Postgres
+  `LISTEN/NOTIFY`. This needs a direct connection, or a pooler in session mode: behind PgBouncer
+  in transaction mode, the notifications do not arrive, and the other containers can serve the
+  old content for up to 5 minutes. The rate limits stay per container: a client can make the
+  limit once per container.
 - **Backups.** Back up the database (`pg_dump`) and the `/data` volume (or the bucket) together.
 - **Upgrades.** Pull the new tag and restart. The migrations are expand-only and run at
   start under an advisory lock.

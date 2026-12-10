@@ -7,8 +7,9 @@ const MAX_NEGATIVE_ENTRIES = 500;
 
 /**
  * In-process cache of published content. Publish, unpublish and delete clear the
- * entries of their collection. If the database fails, a stale entry answers.
- * This works because Genga runs as one replica.
+ * entries of their collection, in this process at once and in the other processes on the
+ * same database through `LISTEN/NOTIFY` (see `cache-sync.ts`). If the database fails, a
+ * stale entry answers.
  */
 export class PublishedCache {
   private entries = new Map<string, Entry>();
