@@ -61,6 +61,8 @@ function conflict(draftRev: number | null) {
 
 type ScheduleRow = { action: ScheduleAction; run_at: Date; failed_at: Date | null; last_error: string | null };
 
+type DraftWrite = { id: string; input: unknown; draftRev: number; locale?: Locale };
+
 /** `scheduled`: the runner acts for the user who saved the schedule, and only if the row is still due. */
 type RunOptions = { scheduled?: boolean };
 
@@ -334,18 +336,21 @@ export function createDocuments(ctx: GengaContext) {
       (data.slug as string) || slugify(title) || render(text('untitledSlug'), ctx.adminLocale),
     );
     data.slug = slug;
-    const [row] = await sql<{ id: string }[]>`
-      INSERT INTO genga_documents (collection, slug, draft, created_by, draft_updated_by)
-      VALUES (${collectionName}, ${slug}, ${sql.json(data as never)}, ${user.id}, ${user.id})
-      RETURNING id
-    `;
-    await audit(ctx, user.id, 'document.create', { collection: collectionName, documentId: row.id });
+    const row = await sql.begin(async (tx) => {
+      const [created] = await tx<{ id: string }[]>`
+        INSERT INTO genga_documents (collection, slug, draft, created_by, draft_updated_by)
+        VALUES (${collectionName}, ${slug}, ${tx.json(data as never)}, ${user.id}, ${user.id})
+        RETURNING id
+      `;
+      await audit(tx, user.id, 'document.create', { collection: collectionName, documentId: created.id });
+      return created;
+    });
     return { id: row.id, slug };
   }
 
   /**
    * The slug of a document that was ever published changes only at publish, with a redirect.
-   * `locale` is the language of `slugError`.
+   * `locale` is the language of `slugError`. This autosave of the editor writes no audit entry.
    */
   async function saveDraft(
     user: PublicUser,
@@ -354,6 +359,19 @@ export function createDocuments(ctx: GengaContext) {
     draftRev: number,
     locale: Locale = ctx.adminLocale,
   ) {
+    return writeDraft(user, { id, input, draftRev, locale }, null);
+  }
+
+  /**
+   * Like `saveDraft`, for a write from outside the editor (MCP). It also writes a
+   * `document.update` audit entry in the same transaction.
+   */
+  async function updateDraft(user: PublicUser, draft: DraftWrite & { mode: 'merge' | 'replace' }) {
+    return writeDraft(user, draft, { mode: draft.mode });
+  }
+
+  async function writeDraft(user: PublicUser, draft: DraftWrite, auditDetail: Record<string, unknown> | null) {
+    const { id, input, draftRev, locale = ctx.adminLocale } = draft;
     if (!isUuid(id)) throw notFound();
     const result = await sql.begin(async (tx) => {
       const [row] = await tx<DocumentRow[]>`
@@ -394,6 +412,13 @@ export function createDocuments(ctx: GengaContext) {
         WHERE id = ${id}
         RETURNING draft_rev, published_rev, published_version_id
       `;
+      if (auditDetail) {
+        await audit(tx, user.id, 'document.update', {
+          collection: row.collection,
+          documentId: id,
+          detail: { draftRev: updated.draft_rev, ...auditDetail },
+        });
+      }
       return { updated, slug, slugError, collection };
     });
     return {
@@ -498,6 +523,11 @@ export function createDocuments(ctx: GengaContext) {
       if (previousSlug) events.push(documentEvent('document.slug_changed', eventInput));
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, affectedCollections(ctx, row.collection));
+      await audit(tx, user.id, 'document.publish', {
+        collection: row.collection,
+        documentId: id,
+        detail: { versionId: version.id, previousSlug, ...(options.scheduled && { scheduled: true }) },
+      });
       return {
         events,
         collection: row.collection,
@@ -511,19 +541,7 @@ export function createDocuments(ctx: GengaContext) {
     if (result === NOT_DUE) return NOT_DUE;
     const { events, ...published } = result;
     invalidatePublished(ctx, published.collection);
-    try {
-      await audit(ctx, user.id, 'document.publish', {
-        collection: published.collection,
-        documentId: id,
-        detail: {
-          versionId: published.versionId,
-          previousSlug: published.previousSlug,
-          ...(options.scheduled && { scheduled: true }),
-        },
-      });
-    } finally {
-      await ctx.events.dispatch(events);
-    }
+    await ctx.events.dispatch(events);
     return { ...published, status: 'published' as DocumentStatus };
   }
 
@@ -569,20 +587,17 @@ export function createDocuments(ctx: GengaContext) {
         : [];
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, affectedCollections(ctx, row.collection));
+      await audit(tx, user.id, remove ? 'document.delete' : 'document.unpublish', {
+        collection: row.collection,
+        documentId: id,
+        ...(options.scheduled && { detail: { scheduled: true } }),
+      });
       return { row, events };
     });
     if (result === NOT_DUE) return NOT_DUE;
     const { row, events } = result;
     invalidatePublished(ctx, row.collection);
-    try {
-      await audit(ctx, user.id, remove ? 'document.delete' : 'document.unpublish', {
-        collection: row.collection,
-        documentId: id,
-        ...(options.scheduled && { detail: { scheduled: true } }),
-      });
-    } finally {
-      await ctx.events.dispatch(events);
-    }
+    await ctx.events.dispatch(events);
     return null;
   }
 
@@ -650,25 +665,35 @@ export function createDocuments(ctx: GengaContext) {
             failed_at = NULL, last_error = NULL, attempts = 0
         `;
       }
-      return { collection: row.collection, schedule: await scheduleOf(id, tx) };
+      const saved = await scheduleOf(id, tx);
+      await audit(tx, user.id, 'document.schedule', {
+        collection: row.collection,
+        documentId: id,
+        detail: { publishAt: saved.publish?.at ?? null, unpublishAt: saved.unpublish?.at ?? null },
+      });
+      return saved;
     });
-    await audit(ctx, user.id, 'document.schedule', {
-      collection: result.collection,
-      documentId: id,
-      detail: { publishAt: result.schedule.publish?.at ?? null, unpublishAt: result.schedule.unpublish?.at ?? null },
-    });
-    return { schedule: result.schedule };
+    return { schedule: result };
   }
 
   async function saveVersion(user: PublicUser, id: string, note: unknown) {
     const row = await findRow(id);
     assertCan(user, 'update', row);
     const text = typeof note === 'string' ? note.trim().slice(0, 200) : '';
-    const [version] = await sql<{ id: string }[]>`
-      INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by)
-      VALUES (${id}, 'draft', ${row.slug}, ${sql.json(row.draft as never)}, ${text || null}, ${user.id})
-      RETURNING id
-    `;
+    // Only this explicit save is audited. The autosave of the draft runs every few seconds.
+    const version = await sql.begin(async (tx) => {
+      const [saved] = await tx<{ id: string }[]>`
+        INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by)
+        VALUES (${id}, 'draft', ${row.slug}, ${tx.json(row.draft as never)}, ${text || null}, ${user.id})
+        RETURNING id
+      `;
+      await audit(tx, user.id, 'document.save_version', {
+        collection: row.collection,
+        documentId: id,
+        detail: { versionId: saved.id },
+      });
+      return saved;
+    });
     return { id: version.id };
   }
 
@@ -729,12 +754,12 @@ export function createDocuments(ctx: GengaContext) {
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
         VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', { version: versionId.slice(0, 8) }), ctx.adminLocale)}, ${user.id}, clock_timestamp())
       `;
-      return { collection: row.collection, updated, data };
-    });
-    await audit(ctx, user.id, 'document.restore', {
-      collection: result.collection,
-      documentId: id,
-      detail: { versionId },
+      await audit(tx, user.id, 'document.restore', {
+        collection: row.collection,
+        documentId: id,
+        detail: { versionId },
+      });
+      return { updated, data };
     });
     return { draftRev: result.updated.draft_rev, status: statusOf(result.updated), draft: result.data };
   }
@@ -749,18 +774,20 @@ export function createDocuments(ctx: GengaContext) {
    * again. `runAt` is the date that the runner listed: a schedule saved again since then is not touched.
    */
   async function failSchedule(id: string, action: ScheduleAction, runAt: Date, message: string) {
-    const rows = await sql<{ collection: string; created_by: string | null }[]>`
-      UPDATE genga_schedules s SET failed_at = now(), last_error = ${message}
-      FROM genga_documents d
-      WHERE s.document_id = ${id} AND s.action = ${action} AND date_trunc('milliseconds', s.run_at) = ${runAt} AND s.failed_at IS NULL
-        AND d.id = s.document_id
-      RETURNING d.collection, s.created_by
-    `;
-    if (!rows[0]) return;
-    await audit(ctx, rows[0].created_by, 'document.schedule_failed', {
-      collection: rows[0].collection,
-      documentId: id,
-      detail: { action, error: message },
+    await sql.begin(async (tx) => {
+      const [row] = await tx<{ collection: string; created_by: string | null }[]>`
+        UPDATE genga_schedules s SET failed_at = now(), last_error = ${message}
+        FROM genga_documents d
+        WHERE s.document_id = ${id} AND s.action = ${action} AND date_trunc('milliseconds', s.run_at) = ${runAt} AND s.failed_at IS NULL
+          AND d.id = s.document_id
+        RETURNING d.collection, s.created_by
+      `;
+      if (!row) return;
+      await audit(tx, row.created_by, 'document.schedule_failed', {
+        collection: row.collection,
+        documentId: id,
+        detail: { action, error: message },
+      });
     });
   }
 
@@ -772,6 +799,7 @@ export function createDocuments(ctx: GengaContext) {
     publishedData,
     create,
     saveDraft,
+    updateDraft,
     publish,
     unpublish,
     schedule,

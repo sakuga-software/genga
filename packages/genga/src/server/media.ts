@@ -211,9 +211,9 @@ export function createMedia(ctx: GengaContext) {
           ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
         RETURNING *
       `;
+      await audit(tx, user.id, 'media.upload', { detail: { mediaId: row.id } });
       return { row, deduplicated: false };
     });
-    if (!result.deduplicated) await audit(ctx, user.id, 'media.upload', { detail: { mediaId: result.row.id } });
     return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
   }
 
@@ -231,6 +231,7 @@ export function createMedia(ctx: GengaContext) {
       const events = [mediaEvent('media.updated', new Date().toISOString())];
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, Object.keys(ctx.config.collections));
+      await audit(tx, user.id, 'media.update', { detail: { mediaId: id } });
       return { row, events };
     });
     for (const name of Object.keys(ctx.config.collections)) ctx.cache.invalidate(name);
@@ -267,7 +268,7 @@ export function createMedia(ctx: GengaContext) {
     if (!can(user, 'media.delete')) throw forbidden();
     if (!isUuid(id)) throw notFound(localText('mediaNotFound'));
     const deleted = mediaEvent('media.deleted', new Date().toISOString());
-    const row = await sql.begin(async (tx) => {
+    await sql.begin(async (tx) => {
       const [row] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE id = ${id} FOR UPDATE`;
       if (!row) throw notFound(localText('mediaNotFound'));
       await lockHash(tx, row.hash);
@@ -283,19 +284,15 @@ export function createMedia(ctx: GengaContext) {
         );
       }
       await tx`DELETE FROM genga_media WHERE id = ${id}`;
-      // Record before the file deletes: a failure then rolls back before a file is gone. The price is
-      // that the global events lock waits for the storage I/O of this rare action.
+      // Record and audit before the file deletes: a failure then rolls back before a file is gone. The
+      // price is that the global events lock waits for the storage I/O of this rare action.
       await ctx.events.record(tx, [deleted]);
+      await audit(tx, user.id, 'media.delete', { detail: { mediaId: id, filename: row.filename } });
       for (const key of [row.key, ...(row.sizes ?? []).map((size) => size.key)]) {
         await ctx.storage.delete(key).catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
       }
-      return row;
     });
-    try {
-      await audit(ctx, user.id, 'media.delete', { detail: { mediaId: id, filename: row.filename } });
-    } finally {
-      await ctx.events.dispatch([deleted]);
-    }
+    await ctx.events.dispatch([deleted]);
   }
 
   /** The metadata of one media item, without an access check. Its files are public too. */

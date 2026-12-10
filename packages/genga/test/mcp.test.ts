@@ -382,6 +382,11 @@ describe('MCP server', () => {
       expect(listed.structuredContent?.media.map((item: { id: string }) => item.id)).toEqual([media.id]);
       const alt = await call(client, 'update_media_alt', { id: media.id, alt: 'Nouvelle' });
       expect(alt.structuredContent?.media.alt).toBe('Nouvelle');
+      const audited = await ctx.genga.sql<{ detail: Record<string, unknown> }[]>`
+        SELECT detail FROM genga_audit WHERE action = 'media.update'
+      `;
+      expect(audited).toHaveLength(1);
+      expect(audited[0].detail).toMatchObject({ mediaId: media.id, via: 'mcp' });
     });
 
     it('upload_media refuses a file that is not an allowed type', async () => {
