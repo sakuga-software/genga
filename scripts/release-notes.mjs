@@ -5,7 +5,8 @@
 // `genga` first, under a heading with the package name.
 //
 // The notes leave out the "Updated dependencies" entries and the sections with no other entry.
-// If `packages/genga/CHANGELOG.md` has no section for the version, the script fails.
+// The script fails if `packages/genga/CHANGELOG.md` has no section for the version, or if no
+// package has a change.
 //
 // Usage: node scripts/release-notes.mjs <version> [output file]
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -74,6 +75,13 @@ for (const dir of dirs) {
   }
   const changes = keepChanges(section);
   if (changes !== '') parts.push(`## ${packageName(dir)}\n\n${changes}`);
+}
+
+if (parts.length === 0) {
+  console.error(
+    `The CHANGELOG.md files have no change for ${version}: only "Updated dependencies" or "No changes in this release.". Add a changeset before you release.`,
+  );
+  process.exit(1);
 }
 
 const notes = `${parts.join('\n\n')}\n`;
