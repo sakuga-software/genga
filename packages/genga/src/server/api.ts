@@ -94,7 +94,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
     if (name === 'dashboard' && !id) return json(await views.dashboard(user));
     if (name === 'collection' && id) return json(await views.collection(user, id, params));
     if (name === 'document' && id) return json(await views.document(user, id));
-    if (name === 'media' && !id) return json(await views.media(user));
+    if (name === 'media' && !id) return json(await views.media(user, params));
     if (name === 'users' && !id) return json(await views.users(user));
     if (name === 'tokens' && !id) return json(await views.tokens(user));
     throw notFound(text('unknownApiRoute'));
@@ -127,9 +127,15 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
 
     if (resource === 'documents') {
       if (!id && method === 'GET') {
-        const url = new URL(request.url);
-        const collection = url.searchParams.get('collection') ?? '';
-        return json({ documents: await documents.list(user, collection, { search: url.searchParams.get('q') ?? '' }) });
+        const params = new URL(request.url).searchParams;
+        const collection = params.get('collection') ?? '';
+        return json(
+          await documents.page(user, collection, {
+            search: params.get('q') ?? '',
+            cursor: params.get('cursor'),
+            limit: params.get('limit'),
+          }),
+        );
       }
       if (!id && method === 'POST') {
         const body = await readJson(request);
@@ -197,8 +203,14 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
 
     if (resource === 'media') {
       if (!id && method === 'GET') {
-        const url = new URL(request.url);
-        return json({ media: await media.list(user, { search: url.searchParams.get('q') ?? '' }) });
+        const params = new URL(request.url).searchParams;
+        return json(
+          await media.page(user, {
+            search: params.get('q') ?? '',
+            cursor: params.get('cursor'),
+            limit: params.get('limit'),
+          }),
+        );
       }
       if (!id && method === 'POST') {
         const form = await readForm(request, ctx.maxUploadBytes + UPLOAD_OVERHEAD_BYTES);

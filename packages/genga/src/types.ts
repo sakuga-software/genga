@@ -138,6 +138,10 @@ export type DashboardData = {
 export type CollectionPageData = {
   collection: CollectionNav;
   documents: DocumentSummary[];
+  /** The cursor of the next page, or null on the last page. */
+  nextCursor: string | null;
+  /** The number of documents that match the search and the filter. */
+  total: number;
   search: string;
   status: DocumentStatus | 'all';
 };
@@ -148,7 +152,14 @@ export type DocumentPageData = {
   schema: import('./config').SerializedSchema;
 };
 
-export type MediaPageData = { media: MediaItem[]; canDelete: boolean; canUpload: boolean };
+export type MediaPageData = {
+  media: MediaItem[];
+  /** The cursor of the next page, or null on the last page. */
+  nextCursor: string | null;
+  total: number;
+  canDelete: boolean;
+  canUpload: boolean;
+};
 
 export type UsersPageData = { users: PublicUser[]; currentUserId: string };
 

@@ -139,6 +139,37 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
   await checkScreen(page, 'collection');
 });
 
+test('the collection shows 100 documents, and loads the next ones on request', async () => {
+  const created: string[] = [];
+  for (let index = 0; index < 101; index += 1) {
+    const response = await page.request.post(`${SITE}/admin/api/documents`, {
+      headers: { origin: SITE },
+      data: { collection: 'posts', data: { title: `Bulk ${index}` } },
+    });
+    expect(response.status()).toBe(201);
+    created.push(((await response.json()) as { id: string }).id);
+  }
+  await page.goto(`${SITE}/admin/collections/posts`);
+  const oldest = page.getByRole('link', { name: /Hello, live preview/ });
+  await expect(page.getByText(/^100 of \d+ shown$/)).toBeVisible();
+  await expect(oldest).toHaveCount(0);
+
+  const loadMore = page.getByRole('button', { name: 'Load more' });
+  await loadMore.focus();
+  await page.keyboard.press('Enter');
+  await expect(oldest).toBeVisible();
+  await expect(loadMore).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: /more documents? loaded/ })).toHaveCount(1);
+  await expect(page.getByRole('row', { name: /^Bulk 0 / })).toBeFocused();
+  await checkScreen(page, 'collection-more');
+
+  // The later passes find the post on the first page.
+  for (const id of created) {
+    const response = await page.request.delete(`${SITE}/admin/api/documents/${id}`, { headers: { origin: SITE } });
+    expect(response.ok()).toBe(true);
+  }
+});
+
 test('an invitation gives a one-time link', async () => {
   await page.goto(`${SITE}/admin/users`);
   await page.getByLabel('Email').fill('author@example.com');

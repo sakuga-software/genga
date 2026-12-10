@@ -64,7 +64,7 @@ describe('genga.handle', () => {
       at('/admin/api/documents?collection=journal', { headers: { cookie: cookie.split(';')[0] } }),
     );
     expect(listed?.status).toBe(200);
-    expect(await listed?.json()).toEqual({ documents: [] });
+    expect(await listed?.json()).toEqual({ documents: [], nextCursor: null });
   });
 
   it('logs one deprecation warning per process for genga.admin', async () => {

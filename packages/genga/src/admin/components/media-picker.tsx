@@ -26,7 +26,7 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
     if (!isOpen) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      apiRequest<{ media: MediaItem[] }>(`media?q=${encodeURIComponent(search)}`)
+      apiRequest<{ media: MediaItem[] }>(`media?q=${encodeURIComponent(search)}&limit=200`)
         .then((result) => !cancelled && setItems(result.media))
         .catch(() => !cancelled && setItems([]));
     }, 200);

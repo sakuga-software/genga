@@ -301,6 +301,14 @@ passes the origin check, and every route needs a session except `session` and `s
 | `GET <adminPath>/api/consent?<query>`       | The OAuth consent screen of the authorization request in the query string |
 | `POST <adminPath>/api/consent?<query>`      | `{ decision, scopes }`: gives `{ location }` of the client, or `{ page }` |
 
+The lists come in pages, newest first. `views/collection/<name>`, `views/media`,
+`GET <adminPath>/api/documents?collection=` and `GET <adminPath>/api/media` take `limit` (1 to 200,
+default 100) and `cursor`, and give `nextCursor` (`null` on the last page). The two views also give
+`total`, the number of items that match the search and the filter. Pass the `nextCursor` of a page
+as `cursor` to get the next page. A cursor holds a position, not an offset: an item that is added
+or changes between two pages makes no other item show twice or not at all. A cursor or a limit that
+is not valid answers 400.
+
 The sign-in routes keep the login limits and the body limit of the forms (16 KiB). Their `next`
 and `location` are always paths of the admin. The consent routes are not under `api/oauth`, because
 that path answers without the session.
