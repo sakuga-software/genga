@@ -12,6 +12,8 @@ import fr from '../../i18n/locales/fr/media-picker.json';
 const text = messages(en, fr);
 
 type PickerPage = { media: MediaItem[]; nextCursor: string | null };
+/** A list keeps the query of its first page: its cursor is valid for that query only. */
+type PickerList = PickerPage & { query: string };
 
 type MediaPickerProps = {
   isOpen: boolean;
@@ -21,12 +23,12 @@ type MediaPickerProps = {
 };
 
 export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false }: MediaPickerProps) {
-  const [page, setPage] = useState<PickerPage | null>(null);
+  const [page, setPage] = useState<PickerList | null>(null);
   const [search, setSearch] = useState('');
   const [isLoadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  // Changes with each new search or opening: a page that comes after it belongs to an old list.
+  // Changes when a search starts and when its first page comes: a later page of the old list is dropped.
   const listVersion = useRef(0);
   const t = text();
 
@@ -34,10 +36,16 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
     listVersion.current += 1;
     if (!isOpen) return;
     let cancelled = false;
+    const query = pickerQuery(search, imagesOnly);
+    const show = (first: PickerPage) => {
+      if (cancelled) return;
+      listVersion.current += 1;
+      setPage({ ...first, query });
+    };
     const timer = window.setTimeout(() => {
-      apiRequest<PickerPage>(`media?${pickerQuery(search, imagesOnly)}`)
-        .then((result) => !cancelled && setPage(result))
-        .catch(() => !cancelled && setPage({ media: [], nextCursor: null }));
+      apiRequest<PickerPage>(`media?${query}`)
+        .then(show)
+        .catch(() => show({ media: [], nextCursor: null }));
     }, 200);
     return () => {
       cancelled = true;
@@ -54,12 +62,10 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
     setLoadingMore(true);
     setLoadError(null);
     try {
-      const next = await apiRequest<PickerPage>(
-        `media?${pickerQuery(search, imagesOnly)}&cursor=${encodeURIComponent(page.nextCursor)}`,
-      );
+      const next = await apiRequest<PickerPage>(`media?${from.query}&cursor=${encodeURIComponent(page.nextCursor)}`);
       if (version !== listVersion.current) return;
       const added = appendNew(from.media, next.media).slice(from.media.length);
-      setPage({ media: [...from.media, ...added], nextCursor: next.nextCursor });
+      setPage({ ...from, media: [...from.media, ...added], nextCursor: next.nextCursor });
       setAnnouncement(t('loadedMore', { n: added.length, shown: from.media.length + added.length }));
       focusMedia(added[0]);
     } catch (caught) {
