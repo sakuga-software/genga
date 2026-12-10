@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/server';
 import { createUser, pngFile, request, SITE, useGenga } from './helpers';
@@ -42,6 +43,20 @@ describe('audit log', () => {
   const loginRequest = () => request('/admin/login', { headers: { 'x-forwarded-for': '203.0.113.7' } });
 
   describe('an audit entry commits or rolls back with its action', () => {
+    it('rolls back an upload when its audit entry fails, and deletes its files', async () => {
+      const editor = await createUser(ctx.genga, 'editor');
+      const files = async () =>
+        (await readdir(ctx.mediaDir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
+      const before = (await files()).length;
+      await breakAuditOf('media.upload');
+
+      const file = await pngFile('orphan.png', { r: 9, g: 8, b: 7 });
+      await expect(ctx.genga.media.upload(editor, file)).rejects.toThrow('audit insert failed');
+
+      expect(await ctx.genga.sql`SELECT 1 FROM genga_media`).toHaveLength(0);
+      expect(await files()).toHaveLength(before);
+    });
+
     it('rolls back a publish when its audit entry fails', async () => {
       const editor = await createUser(ctx.genga, 'editor');
       const { id } = await ctx.genga.documents.create(editor, 'journal', { title: 'Atomic' });
