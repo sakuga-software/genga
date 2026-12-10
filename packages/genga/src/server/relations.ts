@@ -215,10 +215,12 @@ export function referencingCollections(ctx: Pick<GengaContext, 'config' | 'block
   return byTarget.get(target) ?? [];
 }
 
+/** A collection and the collections that embed its documents: a change to it can change their content. */
+export function affectedCollections(ctx: Pick<GengaContext, 'config' | 'blocks'>, collection: string): string[] {
+  return [...new Set([collection, ...referencingCollections(ctx, collection)])];
+}
+
 /** Clears the published cache of a collection and of the collections that embed its documents. */
 export function invalidatePublished(ctx: GengaContext, collection: string) {
-  ctx.cache.invalidate(collection);
-  for (const name of referencingCollections(ctx, collection)) {
-    if (name !== collection) ctx.cache.invalidate(name);
-  }
+  for (const name of affectedCollections(ctx, collection)) ctx.cache.invalidate(name);
 }

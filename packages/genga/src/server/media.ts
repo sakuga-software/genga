@@ -8,6 +8,7 @@ import { collectMediaIds } from '../populate';
 import type { MediaItem, PublicUser } from '../types';
 import { isUuid } from '../uuid';
 import { audit } from './auth';
+import { announceCacheChange } from './cache-sync';
 import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, notFound } from './errors';
 import { DEFAULT_MEDIA_PATH } from '../paths';
@@ -229,6 +230,7 @@ export function createMedia(ctx: GengaContext) {
       if (!row) throw notFound(localText('mediaNotFound'));
       const events = [mediaEvent('media.updated', new Date().toISOString())];
       await ctx.events.record(tx, events);
+      await announceCacheChange(tx, Object.keys(ctx.config.collections));
       return { row, events };
     });
     for (const name of Object.keys(ctx.config.collections)) ctx.cache.invalidate(name);

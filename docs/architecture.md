@@ -131,13 +131,17 @@ See [blocks](./blocks.md) and [preview bridge](./preview-bridge.md).
 ## Cache
 
 An in-process cache keeps the published documents per `(collection, slug)` and per list.
-Publish and unpublish invalidate it. It serves stale data if the database fails. The browser
+Publish and unpublish invalidate it. It serves stale data if the database fails.
+The change also sends `NOTIFY genga_cache` at commit. Each process listens on a dedicated
+connection and clears the collections it receives, so the other replicas do not serve old
+content. When that connection comes back after a cut, the process clears its whole cache. The browser
 gets `Cache-Control: public, max-age=0, must-revalidate` with an `ETag` from the version id.
 
 ## Operations
 
-- One replica only: the published cache, the login rate limit and the local media volume
-  are local to the process. This also holds for the headless server.
+- Embedded mode: one replica. The rate limits and the local media volume are local to the
+  process. The headless server can run several replicas with S3 storage: see
+  [its operations](./headless-server.md#operations).
 - Back up the database (`pg_dump`) and the media directory together. A media row without its
   file answers 404; a file without its row is never served.
 - Without `DATABASE_URL`, the app can keep the CMS off: content routes use a fallback and
