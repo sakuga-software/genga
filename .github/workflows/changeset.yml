@@ -1,0 +1,71 @@
+name: Changeset
+
+# A pull request that changes a released package (`packages/*` or `apps/server`) must add a
+# changeset. See CONTRIBUTING.md. The check uses no secret, so it also runs on a pull request
+# from a fork.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changeset-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Changeset
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Skip the check
+        id: skip
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          NO_CHANGESET: ${{ contains(github.event.pull_request.labels.*.name, 'no-changeset') }}
+        run: |
+          reason=""
+          if [ "$NO_CHANGESET" = true ]; then
+            reason="the label no-changeset is on the pull request"
+          elif [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$HEAD_REF" = changeset-release/main ]; then
+            reason="this is the pull request \"chore: version packages\""
+          elif [ "$AUTHOR" = "dependabot[bot]" ]; then
+            reason="Dependabot cannot write a changeset"
+          fi
+          if [ -n "$reason" ]; then
+            echo "No check: $reason."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.skip.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Changesets compares the pull request with the merge base on `main`.
+          fetch-depth: 0
+
+      # The pnpm installer needs Node: set up Node first.
+      - if: steps.skip.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - if: steps.skip.outputs.skip != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - if: steps.skip.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - if: steps.skip.outputs.skip != 'true'
+        name: Check the changesets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! pnpm exec changeset status --verbose --since "origin/$BASE_REF"; then
+            echo "::error::This pull request changes a released package and adds no changeset. Run \"pnpm changeset\" and commit the file. If the change needs no release, run \"pnpm changeset --empty\"."
+            exit 1
+          fi
