@@ -22,7 +22,7 @@ import { documentEvent } from './events';
 import { previewTarget } from './preview';
 import { announceCacheChange } from './cache-sync';
 import { affectedCollections, invalidatePublished, referencingCollections, relatedRecord } from './relations';
-import { render, text, type LocalText } from '../i18n/messages';
+import { issueText, render, renderIssue, text, type LocalText } from '../i18n/messages';
 import type { Locale } from '../i18n';
 
 type DocumentRow = {
@@ -95,12 +95,24 @@ function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
+// Before GNG-39, the note of the version kept before a restore was this French text.
+const LEGACY_BEFORE_RESTORE_NOTE = 'Avant restauration';
+
+/**
+ * The note of a version in the language of the reader. Genga writes its own notes as message
+ * keys (`issueText`), so each reader gets them in their language. A note of a person stays as it is.
+ */
+function versionNote(note: string, locale: Locale): string {
+  if (note === LEGACY_BEFORE_RESTORE_NOTE) return render(text('versionBeforeRestore'), locale);
+  return renderIssue(note, locale);
+}
+
 export function createDocuments(ctx: GengaContext) {
   const { sql } = ctx;
   const authorLabel = () => sql`COALESCE(NULLIF(btrim(u.name), ''), u.email)`;
 
   function collectionOf(name: string): CollectionConfig {
-    if (!Object.hasOwn(ctx.config.collections, name)) throw notFound(`Collection inconnue : ${name}`);
+    if (!Object.hasOwn(ctx.config.collections, name)) throw notFound(text('unknownCollectionName', { name }));
     return ctx.config.collections[name];
   }
 
@@ -156,7 +168,7 @@ export function createDocuments(ctx: GengaContext) {
     const fields = Object.entries(collection.fields)
       .filter(([, field]) => field.type === 'tags')
       .map(([field]) => field);
-    if (!fields.length) throw badRequest(`La collection ${name} n'a pas de champ tags.`);
+    if (!fields.length) throw badRequest(text('collectionWithoutTags', { name }));
     const value = sql.json([tag] as never);
     return fields
       .map((field) => sql`d.draft->(${field}::text) @> ${value}`)
@@ -669,7 +681,7 @@ export function createDocuments(ctx: GengaContext) {
     return { id: version.id };
   }
 
-  async function versions(user: PublicUser, id: string): Promise<VersionSummary[]> {
+  async function versions(user: PublicUser, id: string, locale: Locale = ctx.adminLocale): Promise<VersionSummary[]> {
     const row = await findRow(id);
     assertCan(user, 'read', row);
     const rows = await sql<
@@ -682,7 +694,7 @@ export function createDocuments(ctx: GengaContext) {
     return rows.map((version) => ({
       id: version.id,
       kind: version.kind,
-      note: version.note,
+      note: version.note && versionNote(version.note, locale),
       createdAt: version.created_at.toISOString(),
       authorName: version.author_name,
       isPublished: version.id === row.published_version_id,
@@ -712,7 +724,7 @@ export function createDocuments(ctx: GengaContext) {
       // now() is the same for the whole transaction: clock_timestamp() keeps the two versions in order.
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'draft', ${row.slug}, ${tx.json(row.draft as never)}, 'Avant restauration', ${user.id}, clock_timestamp())
+        VALUES (${id}, 'draft', ${row.slug}, ${tx.json(row.draft as never)}, ${issueText('versionBeforeRestore')}, ${user.id}, clock_timestamp())
       `;
       const [updated] = await tx<
         { draft_rev: number; published_rev: number | null; published_version_id: string | null }[]
@@ -724,7 +736,7 @@ export function createDocuments(ctx: GengaContext) {
       `;
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', { version: versionId.slice(0, 8) }), ctx.adminLocale)}, ${user.id}, clock_timestamp())
+        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${issueText('restoredFrom', { version: versionId.slice(0, 8) })}, ${user.id}, clock_timestamp())
       `;
       return { collection: row.collection, updated, data };
     });

@@ -271,7 +271,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       const doc = await documents.get(user, id);
       const [published, versions] = await Promise.all([
         documents.publishedData(user, id),
-        documents.versions(user, id),
+        documents.versions(user, id, 'en'),
       ]);
       const collection = ctx.config.collections[doc.collection];
       return {
@@ -512,7 +512,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       },
       (args) =>
         run('read', async () => {
-          const versions = await documents.versions(user, args.id);
+          const versions = await documents.versions(user, args.id, 'en');
           return { data: { versions }, text: `${versions.length} version(s).` };
         }),
     );
@@ -584,7 +584,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
             body = remote.body;
             filename ??= remote.filename;
           }
-          const file = new File([new Uint8Array(body)], filename || 'fichier');
+          const file = new File([new Uint8Array(body)], filename || 'file');
           const result = await media.upload(user, file, args.alt ?? '');
           const item = { ...result.media, url: absolute(result.media.url) };
           return {

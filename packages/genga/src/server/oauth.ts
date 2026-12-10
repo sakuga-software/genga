@@ -181,8 +181,22 @@ function withParams(uri: string, params: Record<string, string | null>): string 
   return url.href;
 }
 
+// Before GNG-39, a registered client without client_name got this French name.
+const LEGACY_UNNAMED_CLIENT = 'Client MCP sans nom';
+
+/** The name of a client, or '' when it gave none: the admin shows a label in the language of the reader. */
+function clientNameOf(stored: string): string {
+  return stored === LEGACY_UNNAMED_CLIENT ? '' : stored;
+}
+
 function toClient(row: ClientRow): OAuthClient {
-  return { id: row.id, kind: row.kind, name: row.name, clientUri: row.client_uri, redirectUris: row.redirect_uris };
+  return {
+    id: row.id,
+    kind: row.kind,
+    name: clientNameOf(row.name),
+    clientUri: row.client_uri,
+    redirectUris: row.redirect_uris,
+  };
 }
 
 function parseScopes(value: string | null): ApiScope[] | null {
@@ -253,7 +267,7 @@ function toGrantItem(row: GrantRow): OAuthGrantItem {
   return {
     id: row.id,
     clientId: row.client_id,
-    clientName: row.client_name,
+    clientName: clientNameOf(row.client_name),
     clientHost: row.client_kind === 'metadata' ? new URL(row.client_id).host : null,
     scopes: row.scopes.filter(isApiScope),
     createdAt: row.created_at.toISOString(),
@@ -804,8 +818,7 @@ export function createOAuth(
     if (!Array.isArray(responseTypes) || responseTypes.some((type) => type !== 'code')) {
       throw new OAuthError(400, 'invalid_client_metadata', 'response_types can hold code only.');
     }
-    const name =
-      (typeof body.client_name === 'string' && body.client_name.trim().slice(0, 100)) || 'Client MCP sans nom';
+    const name = typeof body.client_name === 'string' ? body.client_name.trim().slice(0, 100) : '';
     const clientUri =
       typeof body.client_uri === 'string' && body.client_uri.startsWith('https://') && checkRedirectUri(body.client_uri)
         ? body.client_uri
@@ -828,7 +841,7 @@ export function createOAuth(
         client_id: clientId,
         client_id_issued_at: Math.floor(row.created_at.getTime() / 1000),
         ...(secret ? { client_secret: secret, client_secret_expires_at: 0 } : {}),
-        client_name: name,
+        ...(name ? { client_name: name } : {}),
         ...(clientUri ? { client_uri: clientUri } : {}),
         redirect_uris: redirectUris,
         token_endpoint_auth_method: method,
@@ -908,7 +921,7 @@ export function createOAuth(
       }),
       token: {
         id: row.grant_id,
-        name: row.client_name,
+        name: clientNameOf(row.client_name),
         scopes: row.scopes.filter(isApiScope),
         kind: 'oauth',
         clientId: row.client_id,

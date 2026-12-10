@@ -29,7 +29,7 @@ class BlockBoundary extends Component<BoundaryProps, BoundaryState> {
     if (!this.props.preview) return null;
     return (
       <div role="alert" style={{ padding: '1rem', border: '1px dashed #ff6b50', color: '#ff6b50', borderRadius: 8 }}>
-        Le bloc « {this.props.type} » ne peut pas s’afficher. Vérifiez ses champs.
+        The block “{this.props.type}” cannot render. Check its fields.
       </div>
     );
   }

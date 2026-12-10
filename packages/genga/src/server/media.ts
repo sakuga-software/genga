@@ -90,9 +90,9 @@ export async function loadMediaByIds(ctx: GengaContext, ids: string[]): Promise<
 }
 
 function cleanFilename(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? 'fichier';
+  const base = name.split(/[\\/]/).pop() ?? 'file';
   // oxlint-disable-next-line no-control-regex
-  return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'fichier';
+  return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'file';
 }
 
 async function processImage(input: Buffer, mime: string) {
@@ -150,11 +150,8 @@ export function createMedia(ctx: GengaContext) {
     if (!(file instanceof Blob)) throw badRequest(localText('noFile'));
     if (file.size === 0) throw badRequest(localText('emptyFile'));
     if (file.size > ctx.maxUploadBytes) {
-      throw new GengaError(
-        413,
-        'too_large',
-        `Fichier trop lourd (max ${Math.round(ctx.maxUploadBytes / 1_000_000)} Mo).`,
-      );
+      const megabytes = Math.round(ctx.maxUploadBytes / 1_000_000);
+      throw new GengaError(413, 'too_large', localText('fileTooLarge', { megabytes }));
     }
     const input = Buffer.from(await file.arrayBuffer());
     const detected = await fileTypeFromBuffer(input);
@@ -198,7 +195,7 @@ export function createMedia(ctx: GengaContext) {
         await ctx.storage.put(sizeKey, size.body, 'image/webp');
         sizes.push({ width: size.width, key: sizeKey });
       }
-      const filename = cleanFilename(file.name || 'fichier');
+      const filename = cleanFilename(file.name || 'file');
       await ctx.storage.put(
         key,
         body,

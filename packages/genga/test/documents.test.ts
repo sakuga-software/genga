@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GengaError } from '../src/server';
 import { createUser, paragraph, request, useGenga } from './helpers';
 
 function deferred() {
@@ -218,6 +219,30 @@ describe('documents', () => {
     `;
     expect(restoredRow.kind).toBe('restored');
     expect(snapshot).toMatchObject({ kind: 'draft', data: { title: 'Travail récent' } });
+  });
+
+  it('gives the notes of a restore in the language of the reader, also for an older note', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const { id } = await ctx.genga.documents.create(editor, 'journal', { title: 'V1' });
+    const version = await ctx.genga.documents.saveVersion(editor, id, 'genga: my note');
+    await ctx.genga.documents.restore(editor, id, version.id, 1);
+    const short = version.id.slice(0, 8);
+    const english = await ctx.genga.documents.versions(editor, id, 'en');
+    expect(english.map((item) => item.note)).toEqual([`Restored from ${short}`, 'Before restore', 'genga: my note']);
+    const french = await ctx.genga.documents.versions(editor, id, 'fr');
+    expect(french[0].note).toBe(`Restaurée depuis ${short}`);
+
+    await ctx.genga.sql`
+      UPDATE genga_versions SET note = 'Avant restauration' WHERE document_id = ${id} AND kind = 'draft' AND note LIKE 'genga:{%'
+    `;
+    expect((await ctx.genga.documents.versions(editor, id, 'en'))[1].note).toBe('Before restore');
+  });
+
+  it('names an unknown collection in English, or in the language of the reader', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const error = await ctx.genga.documents.create(editor, 'nope', {}).catch((thrown: unknown) => thrown);
+    expect(error).toMatchObject({ status: 404 });
+    expect((error as GengaError).localized('en')).toBe('Unknown collection: nope');
   });
 
   it('answers 404 for ids that are not UUIDs', async () => {

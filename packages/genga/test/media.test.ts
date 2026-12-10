@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createGenga, localStorageAdapter, MEDIA_KEY_PATTERN, type StorageAdapter } from '../src/server';
+import {
+  createGenga,
+  localStorageAdapter,
+  MEDIA_KEY_PATTERN,
+  type GengaError,
+  type StorageAdapter,
+} from '../src/server';
 import { TEST_URL } from './global-setup';
 import { createUser, pngFile, SITE, testConfig, useGenga } from './helpers';
 
@@ -11,6 +17,20 @@ function deferred() {
 
 describe('media', () => {
   const ctx = useGenga();
+
+  it('refuses a file that is too large, with the limit in the message', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const big = new File([new Uint8Array(20_000_001)], 'big.png', { type: 'image/png' });
+    const error = await ctx.genga.media.upload(editor, big).catch((thrown: unknown) => thrown);
+    expect(error).toMatchObject({ status: 413, code: 'too_large' });
+    expect((error as GengaError).localized('en')).toBe('The file is too large (max 20 MB).');
+  });
+
+  it('names a file without a name "file"', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const { media } = await ctx.genga.media.upload(editor, new File([await (await pngFile()).arrayBuffer()], ''));
+    expect(media.filename).toBe('file');
+  });
 
   it('rejects SVG and HTML files renamed as PNG', async () => {
     const editor = await createUser(ctx.genga, 'editor');

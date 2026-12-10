@@ -66,6 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `genga.published.loadForRoute` logs one warning per process. Use `genga.resolveRoute(request,
   collection, slug)`, or `loadPage` of `@genga-cms/react-router`. It leaves at 1.0.
+- `ROLE_LABELS` (GNG-39). Its labels are now in English, and it leaves at 1.0: the admin shows the
+  role names in the language of the reader.
 
 ### Fixed
 
@@ -76,6 +78,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   next publish. Each process uses one more database connection. `genga.close()` stops it. If
   the listen fails, `ready()` still resolves: Genga logs a warning and tries again every 30
   seconds.
+- French text left in the server and the renderer (GNG-39). The messages of an unknown collection,
+  of a collection without a tags field and of a file that is too large now come from the message
+  catalog, in the language of the reader. A file without a name is now `file`. The block error of
+  `RenderBlocks` in a preview is in English, as in `@genga-cms/react`. Genga no longer writes
+  localized text in the database: the note of the version kept before a restore and the
+  "restored from" note are rendered in the language of each reader, the old French rows too, and a
+  registered MCP client without `client_name` keeps no name (the admin shows "Unnamed
+  application").
 
 ## [0.4.0] - 2026-11-30
 
