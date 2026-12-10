@@ -1,91 +1,13 @@
 # Changelog
 
-All notable changes to the `genga` and `@genga-cms/*` packages, which share one version.
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
-[Semantic Versioning](https://semver.org/).
+From 0.5.0, Changesets writes the changelog of each package at each release, in
+`packages/*/CHANGELOG.md` and `apps/server/CHANGELOG.md`. The
+[GitHub release](https://github.com/sakuga-software/genga/releases) of each version joins them.
+This file keeps the history up to 0.4.x.
 
-## [Unreleased]
-
-### Added
-
-- A light theme for the admin (GNG-52). The admin follows the color scheme of the system, and
-  each person can choose System, Light or Dark at the bottom of the sidebar, next to the
-  language. The server sets the theme from the `genga-admin-theme` cookie, so the page shows in
-  that theme with no flash. The live preview keeps the color scheme of the system. Both themes
-  meet the WCAG 2.2 AA contrast ratios, and the admin e2e checks them with axe and on the
-  color tokens. In the dark theme, the danger color is lighter, with dark text on it: the old
-  red was below 4.5:1 as text and under white text.
-- `@genga-cms/react-router` (GNG-29): `gengaResourceRoute(genga)` gives the `loader` and the
-  `action` of one splat resource route per Genga path, and `loadPage(genga, request, collection,
-  slug)` gives the document of a page in the public shape, a 301 for a renamed slug, or a 404, with
-  the cache headers. Peer `react-router` `^7.18.4 || ^8.5.2`.
-- `@genga-cms/react`: `Blocks`, `defineBlockComponents`, `RichText` and `usePreviewData` for React
-  sites that read the public shape (`PublicDocument`).
-- `@genga-cms/node`: `toNodeListener(genga, { fallback })`, a listener for `node:http` and a
-  middleware for Express. It reads the body as a stream, so mount it before any body parser.
-- `examples/react-router` uses `@genga-cms/react-router` and `@genga-cms/react`, and gives the block
-  components with `defineBlockComponents`.
-- `@genga-cms/nuxt`, the Nuxt module (GNG-6). `useGengaPage(collection, slug)` reads a page
-  through a server route of the module, forwards the Genga headers, answers 301 for a renamed
-  slug and 404 for a missing page. In a preview, the document follows each keystroke of the
-  editor. Remote reads stay in an in-memory cache with their Genga cache tags; the webhook route
-  checks the signed publish webhooks, purges the tags and calls the Nitro hook `genga:event`.
-  `<GengaBlocks>` and `<GengaRichText>` render the blocks, each in its own error boundary.
-  `handlePaths` serves the admin app and the media from the Nuxt server in embedded mode. See
-  `packages/nuxt/README.md` and `examples/nuxt`.
-- `@genga-cms/sveltekit`, the SvelteKit adapter (GNG-7). `gengaHandle(source)` is the `handle`
-  hook: it receives the signed publish webhooks and purges their cache tags, and in embedded
-  mode it serves the admin app and the media with `genga.handle`. `loadPage` reads a page in a
-  `load` function, sets the Genga headers, redirects a renamed slug with 301 and throws a 404.
-  `createRemoteSource` keeps the published reads in memory with their cache tags.
-  `<Blocks>` renders each block in a `<svelte:boundary>`, and `gengaPreview` gives the live
-  draft of the editor to Svelte blocks. See `packages/sveltekit/README.md` and
-  `examples/sveltekit`.
-- `@genga-cms/astro`, the Astro adapter (GNG-5). `loadPage` reads a page in the frontmatter,
-  forwards the Genga headers and puts the page in the route cache of Astro with its cache tags.
-  `webhookEndpoint` checks the signed publish webhooks and purges the tags. `<Blocks>`,
-  `<RichText>` and `<GengaPreview>` render the blocks and connect the preview, which renders the
-  draft on the server after each autosave. `gengaEndpoint` serves the admin app and the media
-  from the Astro server in embedded mode. See `packages/astro/README.md` and `examples/astro`.
-- Embedded mode of `@genga-cms/next` (GNG-28): Genga runs inside the Next.js server.
-  `withGenga(nextConfig)` (from `@genga-cms/next/config`), `gengaRoute(genga)` for the admin, media
-  and MCP route handlers, `gengaInstance(create)` for one instance per process, and
-  `createEmbeddedSource(genga)`: published reads in the Data Cache with the Genga cache tags, and a
-  `revalidateTag` at each publish. The preview uses the admin session of the same origin: the
-  `genga-preview` cookie holds the document id only.
-- `examples/next` runs in both modes (`GENGA_URL` chooses remote mode), and its end-to-end tests run
-  in both modes in CI (`E2E_MODE`).
-
-### Changed
-
-- The server image runs on `node:http` with `@genga-cms/node`, without React Router, React and
-  React DOM. Its entry is `dist/server.mjs`. The settings, the paths and the health routes do not
-  change.
-
-### Deprecated
-
-- `genga.published.loadForRoute` logs one warning per process. Use `genga.resolveRoute(request,
-  collection, slug)`, or `loadPage` of `@genga-cms/react-router`. It leaves at 1.0.
-- `ROLE_LABELS` (GNG-39). Its labels are now in English, and it leaves at 1.0: the admin shows the
-  role names in the language of the reader.
-
-### Fixed
-
-- The published cache with several server replicas (GNG-35). A publish, an unpublish, a delete or
-  a change of alt text now clears the cache of all the processes on the database, through Postgres
-  `LISTEN/NOTIFY` on a dedicated connection. Before, the other replicas served the old content for
-  up to 5 minutes, and a site that reloaded a page on a webhook could keep the old content until the
-  next publish. Each process uses one more database connection. `genga.close()` stops it. If
-  the listen fails, `ready()` still resolves: Genga logs a warning and tries again every 30
-  seconds.
-- French text left in the server and the renderer (GNG-39). The messages of an unknown collection,
-  of a collection without a tags field and of a file that is too large now come from the message
-  catalog, in the language of the reader. A file without a name is now `file`. The block error of
-  `RenderBlocks` in a preview is in English, as in `@genga-cms/react`. Genga no longer writes
-  localized text in the database: the note of the version kept before a restore and the
-  "restored from" note are rendered in the language of each reader, the old French rows too, and a
-  registered MCP client without `client_name` keeps no name (the admin shows "Unnamed
-  application").
+All notable changes to the `genga` and `@genga-cms/*` packages up to 0.4.x, which share one
+version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project uses [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] - 2026-11-30
 

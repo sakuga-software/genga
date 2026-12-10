@@ -245,4 +245,17 @@ CREATE INDEX genga_oauth_tokens_grant_idx ON genga_oauth_tokens (grant_id);
 CREATE INDEX genga_oauth_tokens_expires_idx ON genga_oauth_tokens (expires_at);
 `,
   },
+  {
+    // A redirect belongs to one document. Without the link, an old URL of a deleted document goes
+    // to any new document that takes its slug. A row with no live target at migration time keeps
+    // a NULL document_id, and the site does not serve it.
+    id: '0007_redirect_document',
+    sql: `
+ALTER TABLE genga_redirects ADD COLUMN document_id uuid REFERENCES genga_documents (id) ON DELETE CASCADE;
+UPDATE genga_redirects r SET document_id = d.id
+FROM genga_documents d
+WHERE d.collection = r.collection AND d.slug = r.to_slug AND d.deleted_at IS NULL;
+CREATE INDEX genga_redirects_document_idx ON genga_redirects (document_id);
+`,
+  },
 ];

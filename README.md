@@ -467,7 +467,8 @@ The documentation site is [gengacms.dev](https://gengacms.dev). It shows the Mar
 - [Publish events and webhooks](./docs/events.md)
 - [Content source](./docs/content-source.md): `resolveRoute` and `createRemoteSource`
 - [Security model](./docs/security.md)
-- [Changelog](./CHANGELOG.md)
+- [Releases](https://github.com/sakuga-software/genga/releases): the notes of each version. The
+  [changelog](./CHANGELOG.md) keeps the history up to 0.4.x.
 
 ## Contributing
 

@@ -154,6 +154,55 @@ describe('documents', () => {
     expect(result).toMatchObject({ kind: 'redirect', location: '/journal/nouveau-nom' });
   });
 
+  async function publishThenRename(editor: Awaited<ReturnType<typeof createUser>>, from: string, to: string) {
+    const { id } = await ctx.genga.documents.create(editor, 'journal', { title: from });
+    let saved = await ctx.genga.documents.saveDraft(editor, id, { title: from, slug: from }, 1);
+    await ctx.genga.documents.publish(editor, id, saved.draftRev);
+    saved = await ctx.genga.documents.saveDraft(editor, id, { title: from, slug: to }, saved.draftRev);
+    await ctx.genga.documents.publish(editor, id, saved.draftRev);
+    return id;
+  }
+
+  it('does not send the old URL of a deleted document to a new document with its slug', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const id = await publishThenRename(editor, 'a', 'b');
+    await ctx.genga.documents.remove(editor, id);
+    const other = await ctx.genga.documents.create(editor, 'journal', { title: 'Autre' });
+    const saved = await ctx.genga.documents.saveDraft(editor, other.id, { title: 'Autre', slug: 'b' }, 1);
+    await ctx.genga.documents.publish(editor, other.id, saved.draftRev);
+
+    expect(await ctx.genga.published.redirectFor('journal', 'a')).toBeNull();
+    const result = await ctx.genga.published.loadForRoute(request('/journal/a'), 'journal', 'a');
+    expect(result).toMatchObject({ kind: 'not-found' });
+    expect(await ctx.genga.resolveRoute(request('/journal/a'), 'journal', 'a')).toMatchObject({ kind: 'not-found' });
+    const [{ count }] = await ctx.genga.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_redirects WHERE from_slug = 'a'
+    `;
+    expect(count).toBe(0);
+  });
+
+  it('ignores a redirect that lost its document before the migration, also when a new document takes the slug', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    await ctx.genga.sql`INSERT INTO genga_redirects (collection, from_slug, to_slug) VALUES ('journal', 'orphan', 'e')`;
+    await publishThenRename(editor, 'e', 'f');
+    expect(await ctx.genga.published.redirectFor('journal', 'orphan')).toBeNull();
+    expect(await ctx.genga.published.redirectFor('journal', 'e')).toBe('/journal/f');
+  });
+
+  it('does not redirect to a document that is offline, and redirects again when it is back', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const id = await publishThenRename(editor, 'c', 'd');
+    await ctx.genga.documents.unpublish(editor, id);
+
+    expect(await ctx.genga.published.redirectFor('journal', 'c')).toBeNull();
+    const result = await ctx.genga.published.loadForRoute(request('/journal/c'), 'journal', 'c');
+    expect(result).toMatchObject({ kind: 'not-found' });
+
+    const doc = await ctx.genga.documents.get(editor, id);
+    await ctx.genga.documents.publish(editor, id, doc.draftRev);
+    expect(await ctx.genga.published.redirectFor('journal', 'c')).toBe('/journal/d');
+  });
+
   async function waitForLockWaiters(count: number) {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       const [{ waiting }] = await ctx.genga.sql<{ waiting: number }[]>`

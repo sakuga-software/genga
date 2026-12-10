@@ -154,15 +154,27 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     return toDocument<T>(row, null, row.draft);
   }
 
-  async function redirectFor(collection: string, slug: string): Promise<string | null> {
-    const config = ctx.config.collections[collection];
-    if (!config) return null;
+  /**
+   * The live slug of the document that had this old slug, or null. A redirect counts only while
+   * its document is published under the slug of the redirect.
+   */
+  async function movedSlug(collection: string, slug: string): Promise<string | null> {
+    if (!ctx.config.collections[collection]) return null;
     return ctx.cache.get(collection, `redirect:${slug}`, async () => {
       const [row] = await sql<{ to_slug: string }[]>`
-        SELECT to_slug FROM genga_redirects WHERE collection = ${collection} AND from_slug = ${slug}
+        SELECT r.to_slug FROM genga_redirects r
+        JOIN genga_documents d ON d.id = r.document_id
+        WHERE r.collection = ${collection} AND r.from_slug = ${slug}
+          AND d.slug = r.to_slug AND d.published_version_id IS NOT NULL AND d.deleted_at IS NULL
       `;
-      return row ? config.path(row.to_slug) : null;
+      return row?.to_slug ?? null;
     });
+  }
+
+  async function redirectFor(collection: string, slug: string): Promise<string | null> {
+    const moved = await movedSlug(collection, slug);
+    const config = ctx.config.collections[collection];
+    return moved && config ? config.path(moved) : null;
   }
 
   /**
@@ -209,7 +221,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     return entries;
   }
 
-  return { find, findById, draft, list, redirectFor, loadForRoute, sitemap };
+  return { find, findById, draft, list, movedSlug, redirectFor, loadForRoute, sitemap };
 }
 
 export type GengaPublished = ReturnType<typeof createPublished>;

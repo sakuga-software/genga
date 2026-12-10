@@ -152,13 +152,8 @@ export function createPublicReads({ ctx, published }: Pick<Services, 'ctx' | 'pu
     const collection = collectionOf(name);
     const doc = await published.find(name, slug);
     if (doc) return { document: toPublicDocument<T>(doc) };
-    const [moved] = await ctx.sql<{ to_slug: string }[]>`
-      SELECT to_slug FROM genga_redirects WHERE collection = ${name} AND from_slug = ${slug}
-    `;
-    if (moved && (await published.find(name, moved.to_slug))) {
-      return { moved: { slug: moved.to_slug, path: collection.path(moved.to_slug) } };
-    }
-    return null;
+    const moved = await published.movedSlug(name, slug);
+    return moved ? { moved: { slug: moved, path: collection.path(moved) } } : null;
   }
 
   return { collectionOf, toPublicDocument, list, bySlug, blocks };

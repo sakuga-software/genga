@@ -153,7 +153,7 @@ docker run --rm -p 8080:8080 genga-docs   # http://localhost:8080, health check 
   live regions. Use only open-source dependencies.
 - Migrations are expand-only. Add a new entry to `packages/genga/migrations/migrations.mjs`;
   never change one that shipped.
-- Add a line to `CHANGELOG.md` under "Unreleased" for each user-visible change.
+- A pull request that changes a released package adds a changeset. See [Changesets](#changesets).
 
 ## CI and pull requests from forks
 
@@ -164,20 +164,52 @@ settings also require approval before workflows run for outside contributors.
 Do not move these workflows to self-hosted runners: a workflow there runs the code of the pull
 request on our own machines.
 
+## Changesets
+
+The released packages are the packages of `packages/` and `apps/server` (the server image). They
+share one version: a `fixed` group in `.changeset/config.json`. A pull request that changes one of
+them adds a changeset, a file in `.changeset/` that names the packages and the bump:
+
+```sh
+pnpm changeset                                       # asks for the packages, the bump and the summary
+pnpm changeset --minor @genga-cms/next -m "Summary"  # the same, without questions
+pnpm changeset --empty                               # the change needs no release
+```
+
+- Name only the packages that the change touches. The other packages get the same version, with
+  no entry in their changelog.
+- The bump follows Semantic Versioning, with the rules of `0.x`: `minor` for a new feature or a
+  breaking change, `patch` for a fix. Start a deprecation with `Deprecated:` and a breaking
+  change with `Breaking:`.
+- The summary is the entry of the changelog: write it for the users of the package. If the change
+  has a ticket, put its number in the summary, for example `(GNG-35)`.
+- The check "Changeset" fails a pull request that changes a released package and adds no
+  changeset. A change in the tests only (`test/`, `*.test.ts`) does not count. If the change
+  needs no release, add an empty changeset (`pnpm changeset --empty`).
+  The check skips the pull requests of Dependabot and the pull request "chore: version packages".
+- `CHANGELOG.md` at the root keeps the history up to 0.4.x. Do not change it.
+
 ## Release
 
-1. Open a release pull request. Update the version in every `packages/*/package.json` and in
-   `apps/server/package.json`: all of them share one version. Move the "Unreleased" notes of
-   `CHANGELOG.md` under a heading `## [X.Y.Z] - YYYY-MM-DD`.
-2. Merge it. `release-tag.yml` sees the new version on `main`, checks that every manifest says
-   the same version and that `CHANGELOG.md` has its section, then creates the tag `vX.Y.Z` and
-   the GitHub release, with that section as its notes. It uses the token of the org's GitHub
-   App, because a release that `github.token` creates starts no other workflow. If the tag
-   exists, it does nothing.
+1. Each push to `main` with changesets runs `version.yml`. It opens or updates the pull request
+   "chore: version packages" (branch `changeset-release/main`): `changeset version` bumps every
+   package and `apps/server` to one version, writes the `CHANGELOG.md` of each package, and
+   deletes the changesets. It uses the token of the org's GitHub App, because a pull request
+   that `github.token` opens starts no workflow, and CI must run on it. `version.yml` publishes
+   nothing.
+2. Merge that pull request when you want to release. `release-tag.yml` sees the new version on
+   `main`, checks that every manifest says the same version and that
+   `packages/genga/CHANGELOG.md` has its section, then creates the tag `vX.Y.Z` and the GitHub
+   release. `scripts/release-notes.mjs` writes the notes: the `## X.Y.Z` section of each
+   package, without the "Updated dependencies" entries. It also uses the token of the App,
+   because a release that `github.token` creates starts no other workflow. If the tag exists,
+   it does nothing.
 3. The release starts `release-npm.yml`: the checks of CI on the tag, the tarball, then the
    publication. The publication waits until a person approves the environment `npm`. The tag also
    starts `docker.yml`, which pushes the image to GHCR for `linux/amd64` and `linux/arm64`, with
    provenance and SBOM attestations.
+
+Changesets publishes nothing: no `changeset publish`, and no npm token.
 
 A tag pushed alone publishes nothing on npm. A run from « Run workflow » packs and checks, and
 publishes nothing, also on a tag. To try a failed release again, use « Re-run jobs » on its run:
