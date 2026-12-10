@@ -57,7 +57,8 @@ headers of the document.
 
 **DCR.** The endpoint is open, as MCP clients expect. To limit abuse: 30 registrations per
 client address per hour, 10 redirect URIs at most, 2000 characters per URI, and a registered
-client that never starts an authorization request is deleted after 24 hours. A metadata client
+client that no person approves within 24 hours is deleted (a refused or unfinished authorization
+request does not count). A metadata client
 without an active grant is deleted 24 hours after its document expires. A client can ask
 for `none`, `client_secret_basic` or `client_secret_post`. Genga stores the hash of the secret.
 
@@ -114,6 +115,10 @@ challenge, the scopes and the resource. The answer carries `iss` (RFC 9207).
   that comes back revokes the grant (OAuth 2.1, 4.3.1). Exception: if the same client uses it
   again within 30 seconds, Genga refuses it but keeps the grant, because two windows of one
   client can refresh at the same time.
+- A refresh token that another client presents revokes the grant at once: it leaked. The audit
+  gives the reason `refresh_wrong_client`, and the token stays unused until the revocation.
+- Each refresh ends the access tokens of the grant from before. An access token with more scopes
+  does not stay valid after a refresh that asks for fewer.
 - A refresh cannot add scopes. A refresh that asks for fewer scopes gets an access token with
   these scopes; the grant and the refresh token keep theirs.
 - The MCP endpoint takes an access token only if its grant is active, its user is enabled, and
