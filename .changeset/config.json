@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "changelog": ["@changesets/changelog-github", { "repo": "sakuga-software/genga", "disableThanks": true }],
+  "commit": false,
+  "fixed": [
+    [
+      "genga",
+      "@genga-cms/astro",
+      "@genga-cms/next",
+      "@genga-cms/node",
+      "@genga-cms/nuxt",
+      "@genga-cms/react",
+      "@genga-cms/react-router",
+      "@genga-cms/sveltekit",
+      "genga-server"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "privatePackages": { "version": true, "tag": false },
+  "ignore": ["genga-docs"],
+  "changedFilePatterns": ["**", "!test/**", "!**/*.test.{ts,tsx,mts}", "!vitest.config.ts"]
+}

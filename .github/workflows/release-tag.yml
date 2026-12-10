@@ -1,9 +1,10 @@
 name: Release tag
 
-# A push to `main` that changes the version of `genga` creates the tag `vX.Y.Z` and the GitHub
-# release, with the section of CHANGELOG.md as its notes. The release then starts
-# `release-npm.yml` and the image build of `docker.yml`, and npm still waits for the approval of
-# the environment `npm`.
+# The merge of the pull request "chore: version packages" (see `version.yml`) changes the version of
+# `genga` on `main`. This workflow then creates the tag `vX.Y.Z` and the GitHub release, with the
+# `## X.Y.Z` sections of the CHANGELOG.md of each package as its notes
+# (`scripts/release-notes.mjs`). The release then starts `release-npm.yml` and the image build of
+# `docker.yml`, and npm still waits for the approval of the environment `npm`.
 on:
   push:
     branches: [main]
@@ -53,8 +54,8 @@ jobs:
             fi
           done
 
-          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section \"## [$version]\"."
+          if ! notes=$(node scripts/release-notes.mjs "$version" 2>&1); then
+            echo "::error::$notes"
             exit 1
           fi
 
@@ -93,10 +94,6 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          awk -v heading="## [$VERSION]" '
-            index($0, heading) == 1 { inside = 1; next }
-            inside && /^## \[/ { exit }
-            inside { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          node scripts/release-notes.mjs "$VERSION" "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md"

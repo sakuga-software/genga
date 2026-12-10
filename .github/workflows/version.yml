@@ -1,0 +1,71 @@
+name: Version Packages
+
+# A push to `main` with changesets opens or updates the pull request "chore: version packages". That pull
+# request bumps every package to the next version and writes the CHANGELOG.md of each package. Its
+# merge starts `release-tag.yml`. This workflow publishes nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-packages
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Version Packages pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The pnpm installer needs Node: set up Node first.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - run: pnpm install --frozen-lockfile
+
+      # `changesets/action/version` always pushes a branch and opens a pull request. Without a
+      # changeset, the pull request would hold no change.
+      - name: Count the releases of the changesets
+        id: plan
+        run: |
+          set -euo pipefail
+          pnpm exec changeset status --output "$RUNNER_TEMP/status.json"
+          releases=$(node -p "require(process.env.RUNNER_TEMP + '/status.json').releases.filter((r) => r.type !== 'none').length")
+          echo "Releases in the changesets: $releases"
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+
+      # WARNING: a pull request that `github.token` opens or updates starts no workflow, so CI would
+      # not run on it. The token of the App makes CI run on the pull request "chore: version packages".
+      - name: Token of the App
+        if: steps.plan.outputs.releases != '0'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          # The Client ID of the App: not a secret.
+          client-id: Iv23liesB1xzywavcnv2
+          private-key: ${{ secrets.PR_AGENT_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # The action gives the token to `changeset version` as GITHUB_TOKEN. The changelog generator
+      # `@changesets/changelog-github` needs it to read the pull requests.
+      - name: Open or update the pull request
+        if: steps.plan.outputs.releases != '0'
+        uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          commit-message: 'chore: version packages'
+          pr-title: 'chore: version packages'
