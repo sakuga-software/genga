@@ -188,12 +188,12 @@ export function createMedia(ctx: GengaContext) {
       height = processed.height;
       resized = processed.sizes;
     }
-    const written: string[] = [];
-    const result = await sql
-      .begin(async (tx) => {
-        await lockHash(tx, hash);
-        const [winner] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE hash = ${hash}`;
-        if (winner) return { row: winner, deduplicated: true };
+    const result = await sql.begin(async (tx) => {
+      await lockHash(tx, hash);
+      const [winner] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE hash = ${hash}`;
+      if (winner) return { row: winner, deduplicated: true };
+      const written: string[] = [];
+      try {
         const sizes: { width: number; key: string }[] = [];
         for (const size of resized) {
           const sizeKey = `${hash}-w${size.width}.webp`;
@@ -210,24 +210,25 @@ export function createMedia(ctx: GengaContext) {
           detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
         );
         const [row] = await tx<MediaRow[]>`
-        INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
-        VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
-          ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
-        RETURNING *
-      `;
+          INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
+          VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
+            ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
+          RETURNING *
+        `;
         await audit(tx, user.id, 'media.upload', { detail: { mediaId: row.id } });
         return { row, deduplicated: false };
-      })
-      .catch(async (error: unknown) => {
+      } catch (error) {
+        // Before the rollback: the hash lock still keeps the other uploads of this file out.
         await removeOrphans(written);
         throw error;
-      });
+      }
+    });
     return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
   }
 
   /**
-   * The files of an upload whose transaction failed. The hash lock kept other uploads of the same
-   * file out, so no row uses these keys.
+   * The files of an upload that failed. Call it while the hash lock is held: then no other upload
+   * of the same file can write these keys, and no row uses them.
    */
   async function removeOrphans(keys: string[]) {
     for (const key of keys) {
