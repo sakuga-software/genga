@@ -972,9 +972,10 @@ leaves 6 months after the next one ships.
 - **Lockstep.** Every package has the version of `genga`. Each adapter has the peer `genga: "~<same minor>"` while
   Genga is `0.x`. One GitHub release and one tag `vX.Y.Z` publish all packages, with provenance, from
   `release-npm.yml`.
-- **Why not Changesets.** Changesets fits independent versions. With lockstep versions, one `CHANGELOG.md` with one
-  section per package is simpler and keeps the current release flow. The release check extends to every
-  `package.json`.
+- **Changesets.** Each pull request that changes a package adds a changeset. A `fixed` group in
+  `.changeset/config.json` keeps every package and `apps/server` on one version, and each package gets its own
+  `CHANGELOG.md`. The pull request "chore: version packages" of Changesets bumps the versions; `release-tag.yml` then
+  creates the tag and the release, with the notes of all packages.
 - An unchanged adapter still gets the new version: `@genga-cms/next@0.5.x` works with `genga@0.5.x`.
 
 ### CI
