@@ -207,6 +207,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
         return json(
           await media.page(user, {
             search: params.get('q') ?? '',
+            kind: params.get('kind'),
             cursor: params.get('cursor'),
             limit: params.get('limit'),
           }),

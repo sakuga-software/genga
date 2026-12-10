@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, Description, Input, Label, Modal, TextField, toast } from '@heroui/react';
 import { Image } from 'lucide-react';
-import { useLoaderData, useRevalidator } from 'react-router';
+import { useLoaderData } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem, MediaPageData } from '../../types';
 import { formatBytes, formatDate, formatNumber } from '../components/format';
@@ -23,7 +23,6 @@ export function MediaPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const revalidator = useRevalidator();
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [alt, setAlt] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,10 +40,10 @@ export function MediaPage() {
     setListError(null);
     try {
       const next = await apiRequest<MediaPageData>(`views/media?cursor=${encodeURIComponent(loaded.nextCursor)}`);
-      const shown = media.length + next.media.length;
+      const shown = appendNew(media, next.media).length;
       setLoaded((current) =>
         current.from === from
-          ? { ...current, media: [...current.media, ...next.media], nextCursor: next.nextCursor }
+          ? { ...current, media: appendNew(current.media, next.media), nextCursor: next.nextCursor }
           : current,
       );
       setAnnouncement(t('loadedMore', { n: next.media.length, shown, total }));
@@ -55,6 +54,15 @@ export function MediaPage() {
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  // In place, like the alt text and the delete: a reload would show the first page only.
+  function addUploaded(item: MediaItem, deduplicated: boolean) {
+    setLoaded((current) => ({
+      ...current,
+      media: [item, ...current.media.filter((existing) => existing.id !== item.id)],
+      total: deduplicated ? current.total : current.total + 1,
+    }));
   }
 
   function open(item: MediaItem) {
@@ -73,7 +81,6 @@ export function MediaPage() {
       });
       toast.success(t('altSaved'));
       setSelected(null);
-      // In place: a reload would show the first page only, and lose the pages loaded after it.
       setLoaded((current) => ({
         ...current,
         media: current.media.map((item) => (item.id === saved.id ? saved : item)),
@@ -112,7 +119,7 @@ export function MediaPage() {
       <PageHeader title={t('title')} description={t('fileCount', { n: total })} />
       {canUpload && (
         <div className="mb-8">
-          <MediaUpload onUploaded={() => revalidator.revalidate()} />
+          <MediaUpload onUploaded={addUploaded} />
         </div>
       )}
       {media.length === 0 ? (
@@ -211,4 +218,10 @@ export function MediaPage() {
 
 function loadedFrom(data: MediaPageData) {
   return { from: data, media: data.media, nextCursor: data.nextCursor, total: data.total };
+}
+
+/** A deduplicated upload can be an older file that is already at the top: a later page must not show it again. */
+function appendNew(current: MediaItem[], next: MediaItem[]): MediaItem[] {
+  const shown = new Set(current.map((item) => item.id));
+  return [...current, ...next.filter((item) => !shown.has(item.id))];
 }

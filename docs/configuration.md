@@ -307,7 +307,8 @@ default 100) and `cursor`, and give `nextCursor` (`null` on the last page). The 
 `total`, the number of items that match the search and the filter. Pass the `nextCursor` of a page
 as `cursor` to get the next page. A cursor holds a position, not an offset: an item that is added
 or changes between two pages makes no other item show twice or not at all. A cursor or a limit that
-is not valid answers 400.
+is not valid answers 400. `GET <adminPath>/api/media?kind=image` gives the images only, as the
+media picker of an image field asks; another `kind` answers 400.
 
 The sign-in routes keep the login limits and the body limit of the forms (16 KiB). Their `next`
 and `location` are always paths of the admin. The consent routes are not under `api/oauth`, because

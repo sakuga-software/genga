@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Modal, SearchField, Spinner } from '@heroui/react';
-import { apiRequest } from '../../client/api';
+import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem } from '../../types';
+import { LiveRegion } from './live-region';
 import { MediaThumb } from './media-thumb';
 import { MediaUpload } from './media-upload';
 import { messages } from '../../i18n/admin';
@@ -9,6 +10,8 @@ import en from '../../i18n/locales/en/media-picker.json';
 import fr from '../../i18n/locales/fr/media-picker.json';
 
 const text = messages(en, fr);
+
+type PickerPage = { media: MediaItem[]; nextCursor: string | null };
 
 type MediaPickerProps = {
   isOpen: boolean;
@@ -18,25 +21,51 @@ type MediaPickerProps = {
 };
 
 export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false }: MediaPickerProps) {
-  const [items, setItems] = useState<MediaItem[] | null>(null);
+  const [page, setPage] = useState<PickerPage | null>(null);
   const [search, setSearch] = useState('');
+  const [isLoadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const t = text();
 
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      apiRequest<{ media: MediaItem[] }>(`media?q=${encodeURIComponent(search)}&limit=200`)
-        .then((result) => !cancelled && setItems(result.media))
-        .catch(() => !cancelled && setItems([]));
+      apiRequest<PickerPage>(`media?${pickerQuery(search, imagesOnly)}`)
+        .then((result) => !cancelled && setPage(result))
+        .catch(() => !cancelled && setPage({ media: [], nextCursor: null }));
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isOpen, search]);
+  }, [isOpen, search, imagesOnly]);
 
-  const visible = (items ?? []).filter((item) => !imagesOnly || item.mime.startsWith('image/'));
+  const visible = page?.media ?? [];
+
+  async function loadMore() {
+    if (!page?.nextCursor) return;
+    const from = page;
+    setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const next = await apiRequest<PickerPage>(
+        `media?${pickerQuery(search, imagesOnly)}&cursor=${encodeURIComponent(page.nextCursor)}`,
+      );
+      const added = appendNew(from.media, next.media).slice(from.media.length);
+      // A new search during the request replaces the page: its result must not join the new list.
+      setPage((current) =>
+        current === from ? { media: [...from.media, ...added], nextCursor: next.nextCursor } : current,
+      );
+      setAnnouncement(t('loadedMore', { n: added.length, shown: from.media.length + added.length }));
+      focusMedia(added[0]);
+    } catch (caught) {
+      setLoadError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function choose(media: MediaItem) {
     onSelect(media);
@@ -60,7 +89,7 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
                 <SearchField.ClearButton />
               </SearchField.Group>
             </SearchField>
-            {items === null ? (
+            {page === null ? (
               <div className="grid place-items-center py-10">
                 <Spinner aria-label={t('loading')} />
               </div>
@@ -70,6 +99,7 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
                   <li key={item.id}>
                     <button
                       type="button"
+                      id={`genga-picker-media-${item.id}`}
                       onClick={() => choose(item)}
                       className="group block w-full overflow-hidden rounded-lg border border-[var(--border)] text-left hover:border-[var(--accent)]"
                     >
@@ -84,6 +114,17 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
                 )}
               </ul>
             )}
+            {loadError && (
+              <p role="alert" className="text-sm text-[var(--danger)]">
+                {loadError}
+              </p>
+            )}
+            {page?.nextCursor && (
+              <Button variant="secondary" className="self-center" isPending={isLoadingMore} onPress={loadMore}>
+                {t('loadMore')}
+              </Button>
+            )}
+            <LiveRegion message={announcement} minIntervalMs={0} />
           </Modal.Body>
           <Modal.Footer>
             <Button variant="tertiary" slot="close">
@@ -94,4 +135,21 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
       </Modal.Container>
     </Modal.Backdrop>
   );
+}
+
+function appendNew(current: MediaItem[], next: MediaItem[]): MediaItem[] {
+  const shown = new Set(current.map((item) => item.id));
+  return [...current, ...next.filter((item) => !shown.has(item.id))];
+}
+
+function focusMedia(item: MediaItem | undefined) {
+  if (!item) return;
+  window.requestAnimationFrame(() => document.getElementById(`genga-picker-media-${item.id}`)?.focus());
+}
+
+/** The server filters the images: a page of PDFs would show as an empty page. */
+function pickerQuery(search: string, imagesOnly: boolean): string {
+  const query = new URLSearchParams({ q: search });
+  if (imagesOnly) query.set('kind', 'image');
+  return query.toString();
 }

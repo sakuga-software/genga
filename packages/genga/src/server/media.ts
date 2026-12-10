@@ -142,6 +142,13 @@ export function createMedia(ctx: GengaContext) {
     return pattern ? sql`AND (filename ILIKE ${pattern} OR alt ILIKE ${pattern})` : sql``;
   }
 
+  /** `image` keeps the images only: the picker of an image field must not page through the PDFs. */
+  function kindFilter(kind: string | null | undefined) {
+    if (kind === null || kind === undefined || kind === '') return sql``;
+    if (kind !== 'image') throw badRequest(localText('invalidMediaKind'));
+    return sql`AND mime LIKE 'image/%'`;
+  }
+
   async function list(user: PublicUser, options: { search?: string; limit?: number } = {}): Promise<MediaItem[]> {
     if (!user) throw forbidden();
     const rows = await sql<MediaRow[]>`
@@ -163,14 +170,14 @@ export function createMedia(ctx: GengaContext) {
   /** One page of the library, newest first, and the cursor of the next page. */
   async function page(
     user: PublicUser,
-    options: { search?: string; limit?: string | number | null; cursor?: string | null } = {},
+    options: { search?: string; kind?: string | null; limit?: string | number | null; cursor?: string | null } = {},
   ): Promise<{ media: MediaItem[]; nextCursor: string | null }> {
     if (!user) throw forbidden();
     const limit = pageLimit(options.limit, MEDIA_PAGE_SIZE, MEDIA_PAGE_MAX);
     const after = decodeKeyset(options.cursor, isKeysetTimestamp);
     const rows = await sql<(MediaRow & { cursor_at: string })[]>`
       SELECT *, ${sql.unsafe(keysetTimestamp('created_at'))} AS cursor_at FROM genga_media
-      WHERE true ${searchFilter(options.search)}
+      WHERE true ${searchFilter(options.search)} ${kindFilter(options.kind)}
       ${after ? sql`AND (created_at < ${after.value}::timestamptz OR (created_at = ${after.value}::timestamptz AND id > ${after.id}))` : sql``}
       ORDER BY created_at DESC, id
       LIMIT ${limit + 1}

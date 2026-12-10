@@ -120,6 +120,23 @@ describe('admin lists in pages', () => {
     expect(new Set([...first.media, ...second.media].map((item) => item.id)).size).toBe(COUNT);
   });
 
+  it('pages the images only for the picker of an image field', async () => {
+    const { cookie } = await editorSession();
+    await createMedia();
+    await ctx.genga.sql`UPDATE genga_media SET mime = 'application/pdf' WHERE filename ~ '^file-[0-9]*[02468][.]png$'`;
+    const pages: MediaItem[] = [];
+    let cursor = '';
+    do {
+      const response = await call(`/media?kind=image&limit=40${cursor ? `&cursor=${cursor}` : ''}`, cookie);
+      const page = (await response.json()) as { media: MediaItem[]; nextCursor: string | null };
+      pages.push(...page.media);
+      cursor = page.nextCursor ?? '';
+    } while (cursor);
+    expect(pages).toHaveLength(COUNT / 2);
+    expect(pages.every((item) => item.mime === 'image/png')).toBe(true);
+    expect((await call('/media?kind=video', cookie)).status).toBe(400);
+  });
+
   it('refuses a cursor or a limit that is not valid with a 400', async () => {
     const { cookie } = await editorSession();
     const forged = Buffer.from(JSON.stringify(['yesterday', 'not-a-uuid'])).toString('base64url');
