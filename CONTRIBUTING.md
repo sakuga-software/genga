@@ -185,7 +185,7 @@ pnpm changeset --empty                               # the change needs no relea
   has a ticket, put its number in the summary, for example `(GNG-35)`.
 - The check "Changeset" fails a pull request that changes a released package and adds no
   changeset. A change in the tests only (`test/`, `*.test.ts`) does not count. If the change
-  needs no release, add an empty changeset, or a maintainer adds the label `no-changeset`.
+  needs no release, add an empty changeset (`pnpm changeset --empty`).
   The check skips the pull requests of Dependabot and the pull request "chore: version packages".
 - `CHANGELOG.md` at the root keeps the history up to 0.4.x. Do not change it.
 

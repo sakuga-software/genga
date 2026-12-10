@@ -3,9 +3,11 @@ name: Changeset
 # A pull request that changes a released package (`packages/*` or `apps/server`) must add a
 # changeset. See CONTRIBUTING.md. The check uses no secret, so it also runs on a pull request
 # from a fork.
+#
+# The escape for a change that needs no release is an empty changeset, not a label: a review bot
+# changes the labels at each review, and each change would start the check again.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -26,12 +28,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          NO_CHANGESET: ${{ contains(github.event.pull_request.labels.*.name, 'no-changeset') }}
         run: |
           reason=""
-          if [ "$NO_CHANGESET" = true ]; then
-            reason="the label no-changeset is on the pull request"
-          elif [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$HEAD_REF" = changeset-release/main ]; then
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$HEAD_REF" = changeset-release/main ]; then
             reason="this is the pull request \"chore: version packages\""
           elif [ "$AUTHOR" = "dependabot[bot]" ]; then
             reason="Dependabot cannot write a changeset"
