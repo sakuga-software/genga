@@ -75,7 +75,9 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
         - name: cursor
           in: query
-          description: The `nextCursor` of the previous page. Opaque.
+          description: |
+            The `nextCursor` of the previous page, with the same `sort` and `tag`. Opaque. It holds a
+            position, not an offset: a publish between two pages makes no document show twice or not at all.
           schema: { type: string }
         - name: tag
           in: query
@@ -86,6 +88,7 @@ paths:
           description: |
             `publishedAt` or a simple field (text, textarea, slug, date, number, select, boolean).
             A leading `-` reverses the order. Default: the order of the collection.
+            Equal values come by title, then by id. Documents without a value come last, or first with `-`.
           schema: { type: string, examples: ['-publishedDate', 'title'] }
       responses:
         '200':
