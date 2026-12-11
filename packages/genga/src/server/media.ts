@@ -239,7 +239,7 @@ export function createMedia(ctx: GengaContext) {
           await ctx.storage.put(sizeKey, size.body, 'image/webp');
           sizes.push({ width: size.width, key: sizeKey });
         }
-        const filename = cleanFilename(file.name || 'fichier');
+        const filename = cleanFilename(file.name || 'file');
         written.push(key);
         await ctx.storage.put(
           key,
@@ -260,20 +260,6 @@ export function createMedia(ctx: GengaContext) {
         await removeOrphans(written);
         throw error;
       }
-      const filename = cleanFilename(file.name || 'file');
-      await ctx.storage.put(
-        key,
-        body,
-        detected.mime,
-        detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
-      );
-      const [row] = await tx<MediaRow[]>`
-        INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
-        VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
-          ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
-        RETURNING *
-      `;
-      return { row, deduplicated: false };
     });
     return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
   }
