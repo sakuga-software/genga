@@ -19,6 +19,11 @@ RUN DOCS_SITE="${DOCS_SITE}" pnpm --filter genga-docs build \
   && pnpm --filter genga-docs check:links
 
 FROM ${NGINX_IMAGE}
+# The upstream image stops at nginx 1.31.7 with old Alpine packages (SEC-37).
+# Remove these three lines when upstream publishes nginx 1.31.10 or later.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 LABEL org.opencontainers.image.title="Genga documentation" \
   org.opencontainers.image.source="https://github.com/sakuga-software/genga" \
   org.opencontainers.image.licenses="MIT"

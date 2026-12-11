@@ -36,7 +36,8 @@ export function MediaUpload({
   onUploaded,
   compact = false,
 }: {
-  onUploaded: (media: MediaItem) => void;
+  /** `deduplicated` is true when the library already held the same file: no new item was added. */
+  onUploaded: (media: MediaItem, deduplicated: boolean) => void;
   compact?: boolean;
 }) {
   const [uploads, setUploads] = useState<UploadState[]>([]);
@@ -50,7 +51,7 @@ export function MediaUpload({
       ]);
       try {
         const result = await uploadFile(file);
-        onUploaded(result.media);
+        onUploaded(result.media, result.deduplicated);
         setUploads((current) =>
           current.map((item) =>
             item.name === file.name

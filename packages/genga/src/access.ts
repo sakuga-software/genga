@@ -1,10 +1,15 @@
 export const ROLES = ['admin', 'editor', 'author'] as const;
 export type Role = (typeof ROLES)[number];
 
+/**
+ * English names of the roles.
+ * @deprecated The admin shows the role names in the language of the reader. Genga does not use
+ * this constant, and it leaves at 1.0.
+ */
 export const ROLE_LABELS: Record<Role, string> = {
-  admin: 'Administrateur',
-  editor: 'Éditeur',
-  author: 'Auteur',
+  admin: 'Administrator',
+  editor: 'Editor',
+  author: 'Author',
 };
 
 /** The scopes of an API token. The rights of a token are its scopes and the role of its user, both. */

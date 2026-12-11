@@ -520,9 +520,9 @@ describe('MCP server', () => {
       const client = await connect(await createUser(ctx.genga, 'editor'));
       for (const name of ['__proto__', 'constructor', 'toString']) {
         const created = await call(client, 'create_document', { collection: name, data: { title: 'x' } });
-        expect(text(created), name).toContain('Collection inconnue');
+        expect(text(created), name).toContain(`Unknown collection: ${name}`);
         const listed = await call(client, 'list_documents', { collection: name });
-        expect(text(listed), name).toContain('Collection inconnue');
+        expect(text(listed), name).toContain(`Unknown collection: ${name}`);
         const targets = await call(client, 'list_relation_targets', { collection: name });
         expect(targets.isError, name).toBe(true);
         expect(text(targets), name).toContain(`Unknown collection: ${name}. Call list_collections.`);

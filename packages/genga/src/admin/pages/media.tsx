@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, Description, Input, Label, Modal, TextField, toast } from '@heroui/react';
 import { Image } from 'lucide-react';
-import { useLoaderData, useRevalidator } from 'react-router';
+import { useLoaderData } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem, MediaPageData } from '../../types';
 import { formatBytes, formatDate, formatNumber } from '../components/format';
@@ -9,6 +9,7 @@ import { MediaThumb } from '../components/media-thumb';
 import { MediaUpload } from '../components/media-upload';
 import { PageHeader } from '../components/page-header';
 import { EmptyState } from '../ui/empty-state';
+import { LiveRegion } from '../components/live-region';
 import { messages } from '../../i18n/admin';
 import en from '../../i18n/locales/en/media.json';
 import fr from '../../i18n/locales/fr/media.json';
@@ -16,14 +17,53 @@ import fr from '../../i18n/locales/fr/media.json';
 const text = messages(en, fr);
 
 export function MediaPage() {
-  const { media, canDelete, canUpload } = useLoaderData() as MediaPageData;
-  const revalidator = useRevalidator();
+  const data = useLoaderData() as MediaPageData;
+  const { canDelete, canUpload } = data;
+  const [loaded, setLoaded] = useState(() => loadedFrom(data));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [alt, setAlt] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = text();
+
+  if (loaded.from !== data) setLoaded(loadedFrom(data));
+  const { media, total } = loaded;
+
+  async function loadMore() {
+    if (!loaded.nextCursor) return;
+    const from = loaded.from;
+    setLoadingMore(true);
+    setListError(null);
+    try {
+      const next = await apiRequest<MediaPageData>(`views/media?cursor=${encodeURIComponent(loaded.nextCursor)}`);
+      const shown = appendNew(media, next.media).length;
+      setLoaded((current) =>
+        current.from === from
+          ? { ...current, media: appendNew(current.media, next.media), nextCursor: next.nextCursor }
+          : current,
+      );
+      setAnnouncement(t('loadedMore', { n: next.media.length, shown, total }));
+      const first = next.media[0];
+      if (first) window.requestAnimationFrame(() => document.getElementById(`genga-media-${first.id}`)?.focus());
+    } catch (caught) {
+      setListError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  // In place, like the alt text and the delete: a reload would show the first page only.
+  function addUploaded(item: MediaItem, deduplicated: boolean) {
+    setLoaded((current) => ({
+      ...current,
+      media: [item, ...current.media.filter((existing) => existing.id !== item.id)],
+      total: deduplicated ? current.total : current.total + 1,
+    }));
+  }
 
   function open(item: MediaItem) {
     setSelected(item);
@@ -35,10 +75,16 @@ export function MediaPage() {
     if (!selected) return;
     setSaving(true);
     try {
-      await apiRequest(`media/${selected.id}`, { method: 'PATCH', json: { alt } });
+      const { media: saved } = await apiRequest<{ media: MediaItem }>(`media/${selected.id}`, {
+        method: 'PATCH',
+        json: { alt },
+      });
       toast.success(t('altSaved'));
       setSelected(null);
-      revalidator.revalidate();
+      setLoaded((current) => ({
+        ...current,
+        media: current.media.map((item) => (item.id === saved.id ? saved : item)),
+      }));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('saveFailed'));
     } finally {
@@ -53,8 +99,13 @@ export function MediaPage() {
     try {
       await apiRequest(`media/${selected.id}`, { method: 'DELETE' });
       toast(t('deleted'));
+      const deletedId = selected.id;
       setSelected(null);
-      revalidator.revalidate();
+      setLoaded((current) => ({
+        ...current,
+        media: current.media.filter((item) => item.id !== deletedId),
+        total: current.total - 1,
+      }));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('deleteFailed'));
     } finally {
@@ -64,10 +115,11 @@ export function MediaPage() {
 
   return (
     <div className="p-6 md:p-10">
-      <PageHeader title={t('title')} description={t('fileCount', { n: media.length })} />
+      <LiveRegion message={announcement} minIntervalMs={0} />
+      <PageHeader title={t('title')} description={t('fileCount', { n: total })} />
       {canUpload && (
         <div className="mb-8">
-          <MediaUpload onUploaded={() => revalidator.revalidate()} />
+          <MediaUpload onUploaded={addUploaded} />
         </div>
       )}
       {media.length === 0 ? (
@@ -77,6 +129,7 @@ export function MediaPage() {
           {media.map((item) => (
             <li key={item.id}>
               <button
+                id={`genga-media-${item.id}`}
                 type="button"
                 onClick={() => open(item)}
                 className="block w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] text-left hover:border-[var(--accent)]"
@@ -96,6 +149,21 @@ export function MediaPage() {
             </li>
           ))}
         </ul>
+      )}
+      {media.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-[var(--muted)]">{t('shownOf', { shown: media.length, total })}</p>
+          {loaded.nextCursor && (
+            <Button variant="secondary" onPress={loadMore} isPending={loadingMore}>
+              {t('loadMore')}
+            </Button>
+          )}
+        </div>
+      )}
+      {listError && (
+        <p role="alert" className="mt-2 text-sm text-[var(--danger)]">
+          {listError}
+        </p>
       )}
 
       <Modal.Backdrop isOpen={selected !== null} onOpenChange={(isOpen) => !isOpen && setSelected(null)}>
@@ -146,4 +214,14 @@ export function MediaPage() {
       </Modal.Backdrop>
     </div>
   );
+}
+
+function loadedFrom(data: MediaPageData) {
+  return { from: data, media: data.media, nextCursor: data.nextCursor, total: data.total };
+}
+
+/** A deduplicated upload can be an older file that is already at the top: a later page must not show it again. */
+function appendNew(current: MediaItem[], next: MediaItem[]): MediaItem[] {
+  const shown = new Set(current.map((item) => item.id));
+  return [...current, ...next.filter((item) => !shown.has(item.id))];
 }

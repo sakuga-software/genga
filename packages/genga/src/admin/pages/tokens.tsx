@@ -241,8 +241,13 @@ function revocationName(revocation: Revocation | null): string {
 }
 
 export function TokensPage() {
-  const { tokens, allTokens, grants, allGrants, mcpUrl, currentUserId, canPublish } = useLoaderData() as TokensPageData;
+  const data = useLoaderData() as TokensPageData;
+  const { tokens, allTokens, mcpUrl, currentUserId, canPublish } = data;
   const t = text();
+  // A client that gave no name at registration has an empty name.
+  const named = (grant: OAuthGrantItem) => ({ ...grant, clientName: grant.clientName || t('unnamedClient') });
+  const grants = data.grants.map(named);
+  const allGrants = data.allGrants?.map(named) ?? null;
   const revalidator = useRevalidator();
   const [scopes, setScopes] = useState<string[]>(['read', 'write']);
   const [expiry, setExpiry] = useState<string>('90');
