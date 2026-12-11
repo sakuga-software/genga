@@ -159,10 +159,14 @@ describe('published cache across processes', () => {
   it('clears its whole cache when its listen connection comes back', async () => {
     const editor = await createUser(ctx.genga, 'editor');
     const doc = await ctx.genga.documents.create(editor, 'journal', { title: 'Avant' });
-    await ctx.genga.documents.publish(editor, doc.id, 1);
     // The announcement of the publish can arrive after the read below and empty the cache again.
-    // Wait for it first, so the cache that the read fills stays.
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Wait for it first, so the cache that the read fills stays. The listener of `other` runs
+    // before this one: it was added first on the same channel.
+    const announced = deferred<void>();
+    const { unlisten } = await other.sql.listen('genga_cache', () => announced.resolve());
+    await ctx.genga.documents.publish(editor, doc.id, 1);
+    await announced.promise;
+    await unlisten();
     expect(titleOf(await other.published.find('journal', doc.slug))).toBe('Avant');
 
     // A change that no process announces, as during a lost connection: only a full clear shows it.

@@ -4,6 +4,8 @@
   "uploadFailed": "Upload failed.",
   "dropHere": "Drop files here",
   "accepted": "JPEG, PNG, WebP, AVIF, GIF or PDF · 20 MB max",
+  "acceptedImages": "JPEG, PNG, WebP, AVIF or GIF · 20 MB max",
+  "imagesOnly": "This field accepts images only.",
   "browse": "Browse",
   "uploads": "Uploads",
   "uploading": "Uploading…"

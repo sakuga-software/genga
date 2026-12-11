@@ -90,7 +90,7 @@ export function MediaPicker({ isOpen, onOpenChange, onSelect, imagesOnly = false
             <Modal.Heading className="genga-display">{t('title')}</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="flex flex-col gap-4">
-            <MediaUpload compact onUploaded={(media) => choose(media)} />
+            <MediaUpload compact imagesOnly={imagesOnly} onUploaded={(media) => choose(media)} />
             <SearchField value={search} onChange={setSearch} aria-label={t('searchLabel')}>
               <SearchField.Group>
                 <SearchField.SearchIcon />
