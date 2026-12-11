@@ -10,7 +10,8 @@ import fr from '../../i18n/locales/fr/media-upload.json';
 
 const text = messages(en, fr);
 
-const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'application/pdf'];
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
+const ACCEPTED_TYPES = [...IMAGE_TYPES, 'application/pdf'];
 export const ACCEPT = ACCEPTED_TYPES.join(',');
 
 type UploadState = { name: string; status: 'uploading' | 'complete' | 'failed'; message?: string };
@@ -31,17 +32,29 @@ async function filesOf(items: DropItem[]): Promise<File[]> {
 
 const STATUS_ICONS = { uploading: Loader2, complete: CircleCheck, failed: CircleAlert };
 
-/** Upload area: drag and drop, paste, or file picker. The server checks the real type of each file. */
+/**
+ * Upload area: drag and drop, paste, or file picker. The server checks the real type of each file.
+ * With `imagesOnly`, as for a field with `accept: 'image'`, another file fails and is not chosen.
+ */
 export function MediaUpload({
   onUploaded,
   compact = false,
+  imagesOnly = false,
 }: {
   /** `deduplicated` is true when the library already held the same file: no new item was added. */
   onUploaded: (media: MediaItem, deduplicated: boolean) => void;
   compact?: boolean;
+  imagesOnly?: boolean;
 }) {
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const t = text();
+  const acceptedTypes = imagesOnly ? IMAGE_TYPES : ACCEPTED_TYPES;
+
+  function fail(name: string, message: string) {
+    setUploads((current) =>
+      current.map((item) => (item.name === name ? { ...item, status: 'failed', message } : item)),
+    );
+  }
 
   async function send(files: File[]) {
     for (const file of files) {
@@ -49,8 +62,17 @@ export function MediaUpload({
         { name: file.name, status: 'uploading' },
         ...current.filter((item) => item.name !== file.name),
       ]);
+      // The browser can give no type: the server then tells the type, and the check below runs.
+      if (imagesOnly && file.type && !file.type.startsWith('image/')) {
+        fail(file.name, t('imagesOnly'));
+        continue;
+      }
       try {
         const result = await uploadFile(file);
+        if (imagesOnly && !result.media.mime.startsWith('image/')) {
+          fail(file.name, t('imagesOnly'));
+          continue;
+        }
         onUploaded(result.media, result.deduplicated);
         setUploads((current) =>
           current.map((item) =>
@@ -60,10 +82,7 @@ export function MediaUpload({
           ),
         );
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : t('uploadFailed');
-        setUploads((current) =>
-          current.map((item) => (item.name === file.name ? { ...item, status: 'failed', message } : item)),
-        );
+        fail(file.name, error instanceof ApiError ? error.message : t('uploadFailed'));
       }
     }
   }
@@ -71,7 +90,7 @@ export function MediaUpload({
   return (
     <div className="flex w-full flex-col gap-3">
       <DropZone
-        getDropOperation={(types) => (ACCEPTED_TYPES.some((type) => types.has(type)) ? 'copy' : 'cancel')}
+        getDropOperation={(types) => (acceptedTypes.some((type) => types.has(type)) ? 'copy' : 'cancel')}
         onDrop={async (event) => void send(await filesOf(event.items))}
         className={({ isDropTarget, isFocusVisible }) =>
           `flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 text-center transition-colors ${
@@ -92,9 +111,9 @@ export function MediaUpload({
         <Text slot="label" className="font-medium">
           {t('dropHere')}
         </Text>
-        <p className="text-sm text-[var(--muted)]">{t('accepted')}</p>
+        <p className="text-sm text-[var(--muted)]">{imagesOnly ? t('acceptedImages') : t('accepted')}</p>
         <FileTrigger
-          acceptedFileTypes={ACCEPTED_TYPES}
+          acceptedFileTypes={acceptedTypes}
           allowsMultiple
           onSelect={(files) => void send(Array.from(files ?? []))}
         >

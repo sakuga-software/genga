@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   createGenga,
@@ -7,12 +9,38 @@ import {
   type StorageAdapter,
 } from '../src/server';
 import { TEST_URL } from './global-setup';
-import { createUser, pngFile, SITE, testConfig, useGenga } from './helpers';
+import { createUser, pdfFile, pngFile, SITE, testConfig, useGenga } from './helpers';
 
 function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>((res) => (resolve = res));
   return { promise, resolve };
+}
+
+function gengaWith(storage: StorageAdapter) {
+  return createGenga(testConfig, {
+    databaseUrl: TEST_URL,
+    siteUrl: SITE,
+    storage,
+    secureCookies: false,
+    scheduler: false,
+    logger: { info: () => {}, warn: () => {}, error: () => {} },
+  });
+}
+
+/** The keys of the stored files, sorted. */
+async function storedKeys(dir: string) {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && !entry.name.endsWith('.tmp'))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/** The keys of the files of the media rows, sorted. */
+async function rowKeys(genga: ReturnType<typeof createGenga>) {
+  const rows = await genga.sql<{ key: string; sizes: { key: string }[] }[]>`SELECT key, sizes FROM genga_media`;
+  return rows.flatMap((row) => [row.key, ...row.sizes.map((size) => size.key)]).sort();
 }
 
 describe('media', () => {
@@ -158,9 +186,157 @@ describe('media', () => {
     }
   });
 
+  it('holds no transaction and no hash lock while the storage writes a file', async () => {
+    const base = localStorageAdapter(ctx.mediaDir);
+    const reached = deferred();
+    const gate = deferred();
+    const paused: StorageAdapter = {
+      ...base,
+      async put(key, body, contentType, options) {
+        reached.resolve();
+        await gate.promise;
+        return base.put(key, body, contentType, options);
+      },
+    };
+    const genga = gengaWith(paused);
+    try {
+      const editor = await createUser(genga, 'editor');
+      const file = await pngFile('slow.png', { r: 9, g: 8, b: 7 }, 300);
+      const hash = createHash('sha256')
+        .update(Buffer.from(await file.arrayBuffer()))
+        .digest('hex');
+      const uploading = genga.media.upload(editor, file);
+      await reached.promise;
+      const [state] = await ctx.genga.sql<{ open: number; locks: number }[]>`
+        SELECT
+          (SELECT count(*)::int FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL) AS open,
+          (SELECT count(*)::int FROM pg_locks
+            WHERE locktype = 'advisory'
+              AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${`genga_media:${hash}`}, 0)) AS locks
+      `;
+      gate.resolve();
+      await uploading;
+      expect(state).toEqual({ open: 0, locks: 0 });
+    } finally {
+      gate.resolve();
+      await genga.close();
+    }
+  });
+
+  it('gives one media to two uploads of the same file at once, with no orphan file', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const file = () => pngFile('twice.png', { r: 21, g: 22, b: 23 });
+    const before = await storedKeys(ctx.mediaDir);
+    const results = await Promise.all([
+      ctx.genga.media.upload(editor, await file()),
+      ctx.genga.media.upload(editor, await file()),
+    ]);
+    expect(results.map((result) => result.deduplicated).sort()).toEqual([false, true]);
+    expect(results[0].media.id).toBe(results[1].media.id);
+    const added = (await storedKeys(ctx.mediaDir)).filter((key) => !before.includes(key));
+    expect(added).toEqual(await rowKeys(ctx.genga));
+  });
+
+  it('writes the files again when a delete of the same bytes removed them before the insert', async () => {
+    const base = localStorageAdapter(ctx.mediaDir);
+    const written = deferred();
+    const gate = deferred();
+    let puts = 0;
+    // The first upload writes its file, then waits before its insert.
+    const paused: StorageAdapter = {
+      ...base,
+      async put(key, body, contentType, options) {
+        await base.put(key, body, contentType, options);
+        puts += 1;
+        if (puts === 1) {
+          written.resolve();
+          await gate.promise;
+        }
+      },
+    };
+    const genga = gengaWith(paused);
+    try {
+      const editor = await createUser(genga, 'editor');
+      const file = () => pngFile('raced.png', { r: 31, g: 32, b: 33 }, 300);
+      const first = genga.media.upload(editor, await file());
+      await written.promise;
+      // Meanwhile, another upload of the same bytes completes, and its media is deleted with its files.
+      const second = await genga.media.upload(editor, await file());
+      expect(second.deduplicated).toBe(false);
+      await genga.media.remove(editor, second.media.id);
+      gate.resolve();
+      const { media } = await first;
+      expect((await genga.media.serve(media.url.replace('/media/', ''))).status).toBe(200);
+      expect(await storedKeys(ctx.mediaDir)).toEqual(expect.arrayContaining(await rowKeys(genga)));
+    } finally {
+      gate.resolve();
+      await genga.close();
+    }
+  });
+
+  it('removes the files of an upload whose insert fails', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const before = await storedKeys(ctx.mediaDir);
+    await ctx.genga.sql`ALTER TABLE genga_media ADD CONSTRAINT genga_media_test_no_png CHECK (mime <> 'image/png')`;
+    try {
+      await expect(
+        ctx.genga.media.upload(editor, await pngFile('refused.png', { r: 41, g: 42, b: 43 })),
+      ).rejects.toThrow();
+    } finally {
+      await ctx.genga.sql`ALTER TABLE genga_media DROP CONSTRAINT genga_media_test_no_png`;
+    }
+    expect(await storedKeys(ctx.mediaDir)).toEqual(before);
+  });
+
   it('refuses media delete to an author', async () => {
     const author = await createUser(ctx.genga, 'author');
     const { media } = await ctx.genga.media.upload(author, await pngFile('author.png', { r: 4, g: 5, b: 6 }));
     await expect(ctx.genga.media.remove(author, media.id)).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('media fields with accept: image', () => {
+  const ctx = useGenga();
+
+  async function setup() {
+    const editor = await createUser(ctx.genga, 'editor');
+    const { media: pdf } = await ctx.genga.media.upload(editor, pdfFile());
+    const { media: image } = await ctx.genga.media.upload(editor, await pngFile('photo.png', { r: 51, g: 52, b: 53 }));
+    return { editor, pdf, image };
+  }
+
+  it('refuses a PDF in an image field at create and at save, with the path of the field', async () => {
+    const { editor, pdf, image } = await setup();
+    await expect(ctx.genga.documents.create(editor, 'journal', { title: 'PDF', cover: pdf.id })).rejects.toMatchObject({
+      status: 400,
+      details: [{ path: ['cover'] }],
+    });
+    const { id } = await ctx.genga.documents.create(editor, 'journal', { title: 'Image', cover: image.id });
+    const block = { _id: 'b1', _type: 'image', image: pdf.id, caption: '' };
+    await expect(
+      ctx.genga.documents.saveDraft(editor, id, { title: 'Image', slug: 'image', body: [block] }, 1),
+    ).rejects.toMatchObject({ status: 400, details: [{ path: ['body', 0, 'image'] }] });
+  });
+
+  it('refuses to publish a draft that holds a PDF in an image field', async () => {
+    const { editor, pdf } = await setup();
+    const { id } = await ctx.genga.documents.create(editor, 'journal', { title: 'Ancien brouillon' });
+    // A draft saved before the check, or written by hand.
+    await ctx.genga
+      .sql`UPDATE genga_documents SET draft = draft || ${ctx.genga.sql.json({ cover: pdf.id })} WHERE id = ${id}`;
+    const error = await ctx.genga.documents.publish(editor, id, 1).catch((thrown: unknown) => thrown);
+    expect(error).toMatchObject({ status: 422, code: 'invalid' });
+    expect((error as GengaError).details).toEqual([{ path: ['cover'], message: 'This field accepts images only.' }]);
+  });
+
+  it('accepts a PDF in a media field without accept, and an image in an image field', async () => {
+    const { editor, pdf, image } = await setup();
+    const { id } = await ctx.genga.documents.create(editor, 'journal', {
+      title: 'Pièces',
+      cover: image.id,
+      attachment: pdf.id,
+    });
+    await expect(ctx.genga.documents.publish(editor, id, 1)).resolves.toMatchObject({ status: 'published' });
   });
 });

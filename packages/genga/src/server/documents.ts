@@ -1,8 +1,8 @@
 import type { Sql, TransactionSql } from 'postgres';
 import { can, isOwnOnly, type DocumentAction } from '../access';
 import { RESERVED_SLUGS, type CollectionConfig } from '../config';
-import { checkFields, defaultValues, SLUG_PATTERN, tolerantRead } from '../fields/schema';
-import { collectMediaIds, collectRelationIds } from '../populate';
+import { checkFields, defaultValues, SLUG_PATTERN, tolerantRead, type ValidationIssue } from '../fields/schema';
+import { collectImageMediaRefs, collectMediaIds, collectRelationIds } from '../populate';
 import { slugify } from '../slugify';
 import { isUuid } from '../uuid';
 import type {
@@ -123,6 +123,27 @@ export function createDocuments(ctx: GengaContext) {
   function collectionOf(name: string): CollectionConfig {
     if (!Object.hasOwn(ctx.config.collections, name)) throw notFound(text('unknownCollectionName', { name }));
     return ctx.config.collections[name];
+  }
+
+  /**
+   * An issue for each field with `accept: 'image'` whose media is not an image. A missing media
+   * gives no issue here: the draft may keep it, and the publish refuses it.
+   */
+  async function imageIssues(
+    db: Sql | TransactionSql,
+    collection: CollectionConfig,
+    data: Record<string, unknown>,
+  ): Promise<ValidationIssue[]> {
+    const refs = collectImageMediaRefs(collection.fields, data, ctx.blocks).filter((ref) => isUuid(ref.id));
+    if (!refs.length) return [];
+    const rows = await db<{ id: string }[]>`
+      SELECT id FROM genga_media WHERE id = ANY(${[...new Set(refs.map((ref) => ref.id))]}::uuid[])
+        AND mime NOT LIKE 'image/%'
+    `;
+    const notImages = new Set(rows.map((row) => row.id));
+    return refs
+      .filter((ref) => notImages.has(ref.id))
+      .map((ref) => ({ path: ref.path, message: issueText('mediaNotImage') }));
   }
 
   function assertCan(
@@ -389,6 +410,8 @@ export function createDocuments(ctx: GengaContext) {
     );
     if (!checked.ok) throw badRequest(text('dataInvalid'), checked.issues);
     const data = checked.data;
+    const notImages = await imageIssues(sql, collection, data);
+    if (notImages.length) throw badRequest(text('dataInvalid'), notImages);
     const title = typeof data[collection.titleField] === 'string' ? (data[collection.titleField] as string) : '';
     const slug = await uniqueSlug(
       collectionName,
@@ -444,6 +467,8 @@ export function createDocuments(ctx: GengaContext) {
       const checked = checkFields(collection.fields, input, 'draft', ctx.blocks);
       if (!checked.ok) throw badRequest(text('dataInvalid'), checked.issues);
       const data = checked.data;
+      const notImages = await imageIssues(tx, collection, data);
+      if (notImages.length) throw badRequest(text('dataInvalid'), notImages);
 
       let slug = row.slug;
       let slugError: LocalText | null = null;
@@ -504,6 +529,9 @@ export function createDocuments(ctx: GengaContext) {
       const collection = collectionOf(row.collection);
       const checked = checkFields(collection.fields, row.draft, 'publish', ctx.blocks);
       if (!checked.ok) throw new GengaError(422, 'invalid', text('fixFieldsBeforePublish'), checked.issues);
+      // A draft saved before this check can hold a PDF in an image field.
+      const notImages = await imageIssues(tx, collection, checked.data);
+      if (notImages.length) throw new GengaError(422, 'invalid', text('fixFieldsBeforePublish'), notImages);
       const slug = checkSlug(checked.data.slug || row.slug);
       // FOR SHARE makes a concurrent media delete wait for this publish, then see the new reference.
       const mediaIds = [...new Set(collectMediaIds(collection.fields, checked.data, ctx.blocks).filter(isUuid))];
