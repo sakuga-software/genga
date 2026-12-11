@@ -276,6 +276,29 @@ describe('published content only', () => {
     expect(await all('&sort=-publishedAt')).toHaveLength(5);
   });
 
+  it('pages titles that differ by case or accent in the order of a single page', async () => {
+    const user = await editor();
+    for (const title of ['e', 'B', 'É', 'a', 'E', 'é', 'A', 'b']) {
+      await publishPost(user, { title, publishedDate: '2025-01-01' });
+    }
+    const handle = await api();
+    const titlesOf = (body: { documents: { data: { title: string } }[] }) =>
+      body.documents.map((doc) => doc.data.title);
+    for (const sort of ['', '&sort=title', '&sort=-title']) {
+      const whole = titlesOf(await (await handle(get(`/api/v1/collections/posts/documents?limit=100${sort}`))).json());
+      const paged: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const suffix: string = cursor ? `&cursor=${cursor}` : '';
+        const body = await (await handle(get(`/api/v1/collections/posts/documents?limit=1${sort}${suffix}`))).json();
+        paged.push(...titlesOf(body));
+        cursor = body.nextCursor;
+      } while (cursor);
+      expect(paged).toEqual(whole);
+      expect(new Set(paged).size).toBe(8);
+    }
+  });
+
   it('answers 301 to the new slug after a rename', async () => {
     const user = await editor();
     const post = await publishPost(user, { title: 'First name' });
