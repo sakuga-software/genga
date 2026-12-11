@@ -523,6 +523,9 @@ describe('MCP server', () => {
         expect(text(created), name).toContain(`Unknown collection: ${name}`);
         const listed = await call(client, 'list_documents', { collection: name });
         expect(text(listed), name).toContain(`Unknown collection: ${name}`);
+        const targets = await call(client, 'list_relation_targets', { collection: name });
+        expect(targets.isError, name).toBe(true);
+        expect(text(targets), name).toContain(`Unknown collection: ${name}. Call list_collections.`);
         await expect(client.readResource({ uri: `genga://collections/${name}/schema` })).rejects.toThrow(
           /Unknown collection/,
         );
