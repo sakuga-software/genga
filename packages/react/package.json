@@ -1,6 +1,6 @@
 {
   "name": "@genga-cms/react",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "React components for Genga content: blocks, rich text and the live preview of the editor.",
   "keywords": [
     "cms",

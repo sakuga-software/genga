@@ -1,6 +1,6 @@
 {
   "name": "@genga-cms/astro",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Genga for Astro: published content in on-demand pages, route cache tags purged by signed webhooks, the live preview, and the Genga admin on the site.",
   "keywords": [
     "astro",
