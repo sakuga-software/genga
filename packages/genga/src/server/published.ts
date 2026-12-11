@@ -10,14 +10,7 @@ import { collectRelationIds, type RelationResolver } from '../populate';
 import { loadRelatedDocuments, loadRelationResolver, resolverOf } from './relations';
 import type { CollectionConfig } from '../config';
 import type { Field } from '../fields/types';
-import {
-  decodeKeyset,
-  encodeKeyset,
-  isKeysetTimestamp,
-  keysetTimestamp,
-  toKeysetPage,
-  type KeysetPosition,
-} from './keyset';
+import { encodeKeyset, isKeysetTimestamp, keysetTimestamp, toKeysetPage, type KeysetPosition } from './keyset';
 
 type PublishedRow = {
   id: string;
@@ -50,9 +43,6 @@ function publicHeaders(etag?: string) {
   if (etag) headers.set('ETag', etag);
   return headers;
 }
-
-/** The page size of `list`, which reads a whole collection. */
-const LIST_BATCH = 100;
 
 type SortKind = 'text' | 'number' | 'boolean' | 'timestamp';
 
@@ -252,26 +242,50 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     return sql`AND (${conditions})`;
   }
 
+  type ListRow = PublishedRow & { sort_value: ListCursorValue[0]; sort_title: string };
+
+  function fromSql(name: string, collection: CollectionConfig, tag: string | null | undefined) {
+    return sql`
+      FROM genga_documents d JOIN genga_versions v ON v.id = d.published_version_id
+      WHERE d.collection = ${name} AND d.deleted_at IS NULL ${tagSql(collection, tag)}
+    `;
+  }
+
+  /** The rows of a list in its order. `take` null reads them all. */
+  function selectRows(
+    name: string,
+    collection: CollectionConfig,
+    query: Omit<ListPageQuery, 'limit'> & { take: number | null },
+  ) {
+    const { order } = query;
+    return sql<ListRow[]>`
+      SELECT d.id, d.collection, d.slug, d.published_at, v.id AS version_id, v.data,
+        ${cursorValueSql(order)} AS sort_value, ${titleSql(collection)} AS sort_title
+      ${fromSql(name, collection, query.tag)}
+      ${query.after ? afterSql(order, collection, query.after) : sql``}
+      ${orderBySql(order, collection)}
+      ${query.take === null ? sql`` : sql`LIMIT ${query.take}`}
+    `;
+  }
+
+  /** The documents of rows. One query loads the relation targets of all of them. */
+  async function toDocuments<T>(collection: CollectionConfig, rows: PublishedRow[]): Promise<PublishedDocument<T>[]> {
+    const refs = rows.flatMap((row) =>
+      collectRelationIds(collection.fields, tolerantRead(collection.fields, row.data, ctx.blocks), ctx.blocks),
+    );
+    const resolve = resolverOf(await loadRelatedDocuments(ctx, refs));
+    return Promise.all(rows.map((row) => toDocument<T>(row, row.version_id, row.data, resolve)));
+  }
+
   async function loadPage<T>(
     name: string,
     collection: CollectionConfig,
     query: ListPageQuery,
   ): Promise<PublishedPage<T>> {
     const { order, limit } = query;
-    const filter = sql`
-      FROM genga_documents d JOIN genga_versions v ON v.id = d.published_version_id
-      WHERE d.collection = ${name} AND d.deleted_at IS NULL ${tagSql(collection, query.tag)}
-    `;
     const [rows, [count]] = await Promise.all([
-      sql<(PublishedRow & { sort_value: ListCursorValue[0]; sort_title: string })[]>`
-        SELECT d.id, d.collection, d.slug, d.published_at, v.id AS version_id, v.data,
-          ${cursorValueSql(order)} AS sort_value, ${titleSql(collection)} AS sort_title
-        ${filter}
-        ${query.after ? afterSql(order, collection, query.after) : sql``}
-        ${orderBySql(order, collection)}
-        LIMIT ${limit + 1}
-      `,
-      sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`,
+      selectRows(name, collection, { ...query, take: limit + 1 }),
+      sql<{ total: number }[]>`SELECT count(*)::int AS total ${fromSql(name, collection, query.tag)}`,
     ]);
     const page = toKeysetPage(
       rows,
@@ -279,12 +293,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
       (row) => ({ value: [row.sort_value, row.sort_title, order.sort], id: row.id }),
       (row) => row,
     );
-    // One query loads the relation targets of the whole page.
-    const refs = page.items.flatMap((row) =>
-      collectRelationIds(collection.fields, tolerantRead(collection.fields, row.data, ctx.blocks), ctx.blocks),
-    );
-    const resolve = resolverOf(await loadRelatedDocuments(ctx, refs));
-    const documents = await Promise.all(page.items.map((row) => toDocument<T>(row, row.version_id, row.data, resolve)));
+    const documents = await toDocuments<T>(collection, page.items);
     return { documents, total: count?.total ?? 0, nextCursor: page.nextCursor };
   }
 
@@ -300,23 +309,21 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     return ctx.cache.get(name, key, () => loadPage<T>(name, collection, query), { page: true });
   }
 
-  /** The published documents of a collection in the default order. Without `limit`, all of them, page by page. */
+  /**
+   * The published documents of a collection in the default order, in one query: a list read
+   * page by page could mix pages from before and after a publish.
+   */
   async function list<T = Record<string, unknown>>(
     name: string,
     options: { limit?: number } = {},
   ): Promise<PublishedDocument<T>[]> {
     const collection = ctx.config.collections[name];
     if (!collection) return [];
-    const order = defaultOrder(collection);
-    const documents: PublishedDocument<T>[] = [];
-    let after: KeysetPosition<ListCursorValue> | null = null;
-    do {
-      const wanted = options.limit ? options.limit - documents.length : LIST_BATCH;
-      const result: PublishedPage<T> = await page<T>(name, { order, limit: Math.min(wanted, LIST_BATCH), after });
-      documents.push(...result.documents);
-      after = result.nextCursor ? decodeKeyset(result.nextCursor, isListCursorValue(order)) : null;
-    } while (after && (!options.limit || documents.length < options.limit));
-    return documents;
+    const take = options.limit || null;
+    return ctx.cache.get(name, `list:${take ?? 'all'}`, async () => {
+      const rows = await selectRows(name, collection, { order: defaultOrder(collection), take });
+      return toDocuments<T>(collection, rows);
+    });
   }
 
   /** The published version of a document, by id. */
