@@ -160,6 +160,88 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
   await checkScreen(page, 'collection');
 });
 
+test('a restore and a reload after a conflict show the new draft in every field', async () => {
+  const numbers = (readingTime: number, sourceYear: number, quoteYear: number) => ({
+    readingTime,
+    sources: [{ _id: 'source-1', title: 'Annual report', year: sourceYear }],
+    body: [{ _id: 'quote-1', _type: 'quote', quote: 'Numbers tell.', author: 'Ada', year: quoteYear }],
+  });
+  const created = await page.request.post(`${SITE}/admin/api/documents`, {
+    headers: { origin: SITE },
+    data: { collection: 'posts', data: { title: 'Numbers before', ...numbers(5, 2020, 1999) } },
+  });
+  expect(created.status()).toBe(201);
+  const { id, slug } = (await created.json()) as { id: string; slug: string };
+  await page.goto(`${SITE}/admin/collections/posts/${id}`);
+
+  const readingTime = page.getByLabel('Reading time');
+  const sourceYear = page.getByRole('group', { name: 'Sources' }).getByLabel('Year');
+  const quoteYear = page.locator('#block-quote-1-body').getByLabel('Year');
+  const slugInput = page.getByLabel('Slug', { exact: true });
+  const expectNumbers = async (values: [string, string, string]) => {
+    await expect(readingTime).toHaveValue(values[0]);
+    await expect(sourceYear).toHaveValue(values[1]);
+    await expect(quoteYear).toHaveValue(values[2]);
+  };
+  // The autosave that sends a value: the next steps read the draft on the server.
+  const autosaveOf = (value: string) =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/draft') &&
+        response.request().method() === 'PUT' &&
+        response.ok() &&
+        (response.request().postData() ?? '').includes(value),
+    );
+  await page.getByRole('button', { name: /^1\s*Quote/ }).click();
+  await expectNumbers(['5', '2020', '1999']);
+
+  await page.getByRole('button', { name: 'Versions' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Versions' });
+  await drawer.getByRole('button', { name: 'Save a version' }).click();
+  await expect(drawer.getByRole('button', { name: /^Restore the version from/ })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // The slug written by hand stops following the title, until the restore brings back the generated one.
+  const edited = autosaveOf('a-hand-written-slug');
+  await readingTime.fill('25');
+  await sourceYear.fill('2021');
+  await quoteYear.fill('2001');
+  await slugInput.fill('a-hand-written-slug');
+  await edited;
+
+  await page.getByRole('button', { name: 'Versions' }).click();
+  await drawer.getByRole('button', { name: /^Restore the version from/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Version restored in the draft.').first()).toBeVisible();
+  await expectNumbers(['5', '2020', '1999']);
+  await expect(slugInput).toHaveValue(slug);
+  await page.getByLabel('Title', { exact: true }).fill('Numbers after');
+  await expect(slugInput).toHaveValue('numbers-after');
+  const excerptSaved = autosaveOf('After the restore.');
+  await page.getByLabel('Excerpt').fill('After the restore.');
+  await excerptSaved;
+
+  // Another editor saves a draft: the next autosave of this page conflicts.
+  const current = await page.request.get(`${SITE}/admin/api/documents/${id}`);
+  const { document } = (await current.json()) as {
+    document: { draft: Record<string, unknown>; draftRev: number };
+  };
+  const theirs = await page.request.put(`${SITE}/admin/api/documents/${id}/draft`, {
+    headers: { origin: SITE },
+    data: { data: { ...document.draft, ...numbers(40, 2030, 2002) }, draftRev: document.draftRev },
+  });
+  expect(theirs.ok()).toBe(true);
+  await page.getByLabel('Excerpt').fill('Mine, written at the same time.');
+  const conflict = page.getByRole('alertdialog', { name: 'This document changed somewhere else' });
+  await conflict.getByRole('button', { name: 'Reload their version' }).click();
+  await expect(conflict).toBeHidden();
+  await expectNumbers(['40', '2030', '2002']);
+  await expect(page.getByLabel('Excerpt')).toHaveValue('After the restore.');
+
+  const removed = await page.request.delete(`${SITE}/admin/api/documents/${id}`, { headers: { origin: SITE } });
+  expect(removed.ok()).toBe(true);
+});
+
 test('the collection shows 100 documents, and loads the next ones on request', async () => {
   const created: string[] = [];
   for (let index = 0; index < 101; index += 1) {

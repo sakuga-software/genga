@@ -15,8 +15,6 @@ export type EditorContextValue = {
   errors: Record<string, string>;
   selectedBlockId: string | null;
   selectBlock: (id: string | null, origin: 'form' | 'preview') => void;
-  /** Changes when the draft is replaced from outside (restore, reload). Uncontrolled editors remount on it. */
-  epoch: number;
   readOnly: boolean;
 };
 
