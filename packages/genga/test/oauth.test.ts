@@ -564,6 +564,27 @@ describe('OAuth for the MCP server', () => {
       expect(await oauth().listGrants(editor)).toEqual([]);
     });
 
+    it('ends the grant at once when another client presents its refresh token', async () => {
+      const editor = await createUser(genga, 'editor');
+      const victim = await connect(editor);
+      const other = await connect(await createUser(genga, 'editor'));
+      const response = await tokenRequest({
+        grant_type: 'refresh_token',
+        client_id: other.info?.client_id as string,
+        refresh_token: victim.saved?.refresh_token as string,
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: 'invalid_grant' });
+      expect((await mcpPost(victim.saved?.access_token as string)).status).toBe(401);
+      expect(await oauth().listGrants(editor)).toEqual([]);
+      const [revoked] = await genga.sql<{ detail: { reason: string; clientId: string } }[]>`
+        SELECT detail FROM genga_audit WHERE action = 'oauth.revoke'
+      `;
+      expect(revoked?.detail).toMatchObject({ reason: 'refresh_wrong_client', clientId: victim.info?.client_id });
+      // The client that presented the token keeps its own grant.
+      expect((await mcpPost(other.saved?.access_token as string)).status).toBe(200);
+    });
+
     it('gives an access token with fewer scopes when a refresh asks for fewer', async () => {
       const editor = await createUser(genga, 'editor');
       const provider = await connect(editor);
@@ -575,6 +596,8 @@ describe('OAuth for the MCP server', () => {
       });
       const narrow = (await response.json()) as { access_token: string; refresh_token: string; scope: string };
       expect(narrow.scope).toBe('read');
+      // The access token of before, with more scopes, ends with the rotation.
+      expect((await mcpPost(provider.saved?.access_token as string)).status).toBe(401);
       provider.saved = { ...narrow, token_type: 'Bearer' };
       const client = await mcpClient(provider);
       const result = (await client.callTool({

@@ -26,7 +26,7 @@ const ACCESS_TTL_S = 60 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60_000;
 const CODE_TTL_MS = 5 * 60_000;
 const CLIENT_METADATA_TTL_MS = 60 * 60_000;
-/** A registered client without any authorization request after this delay goes out. */
+/** A registered client that no person approved after this delay goes out. */
 const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60_000;
 const LAST_USED_PRECISION_MS = 60_000;
 const MAX_REDIRECT_URIS = 10;
@@ -685,33 +685,41 @@ export function createOAuth(
     return oauthJson(result.body);
   }
 
+  /**
+   * A refresh token that is not usable by this client. Another client that holds it means a leak, and a
+   * token that comes back after its rotation was stolen or lost: both end the grant (OAuth 2.1, 4.3.1).
+   * Two refreshes of one client at the same time are the exception: the second one gets an error, and the grant stays.
+   */
+  async function rejectRefresh(hash: string, client: ClientRow): Promise<never> {
+    const [presented] = await sql<{ grant_id: string; used_at: Date | null; client_id: string }[]>`
+      SELECT t.grant_id, t.used_at, g.client_id
+      FROM genga_oauth_tokens t JOIN genga_oauth_grants g ON g.id = t.grant_id
+      WHERE t.token_hash = ${hash} AND t.kind = 'refresh'
+    `;
+    if (presented && presented.client_id !== client.id) {
+      await revokeGrant(presented.grant_id, 'refresh_wrong_client');
+    } else if (presented?.used_at && Date.now() - presented.used_at.getTime() >= REFRESH_REUSE_GRACE_MS) {
+      await revokeGrant(presented.grant_id, 'refresh_reuse');
+    }
+    throw new OAuthError(400, 'invalid_grant', 'The refresh token is not valid.');
+  }
+
   async function refresh(client: ClientRow, params: URLSearchParams): Promise<Response> {
     const token = params.get('refresh_token') ?? '';
     const invalidGrant = () => new OAuthError(400, 'invalid_grant', 'The refresh token is not valid.');
     if (!REFRESH_PATTERN.test(token)) throw invalidGrant();
     const hash = hashToken(token);
-    const [row] = await sql<{ grant_id: string; scopes: string[]; client_id: string; ok: boolean }[]>`
+    // The client is in the WHERE: a token that another client presents stays unused, for rejectRefresh.
+    const [row] = await sql<{ grant_id: string; scopes: string[]; ok: boolean }[]>`
       UPDATE genga_oauth_tokens t SET used_at = now()
       FROM genga_oauth_grants g JOIN genga_users u ON u.id = g.user_id
       WHERE t.token_hash = ${hash} AND t.kind = 'refresh' AND t.used_at IS NULL AND g.id = t.grant_id
-      RETURNING t.grant_id, g.scopes, g.client_id,
+        AND g.client_id = ${client.id}
+      RETURNING t.grant_id, g.scopes,
         (t.expires_at > now() AND g.revoked_at IS NULL AND u.disabled_at IS NULL) AS ok
     `;
-    if (!row) {
-      // A refresh token that comes back after its rotation was stolen, or the client lost the new one.
-      // Both cases end the grant (OAuth 2.1, 4.3.1). Two refreshes of one client at the same time
-      // are the exception: the second one gets an error, and the grant stays.
-      const [used] = await sql<{ grant_id: string; used_at: Date; client_id: string }[]>`
-        SELECT t.grant_id, t.used_at, g.client_id
-        FROM genga_oauth_tokens t JOIN genga_oauth_grants g ON g.id = t.grant_id
-        WHERE t.token_hash = ${hash} AND t.kind = 'refresh' AND t.used_at IS NOT NULL
-      `;
-      const concurrent =
-        used && used.client_id === client.id && Date.now() - used.used_at.getTime() < REFRESH_REUSE_GRACE_MS;
-      if (used && !concurrent) await revokeGrant(used.grant_id, 'refresh_reuse');
-      throw invalidGrant();
-    }
-    if (!row.ok || row.client_id !== client.id) throw invalidGrant();
+    if (!row) return rejectRefresh(hash, client);
+    if (!row.ok) throw invalidGrant();
     const grantScopes = row.scopes.filter(isApiScope);
     const requested = parseScopes(params.get('scope'));
     if (requested !== null && (!requested.length || requested.some((scope) => !grantScopes.includes(scope)))) {
@@ -721,7 +729,11 @@ export function createOAuth(
     if (requestedResource !== null && !sameResource(requestedResource)) {
       throw new OAuthError(400, 'invalid_target', `The only resource of this server is ${resource}.`);
     }
-    await sql`DELETE FROM genga_oauth_tokens WHERE grant_id = ${row.grant_id} AND expires_at < now()`;
+    // The rotation ends the access tokens of before: one with more scopes must not outlive a narrower refresh.
+    await sql`
+      DELETE FROM genga_oauth_tokens
+      WHERE grant_id = ${row.grant_id} AND (kind = 'access' OR expires_at < now())
+    `;
     return oauthJson(await issueTokens(sql, { id: row.grant_id, scopes: grantScopes }, requested ?? grantScopes));
   }
 
