@@ -172,7 +172,12 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       const search = params.get('q') ?? '';
       const statusParam = params.get('status') ?? 'all';
       const status = (STATUSES.has(statusParam) ? statusParam : 'all') as DocumentStatus | 'all';
-      return { collection, documents: await documents.list(user, name, { search, status }), search, status };
+      const filter = { search, status };
+      const [result, total] = await Promise.all([
+        documents.page(user, name, { ...filter, cursor: params.get('cursor'), limit: params.get('limit') }),
+        documents.count(user, name, filter),
+      ]);
+      return { collection, ...result, total, search, status };
     },
 
     async document(user: PublicUser, id: string, locale: Locale = ctx.adminLocale): Promise<DocumentPageData> {
@@ -180,9 +185,15 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       return { document, versions: await documents.versions(user, id, locale), schema: serializeSchema(ctx.config) };
     },
 
-    async media(user: PublicUser): Promise<MediaPageData> {
+    async media(user: PublicUser, params: URLSearchParams = new URLSearchParams()): Promise<MediaPageData> {
+      const search = params.get('q') ?? '';
+      const [result, total] = await Promise.all([
+        media.page(user, { search, cursor: params.get('cursor'), limit: params.get('limit') }),
+        media.count(user, search),
+      ]);
       return {
-        media: await media.list(user),
+        ...result,
+        total,
         canDelete: can(user, 'media.delete'),
         canUpload: can(user, 'media.upload'),
       };

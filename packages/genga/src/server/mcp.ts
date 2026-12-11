@@ -87,21 +87,6 @@ const data = z
 
 type ToolOutput = { data: Record<string, unknown>; text: string };
 
-function encodeCursor(offset: number): string {
-  return Buffer.from(JSON.stringify({ o: offset })).toString('base64url');
-}
-
-function decodeCursor(cursor: string | undefined): number {
-  if (!cursor) return 0;
-  try {
-    const { o } = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { o?: unknown };
-    if (typeof o === 'number' && Number.isInteger(o) && o >= 0) return o;
-  } catch {
-    // Falls through to the error below.
-  }
-  throw new GengaError(400, 'bad_request', 'The cursor is not valid. Use the nextCursor of the previous page.');
-}
-
 function describeType(field: Field): string {
   if (field.type !== 'relation') return field.type;
   return `relation to "${field.to}"${field.multiple ? ', multiple' : ''}`;
@@ -360,19 +345,16 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       },
       (args) =>
         run('read', async () => {
-          const offset = decodeCursor(args.cursor);
-          const rows = await documents.list(user, args.collection, {
+          const page = await documents.page(user, args.collection, {
             status: args.status,
             search: args.search,
             tag: args.tag,
-            limit: args.limit + 1,
-            offset,
+            limit: args.limit,
+            cursor: args.cursor,
           });
-          const page = rows.slice(0, args.limit);
-          const nextCursor = rows.length > args.limit ? encodeCursor(offset + args.limit) : null;
           return {
-            data: { documents: page, nextCursor },
-            text: `${page.length} document(s)${nextCursor ? ', more with nextCursor' : ''}.`,
+            data: page,
+            text: `${page.documents.length} document(s)${page.nextCursor ? ', more with nextCursor' : ''}.`,
           };
         }),
     );

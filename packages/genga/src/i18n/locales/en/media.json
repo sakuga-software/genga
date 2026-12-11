@@ -16,5 +16,9 @@
   "altDescription": "Describes the image for screen readers. Leave empty if the image is decorative.",
   "delete": "Delete",
   "cancel": "Cancel",
-  "save": "Save"
+  "save": "Save",
+  "loadMore": "Load more",
+  "shownOf": "{shown, number} of {total, number} shown",
+  "loadedMore": "{n, plural, one {# more file} other {# more files}} loaded. {shown, number} of {total, number} shown.",
+  "loadMoreFailed": "Could not load more files."
 }

@@ -3,7 +3,8 @@ import { Button, Label, ListBox, SearchField, Select, Table } from '@heroui/reac
 import { FileText, Plus } from 'lucide-react';
 import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
-import type { CollectionPageData } from '../../types';
+import type { CollectionPageData, DocumentSummary } from '../../types';
+import { LiveRegion } from '../components/live-region';
 import { formatDateTime } from '../components/format';
 import { PageHeader } from '../components/page-header';
 import { StatusChip } from '../components/status-chip';
@@ -17,7 +18,11 @@ import fr from '../../i18n/locales/fr/collection.json';
 const text = messages(en, fr);
 
 export function CollectionPage() {
-  const { collection, documents, search, status } = useLoaderData() as CollectionPageData;
+  const data = useLoaderData() as CollectionPageData;
+  const { collection, search, status, total } = data;
+  const [loaded, setLoaded] = useState({ from: data, documents: data.documents, nextCursor: data.nextCursor });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [query, setQuery] = useState(search);
@@ -26,6 +31,9 @@ export function CollectionPage() {
   const [error, setError] = useState<string | null>(null);
   const t = text();
   const { status: statusLabel } = labels();
+
+  if (loaded.from !== data) setLoaded({ from: data, documents: data.documents, nextCursor: data.nextCursor });
+  const documents = loaded.documents;
 
   if (search !== loadedSearch) {
     setLoadedSearch(search);
@@ -58,11 +66,37 @@ export function CollectionPage() {
     }
   }
 
+  async function loadMore() {
+    if (!loaded.nextCursor) return;
+    const from = loaded.from;
+    const pageQuery = new URLSearchParams(params);
+    pageQuery.set('cursor', loaded.nextCursor);
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const name = encodeURIComponent(collection.name);
+      const next = await apiRequest<CollectionPageData>(`views/collection/${name}?${pageQuery}`);
+      const shown = documents.length + next.documents.length;
+      setLoaded((current) =>
+        current.from === from
+          ? { from, documents: [...current.documents, ...next.documents], nextCursor: next.nextCursor }
+          : current,
+      );
+      setAnnouncement(t('loadedMore', { n: next.documents.length, shown, total }));
+      focusFirst(next.documents);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   return (
     <div className="p-6 md:p-10">
+      <LiveRegion message={announcement} minIntervalMs={0} />
       <PageHeader
         title={collection.label}
-        description={t('documentCount', { n: documents.length })}
+        description={t('documentCount', { n: total })}
         actions={
           collection.canCreate && (
             <Button variant="primary" onPress={create} isPending={creating}>
@@ -153,6 +187,26 @@ export function CollectionPage() {
           </Table.ScrollContainer>
         </Table>
       )}
+      {documents.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-[var(--muted)]">{t('shownOf', { shown: documents.length, total })}</p>
+          {loaded.nextCursor && (
+            <Button variant="secondary" onPress={loadMore} isPending={loadingMore}>
+              {t('loadMore')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Moves the focus to the first loaded row, so that a keyboard user goes on from there. */
+function focusFirst(documents: DocumentSummary[]) {
+  const first = documents[0];
+  if (!first) return;
+  // The table moves the focus by rows: the row is the place where the arrow keys go on from.
+  window.requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(first.id)}"]`)?.focus(),
   );
 }
