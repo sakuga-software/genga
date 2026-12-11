@@ -12,7 +12,7 @@ import { withAuditSource } from './auth';
 import { JSON_BYTES, readBody, UPLOAD_OVERHEAD_BYTES } from './body';
 import type { GengaContext } from './context';
 import type { GengaDocuments } from './documents';
-import { GengaError } from './errors';
+import { GengaError, notFound } from './errors';
 import type { GengaMedia } from './media';
 import { hasOAuthBearer, type GengaOAuth, type OAuthOptions } from './oauth';
 import { relationOptions } from './relations';
@@ -315,11 +315,9 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       },
       (args) =>
         run('read', async () => {
+          // A GengaError, not an McpError: run() reports it to the agent, and does not log an internal error.
           if (!Object.hasOwn(ctx.config.collections, args.collection)) {
-            throw new McpError(
-              ErrorCode.InvalidParams,
-              `Unknown collection: ${args.collection}. Call list_collections.`,
-            );
+            throw notFound(`Unknown collection: ${args.collection}. Call list_collections.`);
           }
           const options = await relationOptions(ctx, user, args.collection, { search: args.search ?? '' });
           const targets = options.map(({ id, title, status }) => ({ id, title, status }));
