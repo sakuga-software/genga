@@ -600,9 +600,17 @@ export function createOAuth(
       `;
       if (!row) return;
       await tx`DELETE FROM genga_oauth_tokens WHERE grant_id = ${grantId}`;
-      await audit(tx, userId, 'oauth.revoke', {
-        detail: { grantId, clientId: row.client_id, ownerId: row.user_id, reason },
-      });
+      // A revocation ends an access that can be leaked. A failed entry must not keep that access alive:
+      // the savepoint rolls back the entry only, and the error goes to the log.
+      try {
+        await tx.savepoint((sp) =>
+          audit(sp, userId, 'oauth.revoke', {
+            detail: { grantId, clientId: row.client_id, ownerId: row.user_id, reason },
+          }),
+        );
+      } catch (error) {
+        ctx.log.error('[genga] The audit entry oauth.revoke failed:', error);
+      }
     });
   }
 

@@ -113,6 +113,10 @@ fails, Genga logs the error, and the answer to the request does not change. `log
 the email (trimmed, in lower case) and the client address, never the password. The login limits
 above also limit these entries.
 
+The revocation of an OAuth grant is the exception to the rule above. It ends an access that can be
+leaked: a replayed code, a refresh token from another client or used twice. If its `oauth.revoke`
+entry fails, the revocation stays and Genga logs the error.
+
 The autosave of a draft writes no entry. An explicit save of a version writes
 `document.save_version`. A draft change through MCP writes `document.update`.
 

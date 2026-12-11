@@ -564,6 +564,37 @@ describe('OAuth for the MCP server', () => {
       expect(await oauth().listGrants(editor)).toEqual([]);
     });
 
+    it('ends a leaked grant also when the audit entry of the revocation fails', async () => {
+      const editor = await createUser(genga, 'editor');
+      const victim = await connect(editor);
+      const other = await connect(await createUser(genga, 'editor'));
+      const [grant] = await genga.sql<{ id: string }[]>`
+        SELECT id FROM genga_oauth_grants WHERE user_id = ${editor.id} AND revoked_at IS NULL
+      `;
+      // Only the entry of this grant fails: the other test files share the database.
+      await genga.sql.unsafe(`
+        CREATE OR REPLACE FUNCTION genga_test_revoke_audit_fails() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'audit insert failed'; END $$;
+        CREATE TRIGGER genga_test_revoke_audit_fails BEFORE INSERT ON genga_audit FOR EACH ROW
+        WHEN (NEW.detail->>'grantId' = '${grant.id}') EXECUTE FUNCTION genga_test_revoke_audit_fails();
+      `);
+      try {
+        const response = await tokenRequest({
+          grant_type: 'refresh_token',
+          client_id: other.info?.client_id as string,
+          refresh_token: victim.saved?.refresh_token as string,
+        });
+        expect(await response.json()).toMatchObject({ error: 'invalid_grant' });
+      } finally {
+        await genga.sql.unsafe(`
+          DROP TRIGGER IF EXISTS genga_test_revoke_audit_fails ON genga_audit;
+          DROP FUNCTION IF EXISTS genga_test_revoke_audit_fails();
+        `);
+      }
+      expect((await mcpPost(victim.saved?.access_token as string)).status).toBe(401);
+      expect(await oauth().listGrants(editor)).toEqual([]);
+    });
+
     it('ends the grant at once when another client presents its refresh token', async () => {
       const editor = await createUser(genga, 'editor');
       const victim = await connect(editor);
