@@ -195,6 +195,87 @@ describe('published content only', () => {
     expect((await handle(get('/api/v1/collections/nope/documents'))).status).toBe(404);
   });
 
+  it('shows each document once across pages when a publish happens between two pages', async () => {
+    const user = await editor();
+    for (const [title, publishedDate] of [
+      ['Old', '2024-01-01'],
+      ['New', '2026-01-01'],
+      ['Middle', '2025-01-01'],
+    ]) {
+      await publishPost(user, { title, publishedDate });
+    }
+    const handle = await api();
+    const page = async (query: string) => {
+      const body = await (await handle(get(`/api/v1/collections/posts/documents${query}`))).json();
+      return { titles: body.documents.map((doc: { data: { title: string } }) => doc.data.title), body };
+    };
+
+    const first = await page('?limit=2');
+    expect(first.titles).toEqual(['New', 'Middle']);
+    await publishPost(user, { title: 'Newest', publishedDate: '2027-01-01' });
+    const second = await page(`?limit=2&cursor=${first.body.nextCursor}`);
+    expect(second.titles).toEqual(['Old']);
+    expect(second.body.total).toBe(4);
+    expect(second.body.nextCursor).toBeNull();
+
+    // A cursor serves its own order only, and the offset cursors of 0.4 are gone.
+    for (const query of [`?sort=title&cursor=${first.body.nextCursor}`, '?cursor=eyJvIjoyfQ']) {
+      expect((await handle(get(`/api/v1/collections/posts/documents${query}`))).status).toBe(400);
+    }
+  });
+
+  it('skips no document when a document of a seen page leaves the list', async () => {
+    const user = await editor();
+    const posts = [];
+    for (const [title, publishedDate] of [
+      ['Old', '2024-01-01'],
+      ['New', '2026-01-01'],
+      ['Middle', '2025-01-01'],
+    ]) {
+      posts.push(await publishPost(user, { title, publishedDate }));
+    }
+    const handle = await api();
+    const page = async (query: string) => {
+      const body = await (await handle(get(`/api/v1/collections/posts/documents${query}`))).json();
+      return { titles: body.documents.map((doc: { data: { title: string } }) => doc.data.title), body };
+    };
+
+    const first = await page('?limit=2&sort=title');
+    expect(first.titles).toEqual(['Middle', 'New']);
+    await genga.documents.unpublish(user, posts[1].id);
+    expect((await page(`?limit=2&sort=title&cursor=${first.body.nextCursor}`)).titles).toEqual(['Old']);
+  });
+
+  it('sorts in every direction with empty values and ties, and pages without a gap', async () => {
+    const user = await editor();
+    for (const [title, publishedDate] of [
+      ['B', '2025-01-01'],
+      ['A', '2025-01-01'],
+      ['C', ''],
+      ['D', '2024-01-01'],
+      ['E', ''],
+    ]) {
+      await publishPost(user, { title, publishedDate });
+    }
+    const handle = await api();
+    const all = async (query: string) => {
+      const titles: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const suffix: string = cursor ? `&cursor=${cursor}` : '';
+        const body = await (await handle(get(`/api/v1/collections/posts/documents?limit=2${query}${suffix}`))).json();
+        titles.push(...body.documents.map((doc: { data: { title: string } }) => doc.data.title));
+        cursor = body.nextCursor;
+      } while (cursor);
+      return titles;
+    };
+
+    expect(await all('&sort=publishedDate')).toEqual(['D', 'A', 'B', 'C', 'E']);
+    expect(await all('&sort=-publishedDate')).toEqual(['C', 'E', 'A', 'B', 'D']);
+    expect(await all('&sort=-title')).toEqual(['E', 'D', 'C', 'B', 'A']);
+    expect(await all('&sort=-publishedAt')).toHaveLength(5);
+  });
+
   it('answers 301 to the new slug after a rename', async () => {
     const user = await editor();
     const post = await publishPost(user, { title: 'First name' });
@@ -293,6 +374,17 @@ describe('rate limit', () => {
     expect((await handle(get('/api/v1/collections', { 'x-forwarded-for': '1.2.3.4, 203.0.113.7' }))).status).toBe(429);
     clock += 20_000;
     expect((await handle(get('/api/v1/collections'))).status).toBe(200);
+  });
+
+  it('takes no token for a CORS preflight', async () => {
+    const handle = await api({ rateLimit: 2 });
+    const preflight = { origin: SITE, 'access-control-request-headers': 'if-none-match' };
+    for (let index = 0; index < 3; index += 1) {
+      expect((await handle(get('/api/v1/collections', preflight, 'OPTIONS'))).status).toBe(204);
+    }
+    expect((await handle(get('/api/v1/collections'))).status).toBe(200);
+    expect((await handle(get('/api/v1/collections'))).status).toBe(200);
+    expect((await handle(get('/api/v1/collections'))).status).toBe(429);
   });
 });
 
