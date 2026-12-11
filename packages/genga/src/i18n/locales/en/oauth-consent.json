@@ -17,5 +17,6 @@
   "publishWithoutEffect": " Your role does not allow publishing: this right will have no effect.",
   "revokeHint": "You can remove this access at any time in Settings › Access tokens.",
   "allow": "Allow",
-  "deny": "Deny"
+  "deny": "Deny",
+  "unnamedClient": "An unnamed application"
 }

@@ -180,9 +180,9 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       return { collection, ...result, total, search, status };
     },
 
-    async document(user: PublicUser, id: string): Promise<DocumentPageData> {
+    async document(user: PublicUser, id: string, locale: Locale = ctx.adminLocale): Promise<DocumentPageData> {
       const document = await documents.get(user, id);
-      return { document, versions: await documents.versions(user, id), schema: serializeSchema(ctx.config) };
+      return { document, versions: await documents.versions(user, id, locale), schema: serializeSchema(ctx.config) };
     },
 
     async media(user: PublicUser, params: URLSearchParams = new URLSearchParams()): Promise<MediaPageData> {

@@ -447,6 +447,21 @@ describe('OAuth for the MCP server', () => {
       expect(await load(editor, other)).toMatchObject({ valid: false });
     });
 
+    it('keeps no name for a client that gives none, also for a client of an older version', async () => {
+      const editor = await createUser(genga, 'editor');
+      const response = await fetchFn(`${SITE}/admin/api/oauth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }),
+      });
+      const registration = (await response.json()) as { client_id: string; client_name?: string };
+      expect(registration.client_name).toBeUndefined();
+      expect(await load(editor, authorizeQuery(registration.client_id).url)).toMatchObject({ client: { name: '' } });
+
+      await genga.sql`UPDATE genga_oauth_clients SET name = 'Client MCP sans nom' WHERE id = ${registration.client_id}`;
+      expect(await load(editor, authorizeQuery(registration.client_id).url)).toMatchObject({ client: { name: '' } });
+    });
+
     it('accepts another port on a loopback redirect URI', async () => {
       const editor = await createUser(genga, 'editor');
       const { client_id } = await registered();

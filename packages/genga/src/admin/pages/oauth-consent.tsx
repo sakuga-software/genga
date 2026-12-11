@@ -49,7 +49,7 @@ export function OAuthConsentPage() {
       title={t('title')}
       description={
         <>
-          <strong className="text-[var(--foreground)]">{client.name}</strong>
+          <strong className="text-[var(--foreground)]">{client.name || t('unnamedClient')}</strong>
           {t('asksToAct')}
         </>
       }

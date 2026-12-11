@@ -88,12 +88,12 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
   }
 
   /** The data of one admin screen, in the shape of its `*PageData` type. */
-  async function viewRoute(request: Request, user: SessionUser, name: string, id: string | undefined) {
+  async function viewRoute(request: Request, user: SessionUser, name: string, id: string | undefined, locale: Locale) {
     const params = new URL(request.url).searchParams;
     if (name === 'layout' && !id) return json(views.layout(user));
     if (name === 'dashboard' && !id) return json(await views.dashboard(user));
     if (name === 'collection' && id) return json(await views.collection(user, id, params));
-    if (name === 'document' && id) return json(await views.document(user, id));
+    if (name === 'document' && id) return json(await views.document(user, id, locale));
     if (name === 'media' && !id) return json(await views.media(user, params));
     if (name === 'users' && !id) return json(await views.users(user));
     if (name === 'tokens' && !id) return json(await views.tokens(user));
@@ -122,7 +122,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
     const [resource, id, sub] = segments;
 
     if (resource === 'views' && method === 'GET' && segments.length <= 3)
-      return viewRoute(request, user, id ?? '', sub);
+      return viewRoute(request, user, id ?? '', sub, locale);
     if (resource === 'consent' && !id) return consentRoute(request, user, locale);
 
     if (resource === 'documents') {
@@ -166,7 +166,8 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
         const doc = await documents.get(user, id);
         return json({ preview: doc.preview });
       }
-      if (id && sub === 'versions' && method === 'GET') return json({ versions: await documents.versions(user, id) });
+      if (id && sub === 'versions' && method === 'GET')
+        return json({ versions: await documents.versions(user, id, locale) });
       if (id && sub === 'versions' && method === 'POST') {
         const body = await readJson(request);
         return json(await documents.saveVersion(user, id, body.note), 201);
