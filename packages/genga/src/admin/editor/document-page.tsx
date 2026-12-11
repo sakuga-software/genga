@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertDialog,
   Alert,
@@ -77,6 +77,15 @@ function EditorLayout({ form, preview }: { form: ReactNode; preview: ReactNode }
   );
 }
 
+/** A draft that replaces the one in the editor: a restored version, or the version of another editor. */
+type ReplacedDraft = Pick<AdminDocument, 'draft' | 'draftRev' | 'status' | 'media' | 'related'>;
+
+/** A slug written by hand, or already published, no longer follows the title. */
+function isSlugFixed(draftData: Record<string, unknown>, titleField: string, publishedSlug: string | null): boolean {
+  const title = String(draftData[titleField] ?? '');
+  return Boolean(publishedSlug) || (title !== '' && draftData.slug !== slugify(title));
+}
+
 export function DocumentPage() {
   const loaded = useLoaderData() as DocumentPageData;
   return <DocumentEditor key={loaded.document.id} loaded={loaded} />;
@@ -93,16 +102,17 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
   const [media, setMedia] = useState<Map<string, MediaObject>>(() => new Map(Object.entries(doc.media)));
   const [related, setRelated] = useState<Map<string, RelatedDocument>>(() => new Map(Object.entries(doc.related)));
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  // Changes when the draft is replaced from outside (restore, reload): the fields remount on it,
+  // so no input keeps a value of the old draft in its own state.
   const [epoch, setEpoch] = useState(0);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState<'publish' | 'unpublish' | 'delete' | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [publishErrors, setPublishErrors] = useState<string[]>([]);
-  const [slugTouched, setSlugTouched] = useState(() => {
-    const initialTitle = String(doc.draft[collection.titleField] ?? '');
-    return Boolean(doc.publishedSlug) || (initialTitle !== '' && doc.draft.slug !== slugify(initialTitle));
-  });
+  const [slugTouched, setSlugTouched] = useState(() =>
+    isSlugFixed(doc.draft, collection.titleField, doc.publishedSlug),
+  );
 
   const draft = useDraft({
     documentId: doc.id,
@@ -133,7 +143,6 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     errors: draft.fieldErrors,
     selectedBlockId,
     selectBlock,
-    epoch,
     readOnly: false,
   };
 
@@ -257,15 +266,17 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     if (result) setVersions(result.versions);
   }
 
+  function replaceDraft(next: ReplacedDraft) {
+    setMedia((current) => new Map([...current, ...Object.entries(next.media)]));
+    setRelated((current) => new Map([...current, ...Object.entries(next.related)]));
+    draft.replace(next.draft, next.draftRev, next.status);
+    setSlugTouched(isSlugFixed(next.draft, collection.titleField, doc.publishedSlug));
+    setEpoch((value) => value + 1);
+  }
+
   async function restore(versionId: string) {
     if (!(await draft.save())) return;
-    let result: {
-      draftRev: number;
-      status: DocumentStatus;
-      draft: Record<string, unknown>;
-      media: Record<string, MediaObject>;
-      related: Record<string, RelatedDocument>;
-    };
+    let result: ReplacedDraft;
     try {
       result = await apiRequest(`documents/${doc.id}/restore`, {
         method: 'POST',
@@ -280,10 +291,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
       toast.danger(message);
       return;
     }
-    setMedia((current) => new Map([...current, ...Object.entries(result.media)]));
-    setRelated((current) => new Map([...current, ...Object.entries(result.related)]));
-    draft.replace(result.draft, result.draftRev, result.status);
-    setEpoch((value) => value + 1);
+    replaceDraft(result);
     setAnnouncement(t('versionRestored'));
     toast.success(t('versionRestoredHint'));
     void refreshVersions();
@@ -298,10 +306,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
 
   async function reloadFromServer() {
     const result = await apiRequest<{ document: AdminDocument }>(`documents/${doc.id}`);
-    setMedia((current) => new Map([...current, ...Object.entries(result.document.media)]));
-    setRelated((current) => new Map([...current, ...Object.entries(result.document.related)]));
-    draft.replace(result.document.draft, result.document.draftRev, result.document.status);
-    setEpoch((value) => value + 1);
+    replaceDraft(result.document);
   }
 
   const saveAnnouncement =
@@ -432,52 +437,54 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                     </Alert.Content>
                   </Alert>
                 )}
-                {Object.entries(collection.fields).map(([name, field]) =>
-                  field.type === 'slug' ? (
-                    <TextField
-                      key={name}
-                      value={draftSlug}
-                      onChange={(value) => {
-                        setSlugTouched(true);
-                        draft.change({ ...draft.data, slug: value.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
-                      }}
-                      isRequired
-                      isInvalid={Boolean(draft.slugError || draft.fieldErrors.slug)}
-                      fullWidth
-                    >
-                      <Label>{field.label ?? t('slug')}</Label>
-                      <div className="flex gap-2">
-                        <Input className="genga-mono flex-1" />
-                        <Button
-                          isIconOnly
-                          variant="secondary"
-                          aria-label={t('generateSlug')}
-                          onPress={() => {
-                            setSlugTouched(true);
-                            draft.change({ ...draft.data, slug: slugify(title) });
-                          }}
-                        >
-                          <Wand2 aria-hidden className="size-4" />
-                        </Button>
-                      </div>
-                      <Description>
-                        {slugPending
-                          ? t('slugPending', { publishedSlug: doc.publishedSlug ?? '' })
-                          : t('address', { path: draft.previewPath })}
-                      </Description>
-                      <FieldError>{draft.slugError ?? draft.fieldErrors.slug}</FieldError>
-                    </TextField>
-                  ) : (
-                    <FieldInput
-                      key={name}
-                      name={name}
-                      field={field}
-                      value={draft.data[name]}
-                      path={[name]}
-                      onChange={(value) => setField(name, value)}
-                    />
-                  ),
-                )}
+                <Fragment key={epoch}>
+                  {Object.entries(collection.fields).map(([name, field]) =>
+                    field.type === 'slug' ? (
+                      <TextField
+                        key={name}
+                        value={draftSlug}
+                        onChange={(value) => {
+                          setSlugTouched(true);
+                          draft.change({ ...draft.data, slug: value.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
+                        }}
+                        isRequired
+                        isInvalid={Boolean(draft.slugError || draft.fieldErrors.slug)}
+                        fullWidth
+                      >
+                        <Label>{field.label ?? t('slug')}</Label>
+                        <div className="flex gap-2">
+                          <Input className="genga-mono flex-1" />
+                          <Button
+                            isIconOnly
+                            variant="secondary"
+                            aria-label={t('generateSlug')}
+                            onPress={() => {
+                              setSlugTouched(true);
+                              draft.change({ ...draft.data, slug: slugify(title) });
+                            }}
+                          >
+                            <Wand2 aria-hidden className="size-4" />
+                          </Button>
+                        </div>
+                        <Description>
+                          {slugPending
+                            ? t('slugPending', { publishedSlug: doc.publishedSlug ?? '' })
+                            : t('address', { path: draft.previewPath })}
+                        </Description>
+                        <FieldError>{draft.slugError ?? draft.fieldErrors.slug}</FieldError>
+                      </TextField>
+                    ) : (
+                      <FieldInput
+                        key={name}
+                        name={name}
+                        field={field}
+                        value={draft.data[name]}
+                        path={[name]}
+                        onChange={(value) => setField(name, value)}
+                      />
+                    ),
+                  )}
+                </Fragment>
               </div>
             </form>
           }

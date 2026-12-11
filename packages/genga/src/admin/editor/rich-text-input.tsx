@@ -253,14 +253,9 @@ function LinkPopover({ editor, isActive }: { editor: Editor; isActive: boolean }
 /**
  * A TipTap editor with its own toolbar. It allows only the nodes and marks that
  * `sanitizeRichText` keeps. It is uncontrolled: a controlled TipTap resets the cursor
- * at each keystroke. It remounts when the draft is replaced (`epoch`).
+ * at each keystroke. The document page remounts it when the draft is replaced.
  */
-export function RichTextInput(props: RichTextInputProps) {
-  const { epoch } = useDocumentEditor();
-  return <RichTextEditor key={epoch} {...props} />;
-}
-
-function RichTextEditor({ label, required, value, onChange, path }: RichTextInputProps) {
+export function RichTextInput({ label, required, value, onChange, path }: RichTextInputProps) {
   const { errors, readOnly } = useDocumentEditor();
   const t = text();
   const labelId = useId();

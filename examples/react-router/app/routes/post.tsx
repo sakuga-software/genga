@@ -37,6 +37,7 @@ export default function Post({ loaderData }: Route.ComponentProps) {
         {post.publishedDate && <time dateTime={post.publishedDate}>{post.publishedDate}</time>}
         <h1>{post.title}</h1>
         {post.excerpt && <p className="lead">{post.excerpt}</p>}
+        {post.readingTime !== null && <p>{`${post.readingTime} min read`}</p>}
       </header>
       {post.cover && (
         <img
@@ -48,6 +49,13 @@ export default function Post({ loaderData }: Route.ComponentProps) {
         />
       )}
       <Blocks blocks={post.body} registry={blocks} preview={loaderData.preview} />
+      {post.sources.length > 0 && (
+        <ul className="sources">
+          {post.sources.map((source) => (
+            <li key={source._id}>{source.year === null ? source.title : `${source.title} (${source.year})`}</li>
+          ))}
+        </ul>
+      )}
       {post.tags.length > 0 && <p className="tags">{post.tags.join(' · ')}</p>}
     </article>
   );
