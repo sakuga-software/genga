@@ -230,29 +230,48 @@ export function createMedia(ctx: GengaContext) {
       await lockHash(tx, hash);
       const [winner] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE hash = ${hash}`;
       if (winner) return { row: winner, deduplicated: true };
-      const sizes: { width: number; key: string }[] = [];
-      for (const size of resized) {
-        const sizeKey = `${hash}-w${size.width}.webp`;
-        await ctx.storage.put(sizeKey, size.body, 'image/webp');
-        sizes.push({ width: size.width, key: sizeKey });
+      const written: string[] = [];
+      try {
+        const sizes: { width: number; key: string }[] = [];
+        for (const size of resized) {
+          const sizeKey = `${hash}-w${size.width}.webp`;
+          written.push(sizeKey);
+          await ctx.storage.put(sizeKey, size.body, 'image/webp');
+          sizes.push({ width: size.width, key: sizeKey });
+        }
+        const filename = cleanFilename(file.name || 'file');
+        written.push(key);
+        await ctx.storage.put(
+          key,
+          body,
+          detected.mime,
+          detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
+        );
+        const [row] = await tx<MediaRow[]>`
+          INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
+          VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
+            ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
+          RETURNING *
+        `;
+        await audit(tx, user.id, 'media.upload', { detail: { mediaId: row.id } });
+        return { row, deduplicated: false };
+      } catch (error) {
+        // Before the rollback: the hash lock still keeps the other uploads of this file out.
+        await removeOrphans(written);
+        throw error;
       }
-      const filename = cleanFilename(file.name || 'file');
-      await ctx.storage.put(
-        key,
-        body,
-        detected.mime,
-        detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
-      );
-      const [row] = await tx<MediaRow[]>`
-        INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
-        VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
-          ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
-        RETURNING *
-      `;
-      return { row, deduplicated: false };
     });
-    if (!result.deduplicated) await audit(ctx, user.id, 'media.upload', { detail: { mediaId: result.row.id } });
     return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
+  }
+
+  /**
+   * The files of an upload that failed. Call it while the hash lock is held: then no other upload
+   * of the same file can write these keys, and no row uses them.
+   */
+  async function removeOrphans(keys: string[]) {
+    for (const key of keys) {
+      await ctx.storage.delete(key).catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
+    }
   }
 
   async function updateAlt(user: PublicUser, id: string, alt: unknown): Promise<MediaItem> {
@@ -269,6 +288,7 @@ export function createMedia(ctx: GengaContext) {
       const events = [mediaEvent('media.updated', new Date().toISOString())];
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, Object.keys(ctx.config.collections));
+      await audit(tx, user.id, 'media.update', { detail: { mediaId: id } });
       return { row, events };
     });
     for (const name of Object.keys(ctx.config.collections)) ctx.cache.invalidate(name);
@@ -305,7 +325,7 @@ export function createMedia(ctx: GengaContext) {
     if (!can(user, 'media.delete')) throw forbidden();
     if (!isUuid(id)) throw notFound(localText('mediaNotFound'));
     const deleted = mediaEvent('media.deleted', new Date().toISOString());
-    const row = await sql.begin(async (tx) => {
+    await sql.begin(async (tx) => {
       const [row] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE id = ${id} FOR UPDATE`;
       if (!row) throw notFound(localText('mediaNotFound'));
       await lockHash(tx, row.hash);
@@ -321,19 +341,15 @@ export function createMedia(ctx: GengaContext) {
         );
       }
       await tx`DELETE FROM genga_media WHERE id = ${id}`;
-      // Record before the file deletes: a failure then rolls back before a file is gone. The price is
-      // that the global events lock waits for the storage I/O of this rare action.
+      // Record and audit before the file deletes: a failure then rolls back before a file is gone. The
+      // price is that the global events lock waits for the storage I/O of this rare action.
       await ctx.events.record(tx, [deleted]);
+      await audit(tx, user.id, 'media.delete', { detail: { mediaId: id, filename: row.filename } });
       for (const key of [row.key, ...(row.sizes ?? []).map((size) => size.key)]) {
         await ctx.storage.delete(key).catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
       }
-      return row;
     });
-    try {
-      await audit(ctx, user.id, 'media.delete', { detail: { mediaId: id, filename: row.filename } });
-    } finally {
-      await ctx.events.dispatch([deleted]);
-    }
+    await ctx.events.dispatch([deleted]);
   }
 
   /** The metadata of one media item, without an access check. Its files are public too. */

@@ -25,6 +25,8 @@ const PAIR_FAILURES = 5;
 const EMAIL_FAILURES_CEILING = 1_000;
 const DELAY_AFTER_FAILURES = 5;
 const MAX_DELAY_MS = 4_000;
+/** The longest email address that SMTP allows. A failed login stores no more of its input. */
+const MAX_AUDIT_EMAIL_LENGTH = 320;
 
 /** After 5 failures of one email, each attempt waits: 250 ms, 500 ms, 1 s, … up to 4 s. */
 export function loginDelayMs(failures: number): number {
@@ -220,6 +222,10 @@ export function createAuth(ctx: GengaContext) {
       row?.password_hash ?? (await dummyHash),
     );
     if (!row || !valid || row.disabled_at || !row.password_hash) {
+      // The limiters above bound the number of these entries per address.
+      await auditBestEffort(ctx, row?.id ?? null, 'login_failed', {
+        detail: { email: email.slice(0, MAX_AUDIT_EMAIL_LENGTH), ip },
+      });
       throw new GengaError(401, 'invalid_credentials', text('invalidCredentials'));
     }
     pairLimiter.reset(pair);
@@ -227,15 +233,20 @@ export function createAuth(ctx: GengaContext) {
     const previous = parseCookies(request.headers.get('cookie')).get(cookieName);
     const cookie = await ctx.sql.begin(async (tx) => {
       if (previous) await tx`DELETE FROM genga_sessions WHERE token_hash = ${hashToken(previous)}`;
-      return createSession(row.id, request, tx);
+      const session = await createSession(row.id, request, tx);
+      await audit(tx, row.id, 'login');
+      return session;
     });
-    await audit(ctx, row.id, 'login');
     return { cookie };
   }
 
   async function logout(request: Request): Promise<string> {
     const token = parseCookies(request.headers.get('cookie')).get(cookieName);
-    if (token) await ctx.sql`DELETE FROM genga_sessions WHERE token_hash = ${hashToken(token)}`;
+    if (!token) return clearCookie();
+    const [session] = await ctx.sql<{ user_id: string }[]>`
+      DELETE FROM genga_sessions WHERE token_hash = ${hashToken(token)} RETURNING user_id
+    `;
+    if (session) await auditBestEffort(ctx, session.user_id, 'logout');
     return clearCookie();
   }
 
@@ -304,7 +315,7 @@ export function createAuth(ctx: GengaContext) {
     const name = typeof input.name === 'string' ? input.name.trim().slice(0, 120) : '';
     if (!(await findToken(token))) throw new GengaError(410, 'token_invalid', text('linkInvalid'));
     const passwordHash = await hashPassword(password);
-    const { userId, cookie } = await ctx.sql.begin(async (tx) => {
+    const { cookie } = await ctx.sql.begin(async (tx) => {
       const [row] = await tx<TokenRow[]>`
         SELECT id, kind, user_id, email FROM genga_tokens
         WHERE token_hash = ${hashToken(token)} AND used_at IS NULL AND expires_at > now()
@@ -318,7 +329,8 @@ export function createAuth(ctx: GengaContext) {
           WHERE id = ${row.user_id}
         `;
         await tx`DELETE FROM genga_sessions WHERE user_id = ${row.user_id}`;
-        return { userId: row.user_id, cookie: await createSession(row.user_id, request, tx) };
+        await audit(tx, row.user_id, 'token.accept');
+        return { cookie: await createSession(row.user_id, request, tx) };
       }
       const [{ count }] = await tx<{ count: number }[]>`
         SELECT count(*)::int AS count FROM genga_users WHERE role = 'admin' AND disabled_at IS NULL
@@ -330,15 +342,21 @@ export function createAuth(ctx: GengaContext) {
         INSERT INTO genga_users (email, name, password_hash, role)
         VALUES (${email}, ${name}, ${passwordHash}, 'admin') RETURNING id
       `;
-      return { userId: user.id, cookie: await createSession(user.id, request, tx) };
+      await audit(tx, user.id, 'token.accept');
+      return { cookie: await createSession(user.id, request, tx) };
     });
-    await audit(ctx, userId, 'token.accept');
     return { cookie };
   }
 
-  async function invite(email: string, name: string, role: Role): Promise<{ user: PublicUser; token: string }> {
+  /** Give `outer` to write the invite in the transaction of the caller, with its audit entry. */
+  async function invite(
+    email: string,
+    name: string,
+    role: Role,
+    outer?: TransactionSql,
+  ): Promise<{ user: PublicUser; token: string }> {
     const token = newToken();
-    const user = await ctx.sql.begin(async (tx) => {
+    const write = async (tx: TransactionSql) => {
       const [row] = await tx<UserRow[]>`
         INSERT INTO genga_users (email, name, role) VALUES (${email}, ${name}, ${role})
         RETURNING id, email, name, role, created_at, disabled_at
@@ -348,7 +366,8 @@ export function createAuth(ctx: GengaContext) {
         VALUES ('invite', ${hashToken(token)}, ${row.id}, ${new Date(Date.now() + 7 * 24 * 60 * 60_000)})
       `;
       return row;
-    });
+    };
+    const user = outer ? await write(outer) : await ctx.sql.begin(write);
     return { user: toPublicUser(user), token };
   }
 
@@ -397,16 +416,39 @@ export function withAuditSource<T>(source: AuditSource, task: () => Promise<T>):
   return auditSource.run(source, task);
 }
 
+export type AuditTarget = { collection?: string; documentId?: string; detail?: Record<string, unknown> };
+
+/**
+ * Writes one audit entry. Give the transaction of the action as `db`: the action and its entry
+ * then commit or roll back together. A failed entry must not leave a done action that looks failed.
+ */
 export async function audit(
+  db: Sql | TransactionSql,
+  userId: string | null,
+  action: string,
+  target: AuditTarget = {},
+): Promise<void> {
+  const detail = { ...target.detail, ...auditSource.getStore() };
+  await db`
+    INSERT INTO genga_audit (user_id, action, collection, document_id, detail)
+    VALUES (${userId}, ${action}, ${target.collection ?? null}, ${target.documentId ?? null},
+      ${db.json(detail as never)})
+  `;
+}
+
+/**
+ * For an action with nothing to roll back (a logout, a failed login): a failed entry goes to the
+ * log, and the answer to the request does not change.
+ */
+export async function auditBestEffort(
   ctx: GengaContext,
   userId: string | null,
   action: string,
-  target: { collection?: string; documentId?: string; detail?: Record<string, unknown> } = {},
-) {
-  const detail = { ...target.detail, ...auditSource.getStore() };
-  await ctx.sql`
-    INSERT INTO genga_audit (user_id, action, collection, document_id, detail)
-    VALUES (${userId}, ${action}, ${target.collection ?? null}, ${target.documentId ?? null},
-      ${ctx.sql.json(detail as never)})
-  `;
+  target: AuditTarget = {},
+): Promise<void> {
+  try {
+    await audit(ctx.sql, userId, action, target);
+  } catch (error) {
+    ctx.log.error(`[genga] The audit entry ${action} failed:`, error);
+  }
 }

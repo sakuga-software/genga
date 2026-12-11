@@ -160,6 +160,9 @@ describe('published cache across processes', () => {
     const editor = await createUser(ctx.genga, 'editor');
     const doc = await ctx.genga.documents.create(editor, 'journal', { title: 'Avant' });
     await ctx.genga.documents.publish(editor, doc.id, 1);
+    // The announcement of the publish can arrive after the read below and empty the cache again.
+    // Wait for it first, so the cache that the read fills stays.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(titleOf(await other.published.find('journal', doc.slug))).toBe('Avant');
 
     // A change that no process announces, as during a lost connection: only a full clear shows it.

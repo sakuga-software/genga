@@ -8,7 +8,7 @@ import type { Field } from '../fields/types';
 import type { PublicUser } from '../types';
 import { isUuid } from '../uuid';
 import type { GengaApiTokens, TokenAuth } from './api-tokens';
-import { audit, withAuditSource } from './auth';
+import { withAuditSource } from './auth';
 import { JSON_BYTES, readBody, UPLOAD_OVERHEAD_BYTES } from './body';
 import type { GengaContext } from './context';
 import type { GengaDocuments } from './documents';
@@ -423,22 +423,19 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       (args) =>
         run('write', async () => {
           let next: Record<string, unknown> = args.data;
-          let collection: string;
           if (args.mode === 'merge') {
             const current = await documents.get(user, args.id);
             if (current.draftRev !== args.draftRev) {
               throw new GengaError(409, 'conflict', 'Conflict.', { draftRev: current.draftRev });
             }
             next = { ...current.draft, ...args.data };
-            collection = current.collection;
-          } else {
-            collection = (await documents.get(user, args.id)).collection;
           }
-          const saved = await documents.saveDraft(user, args.id, next, args.draftRev, 'en');
-          await audit(ctx, user.id, 'document.update', {
-            collection,
-            documentId: args.id,
-            detail: { draftRev: saved.draftRev, mode: args.mode },
+          const saved = await documents.updateDraft(user, {
+            id: args.id,
+            input: next,
+            draftRev: args.draftRev,
+            locale: 'en',
+            mode: args.mode,
           });
           const warning = saved.slugError ? ` Warning: ${saved.slugError}` : '';
           return {
@@ -586,7 +583,6 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       (args) =>
         run('write', async () => {
           const item = await media.updateAlt(user, args.id, args.alt);
-          await audit(ctx, user.id, 'media.update', { detail: { mediaId: item.id } });
           return { data: { media: { ...item, url: absolute(item.url) } }, text: 'Alt text saved.' };
         }),
     );

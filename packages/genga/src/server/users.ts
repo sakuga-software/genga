@@ -1,3 +1,4 @@
+import type { TransactionSql } from 'postgres';
 import { can, isRole } from '../access';
 import type { PublicUser } from '../types';
 import { isUuid } from '../uuid';
@@ -34,13 +35,35 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
     if (!EMAIL_PATTERN.test(email)) throw badRequest(text('emailInvalid'));
     if (!isRole(input.role)) throw badRequest(text('roleUnknown'));
     try {
-      const { user: invited, token } = await auth.invite(email, name, input.role);
-      await audit(ctx, user.id, 'user.invite', { detail: { userId: invited.id, role: invited.role } });
+      const role = input.role;
+      const { user: invited, token } = await sql.begin(async (tx) => {
+        const created = await auth.invite(email, name, role, tx);
+        await audit(tx, user.id, 'user.invite', { detail: { userId: created.user.id, role: created.user.role } });
+        return created;
+      });
       return { user: invited, link: inviteUrl(token) };
     } catch (error) {
       if (isUniqueViolation(error)) throw new GengaError(409, 'email_taken', text('emailTaken'));
       throw error;
     }
+  }
+
+  /**
+   * Closes the sessions of a disabled user, and revokes its API tokens and OAuth grants. The OAuth
+   * tokens of the revoked grants go out too: a revoked grant has no use for them.
+   */
+  async function revokeAccess(tx: TransactionSql, userId: string) {
+    await tx`DELETE FROM genga_sessions WHERE user_id = ${userId}`;
+    const tokens = await tx`
+      UPDATE genga_api_tokens SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL RETURNING id
+    `;
+    const grants = await tx<{ id: string }[]>`
+      UPDATE genga_oauth_grants SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL RETURNING id
+    `;
+    if (grants.length) {
+      await tx`DELETE FROM genga_oauth_tokens WHERE grant_id IN ${tx(grants.map((grant) => grant.id))}`;
+    }
+    return { revokedTokens: tokens.length, revokedGrants: grants.length };
   }
 
   /**
@@ -80,18 +103,16 @@ export function createUsers(ctx: GengaContext, auth: GengaAuth) {
       if (input.role !== undefined) await tx`UPDATE genga_users SET role = ${input.role as string} WHERE id = ${id}`;
       if (typeof input.disabled === 'boolean') {
         await tx`UPDATE genga_users SET disabled_at = ${input.disabled ? tx`now()` : null} WHERE id = ${id}`;
-        if (input.disabled) {
-          await tx`DELETE FROM genga_sessions WHERE user_id = ${id}`;
-          await tx`UPDATE genga_api_tokens SET revoked_at = now() WHERE user_id = ${id} AND revoked_at IS NULL`;
-          await tx`UPDATE genga_oauth_grants SET revoked_at = now() WHERE user_id = ${id} AND revoked_at IS NULL`;
-        }
       }
+      const revoked = input.disabled === true ? await revokeAccess(tx, id) : {};
+      await audit(tx, user.id, 'user.update', {
+        detail: { userId: id, role: input.role, disabled: input.disabled, ...revoked },
+      });
       const [updated] = await tx<Parameters<typeof toPublicUser>[0][]>`
         SELECT id, email, name, role, created_at, disabled_at FROM genga_users WHERE id = ${id}
       `;
       return updated;
     });
-    await audit(ctx, user.id, 'user.update', { detail: { userId: id, role: input.role, disabled: input.disabled } });
     return toPublicUser(row);
   }
 

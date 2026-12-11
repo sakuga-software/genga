@@ -593,14 +593,24 @@ export function createOAuth(
   }
 
   async function revokeGrant(grantId: string, reason: string, userId: string | null = null) {
-    const [row] = await sql<{ user_id: string; client_id: string }[]>`
-      UPDATE genga_oauth_grants SET revoked_at = now() WHERE id = ${grantId} AND revoked_at IS NULL
-      RETURNING user_id, client_id
-    `;
-    if (!row) return;
-    await sql`DELETE FROM genga_oauth_tokens WHERE grant_id = ${grantId}`;
-    await audit(ctx, userId, 'oauth.revoke', {
-      detail: { grantId, clientId: row.client_id, ownerId: row.user_id, reason },
+    await sql.begin(async (tx) => {
+      const [row] = await tx<{ user_id: string; client_id: string }[]>`
+        UPDATE genga_oauth_grants SET revoked_at = now() WHERE id = ${grantId} AND revoked_at IS NULL
+        RETURNING user_id, client_id
+      `;
+      if (!row) return;
+      await tx`DELETE FROM genga_oauth_tokens WHERE grant_id = ${grantId}`;
+      // A revocation ends an access that can be leaked. A failed entry must not keep that access alive:
+      // the savepoint rolls back the entry only, and the error goes to the log.
+      try {
+        await tx.savepoint((sp) =>
+          audit(sp, userId, 'oauth.revoke', {
+            detail: { grantId, clientId: row.client_id, ownerId: row.user_id, reason },
+          }),
+        );
+      } catch (error) {
+        ctx.log.error('[genga] The audit entry oauth.revoke failed:', error);
+      }
     });
   }
 
@@ -670,19 +680,18 @@ export function createOAuth(
         RETURNING id
       `;
       await tx`UPDATE genga_oauth_codes SET grant_id = ${grant.id} WHERE code_hash = ${hash}`;
-      const body = await issueTokens(tx, { id: grant.id, scopes });
-      return { grantId: grant.id, replaced: replaced.map((item) => item.id), body };
+      for (const { id: grantId } of replaced) {
+        await audit(tx, row.user_id, 'oauth.revoke', {
+          detail: { grantId, clientId: client.id, ownerId: row.user_id, reason: 'replaced' },
+        });
+      }
+      await audit(tx, row.user_id, 'oauth.grant', {
+        detail: { grantId: grant.id, clientId: client.id, clientName: client.name, scopes },
+      });
+      return issueTokens(tx, { id: grant.id, scopes });
     });
     if (!result) throw invalidGrant();
-    for (const grantId of result.replaced) {
-      await audit(ctx, row.user_id, 'oauth.revoke', {
-        detail: { grantId, clientId: client.id, ownerId: row.user_id, reason: 'replaced' },
-      });
-    }
-    await audit(ctx, row.user_id, 'oauth.grant', {
-      detail: { grantId: result.grantId, clientId: client.id, clientName: client.name, scopes },
-    });
-    return oauthJson(result.body);
+    return oauthJson(result);
   }
 
   /**

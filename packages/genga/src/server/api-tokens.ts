@@ -117,9 +117,9 @@ export function createApiTokens(ctx: GengaContext) {
         VALUES (${user.id}, ${name}, ${hashToken(token)}, ${scopes}, ${expiresAt})
         RETURNING id
       `;
+      await audit(tx, user.id, 'token.create', { detail: { tokenId: row.id, name, scopes } });
       return row.id;
     });
-    await audit(ctx, user.id, 'token.create', { detail: { tokenId: id, name, scopes } });
     const [row] = await sql<TokenRow[]>`${selectRows()} WHERE t.id = ${id}`;
     return { token, item: toItem(row) };
   }
@@ -138,14 +138,16 @@ export function createApiTokens(ctx: GengaContext) {
   /** A user revokes its own tokens. A user manager revokes any token. */
   async function revoke(user: PublicUser, id: string): Promise<void> {
     if (!isUuid(id)) throw notFound(text('tokenNotFound'));
-    const [row] = await sql<{ user_id: string }[]>`
-      UPDATE genga_api_tokens SET revoked_at = now()
-      WHERE id = ${id} AND revoked_at IS NULL
-        ${can(user, 'users.manage') ? sql`` : sql`AND user_id = ${user.id}`}
-      RETURNING user_id
-    `;
-    if (!row) throw notFound(text('tokenNotFound'));
-    await audit(ctx, user.id, 'token.revoke', { detail: { tokenId: id, ownerId: row.user_id } });
+    await sql.begin(async (tx) => {
+      const [row] = await tx<{ user_id: string }[]>`
+        UPDATE genga_api_tokens SET revoked_at = now()
+        WHERE id = ${id} AND revoked_at IS NULL
+          ${can(user, 'users.manage') ? tx`` : tx`AND user_id = ${user.id}`}
+        RETURNING user_id
+      `;
+      if (!row) throw notFound(text('tokenNotFound'));
+      await audit(tx, user.id, 'token.revoke', { detail: { tokenId: id, ownerId: row.user_id } });
+    });
   }
 
   /**

@@ -101,6 +101,29 @@ Writes through MCP add `via: "mcp"` and the token id to the audit entry. `upload
 downloads a URL only from public addresses on ports 80 and 443, and checks each redirect again. See
 [the security model of the MCP server](./mcp.md#security-model).
 
+## Audit log
+
+`genga_audit` keeps one entry for each change: documents, media, users, tokens, OAuth grants,
+logins. The entry goes in the transaction of its change. If the entry fails, the change rolls back
+and the request fails. A change is never done without its entry, and a request never fails after
+its change is done.
+
+Two entries are best-effort: `logout` and `login_failed`. They have no change to roll back. If one
+fails, Genga logs the error, and the answer to the request does not change. `login_failed` keeps
+the email (trimmed, in lower case) and the client address, never the password. The login limits
+above also limit these entries.
+
+The revocation of an OAuth grant is the exception to the rule above. It ends an access that can be
+leaked: a replayed code, a refresh token from another client or used twice. If its `oauth.revoke`
+entry fails, the revocation stays and Genga logs the error.
+
+The autosave of a draft writes no entry. An explicit save of a version writes
+`document.save_version`. A draft change through MCP writes `document.update`.
+
+Disabling a user closes its sessions, revokes its API tokens and OAuth grants, and deletes the
+OAuth tokens of these grants. Its `user.update` entry gives the counts: `revokedTokens` and
+`revokedGrants`.
+
 ## Public API
 
 The [headless server](./headless-server.md) serves published content only. It limits each
