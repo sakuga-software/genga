@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { watchCsp, type CspWatch } from './csp';
 import { checkScreen, systemScheme, textTokenPairs, tokenContrasts } from './theme';
@@ -14,6 +15,26 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** A PNG of 1 × 1 pixel with its own color: the library keeps one file for the same bytes. */
+function pngOf(index: number): Buffer {
+  const chunk = (type: string, body: Buffer) => {
+    const typed = Buffer.concat([Buffer.from(type), body]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(body.length);
+    const check = Buffer.alloc(4);
+    check.writeUInt32BE(crc32(typed));
+    return Buffer.concat([length, typed, check]);
+  };
+  const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+  const pixel = Buffer.from([0, index & 0xff, (index >> 8) & 0xff, 0x80, 0xff]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixel)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -137,6 +158,90 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
   await page.goto(`${SITE}/admin/collections/posts?status=published`);
   await expect(page.getByRole('link', { name: /Hello, live preview/ })).toBeVisible();
   await checkScreen(page, 'collection');
+});
+
+test('the collection shows 100 documents, and loads the next ones on request', async () => {
+  const created: string[] = [];
+  for (let index = 0; index < 101; index += 1) {
+    const response = await page.request.post(`${SITE}/admin/api/documents`, {
+      headers: { origin: SITE },
+      data: { collection: 'posts', data: { title: `Bulk ${index}` } },
+    });
+    expect(response.status()).toBe(201);
+    created.push(((await response.json()) as { id: string }).id);
+  }
+  await page.goto(`${SITE}/admin/collections/posts`);
+  const oldest = page.getByRole('link', { name: /Hello, live preview/ });
+  await expect(page.getByText(/^100 of \d+ shown$/)).toBeVisible();
+  await expect(oldest).toHaveCount(0);
+
+  const loadMore = page.getByRole('button', { name: 'Load more' });
+  await loadMore.focus();
+  await page.keyboard.press('Enter');
+  await expect(oldest).toBeVisible();
+  await expect(loadMore).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: /more documents? loaded/ })).toHaveCount(1);
+  await expect(page.getByRole('row', { name: /^Bulk 0 / })).toBeFocused();
+  await checkScreen(page, 'collection-more');
+
+  // The later passes find the post on the first page.
+  for (const id of created) {
+    const response = await page.request.delete(`${SITE}/admin/api/documents/${id}`, { headers: { origin: SITE } });
+    expect(response.ok()).toBe(true);
+  }
+});
+
+test('the library and the picker load the next media, and an upload keeps the pages loaded', async () => {
+  const created: string[] = [];
+  for (let index = 0; index < 101; index += 1) {
+    const response = await page.request.post(`${SITE}/admin/api/media`, {
+      headers: { origin: SITE },
+      multipart: { file: { name: `bulk-${index}.png`, mimeType: 'image/png', buffer: pngOf(index) } },
+    });
+    expect(response.status()).toBe(201);
+    created.push(((await response.json()) as { media: { id: string } }).media.id);
+  }
+  await page.goto(`${SITE}/admin/media`);
+  const oldest = page.getByRole('button', { name: /^pixel\.png/ });
+  await expect(page.getByText(/^100 of \d+ shown$/)).toBeVisible();
+  await expect(oldest).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect(oldest).toBeVisible();
+  await expect(page.getByRole('button', { name: /^bulk-0\.png/ })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /more files? loaded/ })).toHaveCount(1);
+
+  // The upload adds the file in place: the page loaded after the first one stays.
+  const upload = page.waitForResponse(
+    (response) => response.url().endsWith('/admin/api/media') && response.request().method() === 'POST',
+  );
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'late.png', mimeType: 'image/png', buffer: pngOf(4242) });
+  const uploaded = await upload;
+  expect(uploaded.status()).toBe(201);
+  created.push(((await uploaded.json()) as { media: { id: string } }).media.id);
+  await expect(page.getByRole('button', { name: /^late\.png/ })).toBeVisible();
+  await expect(oldest).toBeVisible();
+  await checkScreen(page, 'media-more');
+
+  await page.goto(editorUrl);
+  await page.getByRole('button', { name: 'Choose: Cover image' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose a media file' });
+  await expect(picker.getByRole('button', { name: /^late\.png/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /^pixel\.png/ })).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Load more' }).click();
+  await expect(picker.getByRole('button', { name: /^pixel\.png/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Load more' })).toBeHidden();
+  await expect(picker.getByRole('button', { name: /^bulk-1\.png/ })).toBeFocused();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+
+  // The later passes find the first file on the first page.
+  for (const id of created) {
+    const response = await page.request.delete(`${SITE}/admin/api/media/${id}`, { headers: { origin: SITE } });
+    expect(response.ok()).toBe(true);
+  }
 });
 
 test('an invitation gives a one-time link', async () => {

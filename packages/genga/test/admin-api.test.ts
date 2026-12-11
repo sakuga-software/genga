@@ -168,6 +168,8 @@ describe('admin API for the admin app', () => {
 
       expect(await (await call('/views/media', { cookie })).json()).toEqual({
         media: [],
+        nextCursor: null,
+        total: 0,
         canDelete: true,
         canUpload: true,
       });

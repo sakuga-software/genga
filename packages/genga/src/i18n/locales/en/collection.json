@@ -12,5 +12,9 @@
   "createFirst": "Create the first document of this collection.",
   "title": "Title",
   "author": "Author",
-  "updated": "Updated"
+  "updated": "Updated",
+  "loadMore": "Load more",
+  "shownOf": "{shown, number} of {total, number} shown",
+  "loadedMore": "{n, plural, one {# more document} other {# more documents}} loaded. {shown, number} of {total, number} shown.",
+  "loadMoreFailed": "Could not load more documents."
 }

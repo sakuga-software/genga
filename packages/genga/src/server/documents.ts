@@ -19,10 +19,11 @@ import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, isUniqueViolation, notFound } from './errors';
 import { loadMediaMap } from './media';
 import { documentEvent } from './events';
+import { decodeKeyset, isKeysetTimestamp, keysetTimestamp, pageLimit, toKeysetPage } from './keyset';
 import { previewTarget } from './preview';
 import { announceCacheChange } from './cache-sync';
 import { affectedCollections, invalidatePublished, referencingCollections, relatedRecord } from './relations';
-import { render, text, type LocalText } from '../i18n/messages';
+import { issueText, render, renderIssue, text, type LocalText } from '../i18n/messages';
 import type { Locale } from '../i18n';
 
 type DocumentRow = {
@@ -41,14 +42,20 @@ type DocumentRow = {
   deleted_at: Date | null;
 };
 
-export type ListOptions = {
+export type ListFilter = {
   search?: string;
   status?: DocumentStatus | 'all';
   /** Documents whose draft has this value in one of its `tags` fields. */
   tag?: string;
-  limit?: number;
-  offset?: number;
 };
+
+export type ListOptions = ListFilter & { limit?: number; offset?: number };
+
+/** A page of `documents.page`. `limit` and `cursor` come from the request: the server checks them. */
+export type PageOptions = ListFilter & { limit?: string | number | null; cursor?: string | null };
+
+const DOCUMENTS_PAGE_SIZE = 100;
+const DOCUMENTS_PAGE_MAX = 200;
 
 function statusOf(row: Pick<DocumentRow, 'published_version_id' | 'published_rev' | 'draft_rev'>): DocumentStatus {
   if (!row.published_version_id) return 'draft';
@@ -97,12 +104,24 @@ function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
+// Before GNG-39, the note of the version kept before a restore was this French text.
+const LEGACY_BEFORE_RESTORE_NOTE = 'Avant restauration';
+
+/**
+ * The note of a version in the language of the reader. Genga writes its own notes as message
+ * keys (`issueText`), so each reader gets them in their language. A note of a person stays as it is.
+ */
+function versionNote(note: string, locale: Locale): string {
+  if (note === LEGACY_BEFORE_RESTORE_NOTE) return render(text('versionBeforeRestore'), locale);
+  return renderIssue(note, locale);
+}
+
 export function createDocuments(ctx: GengaContext) {
   const { sql } = ctx;
   const authorLabel = () => sql`COALESCE(NULLIF(btrim(u.name), ''), u.email)`;
 
   function collectionOf(name: string): CollectionConfig {
-    if (!Object.hasOwn(ctx.config.collections, name)) throw notFound(`Collection inconnue : ${name}`);
+    if (!Object.hasOwn(ctx.config.collections, name)) throw notFound(text('unknownCollectionName', { name }));
     return ctx.config.collections[name];
   }
 
@@ -158,23 +177,22 @@ export function createDocuments(ctx: GengaContext) {
     const fields = Object.entries(collection.fields)
       .filter(([, field]) => field.type === 'tags')
       .map(([field]) => field);
-    if (!fields.length) throw badRequest(`La collection ${name} n'a pas de champ tags.`);
+    if (!fields.length) throw badRequest(text('collectionWithoutTags', { name }));
     const value = sql.json([tag] as never);
     return fields
       .map((field) => sql`d.draft->(${field}::text) @> ${value}`)
       .reduce((left, right) => sql`${left} OR ${right}`);
   }
 
-  async function list(user: PublicUser, collectionName: string, options: ListOptions = {}): Promise<DocumentSummary[]> {
+  /** The WHERE clause of a list: the collection, the access of the user and the filters. */
+  function listFilter(user: PublicUser, collectionName: string, options: ListFilter) {
     const collection = collectionOf(collectionName);
     assertCan(user, 'read', undefined, collectionName);
     const ownOnly = isOwnOnly(user, collection.access);
     const search = options.search?.trim() ? `%${escapeLike(options.search.trim())}%` : null;
     const status = options.status ?? 'all';
     const tagFilter = options.tag === undefined ? null : tagCondition(collectionName, collection, options.tag);
-    const rows = await sql<DocumentRow[]>`
-      SELECT d.*, ${authorLabel()} AS author_name FROM genga_documents d
-      LEFT JOIN genga_users u ON u.id = d.created_by
+    return sql`
       WHERE d.collection = ${collectionName} AND d.deleted_at IS NULL
       ${ownOnly ? sql`AND d.created_by = ${user.id}` : sql``}
       ${search ? sql`AND (d.draft->>${collection.titleField} ILIKE ${search} OR d.slug ILIKE ${search})` : sql``}
@@ -182,10 +200,51 @@ export function createDocuments(ctx: GengaContext) {
       ${status === 'draft' ? sql`AND d.published_version_id IS NULL` : sql``}
       ${status === 'published' ? sql`AND d.published_version_id IS NOT NULL AND d.published_rev = d.draft_rev` : sql``}
       ${status === 'changed' ? sql`AND d.published_version_id IS NOT NULL AND d.published_rev <> d.draft_rev` : sql``}
+    `;
+  }
+
+  async function list(user: PublicUser, collectionName: string, options: ListOptions = {}): Promise<DocumentSummary[]> {
+    const rows = await sql<DocumentRow[]>`
+      SELECT d.*, ${authorLabel()} AS author_name FROM genga_documents d
+      LEFT JOIN genga_users u ON u.id = d.created_by
+      ${listFilter(user, collectionName, options)}
       ORDER BY d.draft_updated_at DESC, d.id
       LIMIT ${Math.min(options.limit ?? 100, 500)} OFFSET ${options.offset ?? 0}
     `;
     return rows.map(summarize);
+  }
+
+  /** The number of documents of a list, with the same access and filters as `page`. */
+  async function count(user: PublicUser, collectionName: string, options: ListFilter = {}): Promise<number> {
+    const [row] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_documents d ${listFilter(user, collectionName, options)}
+    `;
+    return row?.count ?? 0;
+  }
+
+  /**
+   * One page of a list, newest change first, and the cursor of the next page. A document that
+   * changes between two pages moves to the top of the list, so the next pages do not show it.
+   */
+  async function page(
+    user: PublicUser,
+    collectionName: string,
+    options: PageOptions = {},
+  ): Promise<{ documents: DocumentSummary[]; nextCursor: string | null }> {
+    const limit = pageLimit(options.limit, DOCUMENTS_PAGE_SIZE, DOCUMENTS_PAGE_MAX);
+    const after = decodeKeyset(options.cursor, isKeysetTimestamp);
+    const filter = listFilter(user, collectionName, options);
+    const rows = await sql<(DocumentRow & { cursor_at: string })[]>`
+      SELECT d.*, ${authorLabel()} AS author_name, ${sql.unsafe(keysetTimestamp('d.draft_updated_at'))} AS cursor_at
+      FROM genga_documents d
+      LEFT JOIN genga_users u ON u.id = d.created_by
+      ${filter}
+      ${after ? sql`AND (d.draft_updated_at < ${after.value}::timestamptz OR (d.draft_updated_at = ${after.value}::timestamptz AND d.id > ${after.id}))` : sql``}
+      ORDER BY d.draft_updated_at DESC, d.id
+      LIMIT ${limit + 1}
+    `;
+    const result = toKeysetPage(rows, limit, (row) => ({ value: row.cursor_at, id: row.id }), summarize);
+    return { documents: result.items, nextCursor: result.nextCursor };
   }
 
   async function counts(user: PublicUser): Promise<Record<string, Record<DocumentStatus, number>>> {
@@ -697,7 +756,7 @@ export function createDocuments(ctx: GengaContext) {
     return { id: version.id };
   }
 
-  async function versions(user: PublicUser, id: string): Promise<VersionSummary[]> {
+  async function versions(user: PublicUser, id: string, locale: Locale = ctx.adminLocale): Promise<VersionSummary[]> {
     const row = await findRow(id);
     assertCan(user, 'read', row);
     const rows = await sql<
@@ -710,7 +769,7 @@ export function createDocuments(ctx: GengaContext) {
     return rows.map((version) => ({
       id: version.id,
       kind: version.kind,
-      note: version.note,
+      note: version.note && versionNote(version.note, locale),
       createdAt: version.created_at.toISOString(),
       authorName: version.author_name,
       isPublished: version.id === row.published_version_id,
@@ -740,7 +799,7 @@ export function createDocuments(ctx: GengaContext) {
       // now() is the same for the whole transaction: clock_timestamp() keeps the two versions in order.
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'draft', ${row.slug}, ${tx.json(row.draft as never)}, 'Avant restauration', ${user.id}, clock_timestamp())
+        VALUES (${id}, 'draft', ${row.slug}, ${tx.json(row.draft as never)}, ${issueText('versionBeforeRestore')}, ${user.id}, clock_timestamp())
       `;
       const [updated] = await tx<
         { draft_rev: number; published_rev: number | null; published_version_id: string | null }[]
@@ -752,7 +811,7 @@ export function createDocuments(ctx: GengaContext) {
       `;
       await tx`
         INSERT INTO genga_versions (document_id, kind, slug, data, note, created_by, created_at)
-        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${render(text('restoredFrom', { version: versionId.slice(0, 8) }), ctx.adminLocale)}, ${user.id}, clock_timestamp())
+        VALUES (${id}, 'restored', ${row.slug}, ${tx.json(data as never)}, ${issueText('restoredFrom', { version: versionId.slice(0, 8) })}, ${user.id}, clock_timestamp())
       `;
       await audit(tx, user.id, 'document.restore', {
         collection: row.collection,
@@ -793,6 +852,8 @@ export function createDocuments(ctx: GengaContext) {
 
   return {
     list,
+    page,
+    count,
     counts,
     get,
     findBySlug,

@@ -110,9 +110,9 @@ const systemLookup: LookupAll = (hostname) => dns.promises.lookup(hostname, { al
 function filenameOf(url: URL): string {
   const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
   try {
-    return decodeURIComponent(last) || 'fichier';
+    return decodeURIComponent(last) || 'file';
   } catch {
-    return last || 'fichier';
+    return last || 'file';
   }
 }
 

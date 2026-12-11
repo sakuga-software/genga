@@ -10,6 +10,7 @@ import { isUuid } from '../uuid';
 import { audit } from './auth';
 import { announceCacheChange } from './cache-sync';
 import type { GengaContext } from './context';
+import { decodeKeyset, isKeysetTimestamp, keysetTimestamp, pageLimit, toKeysetPage } from './keyset';
 import { badRequest, forbidden, GengaError, notFound } from './errors';
 import { DEFAULT_MEDIA_PATH } from '../paths';
 import { mediaEvent } from './events';
@@ -25,6 +26,8 @@ export const ALLOWED_MIME: Record<string, string> = {
 };
 const IMAGE_WIDTHS = [480, 960, 1600];
 const LIMIT_INPUT_PIXELS = 50_000_000;
+const MEDIA_PAGE_SIZE = 100;
+const MEDIA_PAGE_MAX = 200;
 export const MEDIA_KEY_PATTERN = /^([a-f0-9]{64})(-w\d+)?\.([a-z0-9]+)$/;
 
 type MediaRow = {
@@ -90,9 +93,9 @@ export async function loadMediaByIds(ctx: GengaContext, ids: string[]): Promise<
 }
 
 function cleanFilename(name: string): string {
-  const base = name.split(/[\\/]/).pop() ?? 'fichier';
+  const base = name.split(/[\\/]/).pop() ?? 'file';
   // oxlint-disable-next-line no-control-regex
-  return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'fichier';
+  return base.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) || 'file';
 }
 
 async function processImage(input: Buffer, mime: string) {
@@ -134,15 +137,53 @@ export function createMedia(ctx: GengaContext) {
     return Object.values(ctx.config.collections).some((collection) => can(user, 'publish', collection.access));
   }
 
+  function searchFilter(search: string | undefined) {
+    const pattern = search?.trim() ? `%${search.trim().replace(/[\\%_]/g, '\\$&')}%` : null;
+    return pattern ? sql`AND (filename ILIKE ${pattern} OR alt ILIKE ${pattern})` : sql``;
+  }
+
+  /** `image` keeps the images only: the picker of an image field must not page through the PDFs. */
+  function kindFilter(kind: string | null | undefined) {
+    if (kind === null || kind === undefined || kind === '') return sql``;
+    if (kind !== 'image') throw badRequest(localText('invalidMediaKind'));
+    return sql`AND mime LIKE 'image/%'`;
+  }
+
   async function list(user: PublicUser, options: { search?: string; limit?: number } = {}): Promise<MediaItem[]> {
     if (!user) throw forbidden();
-    const search = options.search?.trim() ? `%${options.search.trim().replace(/[\\%_]/g, '\\$&')}%` : null;
     const rows = await sql<MediaRow[]>`
-      SELECT * FROM genga_media
-      ${search ? sql`WHERE filename ILIKE ${search} OR alt ILIKE ${search}` : sql``}
-      ORDER BY created_at DESC LIMIT ${Math.min(options.limit ?? 200, 500)}
+      SELECT * FROM genga_media WHERE true ${searchFilter(options.search)}
+      ORDER BY created_at DESC, id LIMIT ${Math.min(options.limit ?? 200, 500)}
     `;
     return rows.map(toMediaItem);
+  }
+
+  /** The number of media items that a search finds. */
+  async function count(user: PublicUser, search?: string): Promise<number> {
+    if (!user) throw forbidden();
+    const [row] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_media WHERE true ${searchFilter(search)}
+    `;
+    return row?.count ?? 0;
+  }
+
+  /** One page of the library, newest first, and the cursor of the next page. */
+  async function page(
+    user: PublicUser,
+    options: { search?: string; kind?: string | null; limit?: string | number | null; cursor?: string | null } = {},
+  ): Promise<{ media: MediaItem[]; nextCursor: string | null }> {
+    if (!user) throw forbidden();
+    const limit = pageLimit(options.limit, MEDIA_PAGE_SIZE, MEDIA_PAGE_MAX);
+    const after = decodeKeyset(options.cursor, isKeysetTimestamp);
+    const rows = await sql<(MediaRow & { cursor_at: string })[]>`
+      SELECT *, ${sql.unsafe(keysetTimestamp('created_at'))} AS cursor_at FROM genga_media
+      WHERE true ${searchFilter(options.search)} ${kindFilter(options.kind)}
+      ${after ? sql`AND (created_at < ${after.value}::timestamptz OR (created_at = ${after.value}::timestamptz AND id > ${after.id}))` : sql``}
+      ORDER BY created_at DESC, id
+      LIMIT ${limit + 1}
+    `;
+    const result = toKeysetPage(rows, limit, (row) => ({ value: row.cursor_at, id: row.id }), toMediaItem);
+    return { media: result.items, nextCursor: result.nextCursor };
   }
 
   async function upload(user: PublicUser, file: File, alt = ''): Promise<{ media: MediaItem; deduplicated: boolean }> {
@@ -150,11 +191,8 @@ export function createMedia(ctx: GengaContext) {
     if (!(file instanceof Blob)) throw badRequest(localText('noFile'));
     if (file.size === 0) throw badRequest(localText('emptyFile'));
     if (file.size > ctx.maxUploadBytes) {
-      throw new GengaError(
-        413,
-        'too_large',
-        `Fichier trop lourd (max ${Math.round(ctx.maxUploadBytes / 1_000_000)} Mo).`,
-      );
+      const megabytes = Math.round(ctx.maxUploadBytes / 1_000_000);
+      throw new GengaError(413, 'too_large', localText('fileTooLarge', { megabytes }));
     }
     const input = Buffer.from(await file.arrayBuffer());
     const detected = await fileTypeFromBuffer(input);
@@ -222,6 +260,20 @@ export function createMedia(ctx: GengaContext) {
         await removeOrphans(written);
         throw error;
       }
+      const filename = cleanFilename(file.name || 'file');
+      await ctx.storage.put(
+        key,
+        body,
+        detected.mime,
+        detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
+      );
+      const [row] = await tx<MediaRow[]>`
+        INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
+        VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
+          ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
+        RETURNING *
+      `;
+      return { row, deduplicated: false };
     });
     return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
   }
@@ -357,7 +409,7 @@ export function createMedia(ctx: GengaContext) {
     return new Response(file.body, { headers });
   }
 
-  return { list, find, upload, updateAlt, references, remove, serve };
+  return { list, page, count, find, upload, updateAlt, references, remove, serve };
 }
 
 export type GengaMedia = ReturnType<typeof createMedia>;
