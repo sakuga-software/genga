@@ -4,6 +4,7 @@ import { Image } from 'lucide-react';
 import { useLoaderData } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem, MediaPageData } from '../../types';
+import { focusWhenRendered } from '../components/focus-when-rendered';
 import { formatBytes, formatDate, formatNumber } from '../components/format';
 import { MediaThumb } from '../components/media-thumb';
 import { MediaUpload } from '../components/media-upload';
@@ -48,7 +49,7 @@ export function MediaPage() {
       );
       setAnnouncement(t('loadedMore', { n: next.media.length, shown, total }));
       const first = next.media[0];
-      if (first) window.requestAnimationFrame(() => document.getElementById(`genga-media-${first.id}`)?.focus());
+      if (first) focusWhenRendered(`#${CSS.escape(`genga-media-${first.id}`)}`);
     } catch (caught) {
       setListError(caught instanceof ApiError ? caught.message : t('loadMoreFailed'));
     } finally {
