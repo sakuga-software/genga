@@ -9,6 +9,7 @@ import { RateLimiter } from './rate-limit';
 import { text } from '../i18n/messages';
 
 const SESSION_DAYS = 30;
+const MAX_SETUP_LINKS = 5;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60_000;
 const REFRESH_AFTER_MS = 60 * 60_000;
 const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
@@ -265,7 +266,8 @@ export function createAuth(ctx: GengaContext) {
   /**
    * At boot, with no active admin, logs a one-time URL that creates the first admin. The links of
    * earlier boots stay valid until they expire: another replica or an earlier start can have logged
-   * the link that the operator copies. The first admin removes all the links.
+   * the link that the operator copies. The first admin removes all the links. Only the
+   * `MAX_SETUP_LINKS` newest links stay valid, so a restart loop cannot add links without limit.
    */
   async function ensureSetupToken(): Promise<string | null> {
     if ((await activeAdminCount()) > 0) return null;
@@ -275,6 +277,11 @@ export function createAuth(ctx: GengaContext) {
       await tx`
         INSERT INTO genga_tokens (kind, token_hash, email, expires_at)
         VALUES ('setup', ${hashToken(token)}, ${ctx.adminEmail}, ${new Date(Date.now() + 24 * 60 * 60_000)})
+      `;
+      await tx`
+        DELETE FROM genga_tokens WHERE kind = 'setup' AND id NOT IN (
+          SELECT id FROM genga_tokens WHERE kind = 'setup' ORDER BY created_at DESC, id DESC LIMIT ${MAX_SETUP_LINKS}
+        )
       `;
     });
     const url = `${ctx.siteUrl}${ctx.adminPath}/setup?token=${token}`;

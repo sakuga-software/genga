@@ -480,7 +480,7 @@ At the first start with an empty database, the server logs:
 
 Open the link and create the account. Each start without an active admin logs a new link, and
 the links of earlier starts stay valid until they expire: with two replicas, or after a restart,
-any logged link works. The first admin ends every link. Then invite other users from
+any of the five newest links works. The first admin ends every link. Then invite other users from
 `/admin/users`.
 
 ## Entries
