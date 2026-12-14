@@ -283,8 +283,10 @@ export function createEventBus(
   async function prune() {
     if (now() - prunedAt < PRUNE_EVERY_MS) return;
     prunedAt = now();
-    await sql`DELETE FROM genga_events WHERE at < ${new Date(now() - PRUNE_AFTER_DAYS * 86_400_000)}`;
     // A failed purge must not stop the webhook deliveries of this cycle.
+    await sql`DELETE FROM genga_events WHERE at < ${new Date(now() - PRUNE_AFTER_DAYS * 86_400_000)}`.catch(
+      (error: unknown) => log.error('[genga] The purge of old events failed:', error),
+    );
     await purgeEndedAccess(sql, new Date(now())).catch((error: unknown) =>
       log.error('[genga] The purge of ended sessions and tokens failed:', error),
     );
