@@ -181,7 +181,9 @@ export default defineConfig({
 - **Cache.** Tag the read with `globalTagsFor(name)`: `genga` and `genga:g:<name>`. A publish or
   unpublish of the global gives a `global.published` or `global.unpublished` event with the tag
   `genga:g:<name>`. A global that has a relation to a collection also gets this tag on each
-  event of that collection.
+  event of that collection. With the Astro route cache, add the tags to the page that shows the
+  global: `cacheTags(Astro, globalTagsFor('site-settings'))`. Astro adds them to the tags of
+  `loadPage`.
 - **Access.** `access` takes the same options as a collection. A global has no author, so a role
   in `ownOnly` (by default `author`) cannot read it. To give it to authors, set `ownOnly: []`.
 - **Not in v1.** A global has no live preview of the site.

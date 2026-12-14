@@ -194,6 +194,15 @@ describe('MCP server', () => {
       const unknown = await call(client, 'get_global', { name: 'unknown' });
       expect(unknown.isError).toBe(true);
 
+      const id = global.structuredContent?.document.id;
+      const updated = await call(client, 'update_draft', { id, draftRev: 1, data: { tagline: 'From MCP' } });
+      expect(updated.isError).toBeFalsy();
+      const published = await call(client, 'publish_document', { id, draftRev: 2 });
+      expect(published.isError).toBeFalsy();
+      expect((await ctx.genga.getGlobal('site-settings'))?.data).toMatchObject({ tagline: 'From MCP' });
+      expect((await call(client, 'unpublish_document', { id })).isError).toBeFalsy();
+      expect(await ctx.genga.getGlobal('site-settings')).toBeNull();
+
       const author = await call(await connect(await createUser(ctx.genga, 'author')), 'list_collections');
       expect(author.structuredContent?.globals).toEqual([]);
     });

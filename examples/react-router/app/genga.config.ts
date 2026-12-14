@@ -30,7 +30,12 @@ const postFields = {
   }),
 };
 
+const siteFields = {
+  tagline: text({ label: 'Tagline', maxLength: 160, defaultValue: 'A site made with Genga.' }),
+};
+
 export type PageData = FieldValues<typeof pageFields>;
+export type SiteData = FieldValues<typeof siteFields>;
 export type PostData = FieldValues<typeof postFields>;
 
 export const gengaConfig = defineConfig({
@@ -50,6 +55,9 @@ export const gengaConfig = defineConfig({
       path: (value) => `/blog/${value}`,
       fields: postFields,
     },
+  },
+  globals: {
+    site: { label: 'Site settings', fields: siteFields },
   },
   blocks: [heroBlock, richTextBlock, imageBlock, quoteBlock],
 });

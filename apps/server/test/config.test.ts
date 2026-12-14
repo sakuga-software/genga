@@ -64,6 +64,21 @@ describe('config file', () => {
     expect(parseConfig(minimal()).collections.posts.previewUrl).toBe(false);
   });
 
+  it('reads the globals, with the access of the config as default', () => {
+    const config = parseConfig({
+      ...minimal(),
+      access: { publish: ['admin'] },
+      globals: { 'site-settings': { label: 'Site', fields: { tagline: { type: 'text' } } } },
+    });
+    expect(config.globals?.['site-settings']).toEqual({
+      label: 'Site',
+      fields: { tagline: { type: 'text' } },
+      access: { publish: ['admin'] },
+    });
+    expect(problems({ ...minimal(), globals: { Site: { label: 'S', fields: {} } } })).toContain('globals.Site');
+    expect(problems({ ...minimal(), globals: { admin: { label: 'S', fields: {} } } })).toContain('reserved');
+  });
+
   it.each([
     [
       'an unknown field type',
