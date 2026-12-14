@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectBridge, connectPreview, isTrustedMessage, previewToken, readPreviewParams } from '../src/preview';
+import {
+  connectBridge,
+  connectDocumentPreview,
+  connectPreview,
+  isTrustedMessage,
+  previewToken,
+  readPreviewParams,
+} from '../src/preview';
 
 type FakeMeta = {
   attributes: Map<string, string>;
@@ -41,6 +48,7 @@ type Listener = (event: unknown) => void;
 
 function fakeFrame(url: string) {
   const listeners = new Map<string, Listener>();
+  const documentListeners = new Map<string, Listener>();
   const parent = { postMessage: vi.fn() };
   const win = {
     parent,
@@ -82,8 +90,8 @@ function fakeFrame(url: string) {
         );
       },
     },
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (type: string, listener: Listener) => documentListeners.set(type, listener),
+    removeEventListener: (type: string) => documentListeners.delete(type),
     querySelectorAll: () => [],
     querySelector: () => null,
   };
@@ -102,7 +110,23 @@ function fakeFrame(url: string) {
       ),
     send: (origin: string, data: unknown, source: unknown = parent) =>
       listeners.get('message')?.({ origin, source, data }),
+    click: (target: unknown) => {
+      const event = { target, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+      documentListeners.get('click')?.(event);
+      return event;
+    },
   };
+}
+
+class FakeElement {
+  constructor(private readonly matches: Record<string, unknown>) {}
+  closest(selector: string) {
+    return this.matches[selector] ?? null;
+  }
+}
+
+function block(id: string, index: number) {
+  return { getAttribute: (name: string) => (name === 'data-genga-block-id' ? id : String(index)) };
 }
 
 describe('connectBridge', () => {
@@ -263,5 +287,72 @@ describe('preview tokens in the frame', () => {
     frame.send(ADMIN, { type: 'genga:saved', documentId: DOC, draftRev: 4 });
     expect(onSaved.mock.calls).toEqual([[4, DOC]]);
     connection.disconnect();
+  });
+});
+
+describe('a click in the preview frame', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('selects the block, and leaves a button its own click', () => {
+    const frame = fakeFrame('https://site.example/blog/a');
+    vi.stubGlobal('Element', FakeElement);
+    const disconnect = connectBridge({ documentId: DOC, adminOrigin: ADMIN, onDraft: () => {} });
+
+    const event = frame.click(new FakeElement({ '[data-genga-block-id]': block('b2', 1) }));
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+    expect(frame.parent.postMessage).toHaveBeenCalledWith(
+      { type: 'genga:select', documentId: DOC, blockId: 'b2', index: 1 },
+      ADMIN,
+    );
+    disconnect();
+  });
+
+  it('selects the block of a link, and stops the link', () => {
+    const frame = fakeFrame('https://site.example/blog/a');
+    vi.stubGlobal('Element', FakeElement);
+    const disconnect = connectBridge({ documentId: DOC, adminOrigin: ADMIN, onDraft: () => {} });
+
+    const event = frame.click(new FakeElement({ '[data-genga-block-id]': block('b3', 2), 'a[href]': {} }));
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+    expect(frame.parent.postMessage).toHaveBeenCalledWith(
+      { type: 'genga:select', documentId: DOC, blockId: 'b3', index: 2 },
+      ADMIN,
+    );
+    disconnect();
+  });
+
+  it('leaves a link outside the blocks alone', () => {
+    const frame = fakeFrame('https://site.example/blog/a');
+    vi.stubGlobal('Element', FakeElement);
+    const disconnect = connectBridge({ documentId: DOC, adminOrigin: ADMIN, onDraft: () => {} });
+
+    const event = frame.click(new FakeElement({ 'a[href]': {} }));
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(frame.parent.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'genga:select' }), ADMIN);
+    disconnect();
+  });
+});
+
+describe('connectDocumentPreview, the bridge of usePreviewData', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const THIRD = '4b8a2c1d-9e7f-4a6b-8c5d-3e2f1a0b9c8d';
+
+  it('keeps the token of the address bar, then each fresh token, for previewToken', () => {
+    const frame = fakeFrame(`https://site.example/blog/a?genga-preview=${THIRD}&genga-token=first.token`);
+    const onToken = vi.fn();
+    const disconnect = connectDocumentPreview({ documentId: THIRD, adminOrigin: ADMIN, onDraft: () => {}, onToken });
+
+    const win = window as unknown as { location: URL };
+    expect(win.location.href).toBe(`https://site.example/blog/a?genga-preview=${THIRD}`);
+    expect(previewToken(THIRD)).toBe('first.token');
+
+    frame.send('https://evil.example', { type: 'genga:token', documentId: THIRD, token: 'evil.token' });
+    expect(previewToken(THIRD)).toBe('first.token');
+    frame.send(ADMIN, { type: 'genga:token', documentId: THIRD, token: 'fresh.token' });
+    expect(previewToken(THIRD)).toBe('fresh.token');
+    expect(onToken).toHaveBeenCalledWith('fresh.token');
+    disconnect();
   });
 });
