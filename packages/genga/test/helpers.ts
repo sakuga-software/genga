@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
-import { blocks, date, defineBlock, defineConfig, media, richText, slug, tags, text, textarea } from '../src';
-import { createGenga, type Genga } from '../src/server';
+import { blocks, date, defineBlock, defineConfig, media, relation, richText, slug, tags, text, textarea } from '../src';
+import { createGenga, type Genga, type GengaOptions } from '../src/server';
 import type { PublicUser } from '../src/types';
 import { TEST_URL } from './global-setup';
 
@@ -42,6 +42,16 @@ export const testConfig = defineConfig({
       },
     },
   },
+  globals: {
+    'site-settings': {
+      label: 'Site settings',
+      fields: {
+        tagline: text({ defaultValue: 'A site' }),
+        logo: media({ accept: 'image' }),
+        featured: relation({ to: 'journal' }),
+      },
+    },
+  },
   blocks: [imageBlock, textBlock],
 });
 
@@ -50,7 +60,7 @@ export const SITE = 'http://genga.test';
 type Context = { genga: Genga; mediaDir: string };
 
 /** One Genga instance per test file, on the test database, with empty tables before each test. */
-export function useGenga(): Context {
+export function useGenga(options: Partial<GengaOptions> = {}): Context {
   const context = {} as Context;
   beforeAll(async () => {
     context.mediaDir = await mkdtemp(path.join(tmpdir(), 'genga-media-'));
@@ -61,6 +71,7 @@ export function useGenga(): Context {
       secureCookies: false,
       scheduler: false,
       logger: { info: () => {}, warn: () => {}, error: console.error },
+      ...options,
     });
     await context.genga.ready();
   });

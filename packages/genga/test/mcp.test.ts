@@ -132,6 +132,7 @@ describe('MCP server', () => {
         [
           'create_document',
           'get_document',
+          'get_global',
           'list_collections',
           'list_documents',
           'list_relation_targets',
@@ -171,6 +172,30 @@ describe('MCP server', () => {
       expect(journal.fields.body.type).toBe('blocks');
       expect(journal.blocks.map((block: { type: string }) => block.type).sort()).toEqual(['image', 'rich-text']);
       expect(result.structuredContent?.valueFormats.richText).toContain('"type":"doc"');
+    });
+
+    it('lists the globals that the user can read, and get_global gives one with its editor URL', async () => {
+      const editor = await createUser(ctx.genga, 'editor');
+      const client = await connect(editor);
+      const listed = await call(client, 'list_collections');
+      expect(listed.structuredContent?.collections.map((c: { name: string }) => c.name)).toEqual(['journal']);
+      expect(listed.structuredContent?.globals).toMatchObject([
+        { name: 'site-settings', label: 'Site settings', rights: { update: true, publish: true } },
+      ]);
+      const global = await call(client, 'get_global', { name: 'site-settings' });
+      expect(global.isError).toBeFalsy();
+      expect(global.structuredContent?.document).toMatchObject({
+        collection: 'global:site-settings',
+        title: 'Site settings',
+        path: null,
+        editorUrl: `${SITE}/admin/globals/site-settings`,
+        draft: { tagline: 'A site' },
+      });
+      const unknown = await call(client, 'get_global', { name: 'unknown' });
+      expect(unknown.isError).toBe(true);
+
+      const author = await call(await connect(await createUser(ctx.genga, 'author')), 'list_collections');
+      expect(author.structuredContent?.globals).toEqual([]);
     });
 
     it.each([

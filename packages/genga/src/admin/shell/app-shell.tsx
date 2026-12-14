@@ -11,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { RouterProvider } from 'react-aria-components';
@@ -71,6 +72,16 @@ function navGroups(data: AppLayoutData): NavGroup[] {
       ],
     },
   ];
+  if (data.globals.length) {
+    groups.push({
+      label: t('site'),
+      items: data.globals.map((global) => ({
+        href: `${adminPath()}/globals/${global.name}`,
+        label: global.label,
+        icon: SlidersHorizontal,
+      })),
+    });
+  }
   const settings: NavItem[] = [];
   if (data.canManageUsers) settings.push({ href: adminPath('/users'), label: t('users'), icon: Users });
   settings.push({ href: adminPath('/tokens'), label: t('tokens'), icon: KeyRound });
@@ -363,6 +374,7 @@ export function AppShell({ data, children }: AppShellProps) {
           isOpen={paletteOpen}
           onOpenChange={setPaletteOpen}
           collections={data.collections}
+          globals={data.globals}
           canManageUsers={data.canManageUsers}
         />
         <Toast.Provider placement="bottom end" />

@@ -1,9 +1,10 @@
 import { can, type ApiScope } from '../access';
-import { serializeSchema } from '../config';
+import { contentCollections, globalNameOf, serializeSchema } from '../config';
 import { isUnderPath } from '../paths';
 import type {
   AppLayoutData,
   CollectionNav,
+  GlobalNav,
   CollectionPageData,
   DashboardData,
   DocumentPageData,
@@ -76,7 +77,7 @@ function redirectTarget(uri: string): string {
  */
 export function createAdminViews({ ctx, auth, documents, media, users, tokens, oauth }: AdminServices) {
   function navFor(user: PublicUser): CollectionNav[] {
-    return Object.entries(ctx.config.collections)
+    return contentCollections(ctx.config)
       .filter(([, collection]) => can(user, 'read', collection.access))
       .map(([name, collection]) => ({
         name,
@@ -84,6 +85,14 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
         labelSingular: collection.labelSingular,
         canCreate: can(user, 'create', collection.access),
       }));
+  }
+
+  function globalsFor(user: PublicUser): GlobalNav[] {
+    return Object.entries(ctx.config.collections).flatMap(([internal, collection]) => {
+      const name = globalNameOf(internal);
+      const readable = can(user, 'read', collection.access, { createdBy: null });
+      return name !== null && readable ? [{ name, label: collection.label }] : [];
+    });
   }
 
   function canPublishSomewhere(user: PublicUser): boolean {
@@ -150,6 +159,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
         siteLink: ctx.siteLink,
         user,
         collections: navFor(user),
+        globals: globalsFor(user),
         canManageUsers: can(user, 'users.manage'),
         canDeleteMedia: can(user, 'media.delete'),
       };
@@ -183,6 +193,16 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
     async document(user: PublicUser, id: string, locale: Locale = ctx.adminLocale): Promise<DocumentPageData> {
       const document = await documents.get(user, id);
       return { document, versions: await documents.versions(user, id, locale), schema: serializeSchema(ctx.config) };
+    },
+
+    /** The editor of a global. The first read creates its document. */
+    async global(user: PublicUser, name: string, locale: Locale = ctx.adminLocale): Promise<DocumentPageData> {
+      const id = await documents.ensureGlobal(user, name);
+      return {
+        document: await documents.get(user, id),
+        versions: await documents.versions(user, id, locale),
+        schema: serializeSchema(ctx.config),
+      };
     },
 
     async media(user: PublicUser, params: URLSearchParams = new URLSearchParams()): Promise<MediaPageData> {

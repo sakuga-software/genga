@@ -37,8 +37,20 @@ export type CollectionConfig = {
   access?: AccessOverrides;
 };
 
+/**
+ * A single document without a slug or a URL, for the settings of the site: navigation, footer,
+ * contact details. It has a draft, versions and a publish, like a document of a collection.
+ */
+export type GlobalConfig = {
+  label: string;
+  fields: Fields;
+  access?: AccessOverrides;
+};
+
 export type GengaConfig = {
   collections: Record<string, CollectionConfig>;
+  /** The globals of the site, by name. A name follows the slug rules: `site-settings`. */
+  globals?: Record<string, GlobalConfig>;
   // oxlint-disable-next-line typescript/no-explicit-any -- each block has its own props type.
   blocks: BlockDefinition<any>[];
   media?: { maxUploadBytes?: number };
@@ -46,7 +58,67 @@ export type GengaConfig = {
 
 export const RESERVED_SLUGS = new Set(['admin', 'media', 'api']);
 
+const GLOBAL_PREFIX = 'global:';
+const GLOBAL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The internal collection of a global in `genga_documents`. Its only document has the slug `name`. */
+export function globalCollection(name: string): string {
+  return `${GLOBAL_PREFIX}${name}`;
+}
+
+/** The name of the global of an internal collection, or null for a collection of the config. */
+export function globalNameOf(collection: string): string | null {
+  return collection.startsWith(GLOBAL_PREFIX) ? collection.slice(GLOBAL_PREFIX.length) : null;
+}
+
+/** The collections of the config, without the internal collections of the globals. */
+export function contentCollections(config: GengaConfig): [string, CollectionConfig][] {
+  return Object.entries(config.collections).filter(([name]) => globalNameOf(name) === null);
+}
+
+function checkGlobals(config: GengaConfig) {
+  for (const name of Object.keys(config.collections)) {
+    if (globalNameOf(name) !== null) {
+      throw new Error(`Genga: the collection name "${name}" cannot start with "${GLOBAL_PREFIX}".`);
+    }
+  }
+  for (const [name, global] of Object.entries(config.globals ?? {})) {
+    if (!GLOBAL_NAME_PATTERN.test(name)) {
+      throw new Error(`Genga: the global name "${name}" must use lower-case letters, digits and hyphens.`);
+    }
+    if (RESERVED_SLUGS.has(name)) throw new Error(`Genga: the global name "${name}" is reserved.`);
+    if (Object.values(global.fields).some((field) => field.type === 'slug')) {
+      throw new Error(`Genga: the global "${name}" cannot have a slug field.`);
+    }
+  }
+}
+
+/**
+ * The config that the server uses: each global becomes the internal collection
+ * `global:<name>`, so the documents service gives it a draft, versions and a publish. The
+ * lists, the sitemap and the public collections skip these collections.
+ */
+export function withGlobals(config: GengaConfig): GengaConfig {
+  checkGlobals(config);
+  const globals = Object.entries(config.globals ?? {});
+  if (!globals.length) return config;
+  const collections = { ...config.collections };
+  for (const [name, global] of globals) {
+    collections[globalCollection(name)] = {
+      label: global.label,
+      labelSingular: global.label,
+      fields: global.fields,
+      titleField: '',
+      path: () => '',
+      previewUrl: false,
+      access: global.access,
+    };
+  }
+  return { ...config, collections };
+}
+
 export function defineConfig(config: GengaConfig): GengaConfig {
+  checkGlobals(config);
   for (const [name, collection] of Object.entries(config.collections)) {
     const slugFields = Object.values(collection.fields).filter((field) => field.type === 'slug');
     if (slugFields.length !== 1 || collection.fields.slug?.type !== 'slug') {
@@ -78,6 +150,9 @@ export function defineConfig(config: GengaConfig): GengaConfig {
   for (const [name, collection] of Object.entries(config.collections)) {
     checkRelations(collection.fields, `the collection "${name}"`);
   }
+  for (const [name, global] of Object.entries(config.globals ?? {})) {
+    checkRelations(global.fields, `the global "${name}"`);
+  }
   for (const block of config.blocks) checkRelations(block.fields as Fields, `the block "${block.type}"`);
   return config;
 }
@@ -88,9 +163,17 @@ export function blockSchemas(config: GengaConfig): BlockSchemas {
 
 /** The config without React components and functions. The admin receives it from a loader. */
 export type SerializedSchema = {
+  /** With the internal collections of the globals (`global: true`), so the editor can show them. */
   collections: Record<
     string,
-    { name: string; label: string; labelSingular: string; titleField: string; fields: Record<string, Field> }
+    {
+      name: string;
+      label: string;
+      labelSingular: string;
+      titleField: string;
+      fields: Record<string, Field>;
+      global?: true;
+    }
   >;
   blocks: Record<string, { type: string; label: string; description?: string; fields: Record<string, Field> }>;
 };
@@ -106,6 +189,7 @@ export function serializeSchema(config: GengaConfig): SerializedSchema {
           labelSingular: collection.labelSingular,
           titleField: collection.titleField,
           fields: collection.fields,
+          ...(globalNameOf(name) !== null && { global: true as const }),
         },
       ]),
     ),

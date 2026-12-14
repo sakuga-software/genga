@@ -131,7 +131,7 @@ Errors have one shape:
 
 ### `GET /api/v1/collections`
 
-The collections and the blocks, with their field schemas.
+The collections, the [globals](./configuration.md#globals) and the blocks, with their field schemas.
 
 ```sh
 curl https://cms.example.com/api/v1/collections
@@ -149,6 +149,7 @@ curl https://cms.example.com/api/v1/collections
       "fields": { "title": { "type": "text", "label": "Titre", "required": true }, "…": {} }
     }
   ],
+  "globals": [{ "name": "site-settings", "label": "Site settings", "fields": { "…": {} } }],
   "blocks": [{ "type": "quote", "label": "Citation", "fields": { "…": {} } }]
 }
 ```
@@ -207,6 +208,25 @@ if (response.redirected) return redirectTo(`/blog/${(await response.json()).docu
 ### `GET /api/v1/documents/{id}`
 
 One published document by id: `{ "document": { … } }`.
+
+### `GET /api/v1/globals`
+
+The globals and their field schemas: `{ "globals": [ … ] }`.
+
+### `GET /api/v1/globals/{name}`
+
+The published version of a global. A global that is unknown or not published gives a 404.
+
+```json
+{
+  "global": {
+    "name": "site-settings",
+    "versionId": "4c1e…",
+    "publishedAt": "2026-12-14T10:00:00.000Z",
+    "data": { "tagline": "A site", "logo": { "url": "https://cms.example.com/media/…", "…": "…" } }
+  }
+}
+```
 
 ### `GET /api/v1/media/{id}`
 

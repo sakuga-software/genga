@@ -43,6 +43,22 @@ describe('cachedSource', () => {
     expect(resolveRoute).toHaveBeenCalledTimes(2);
   });
 
+  it('reads a global one time, until a purge of the tag of the global', async () => {
+    const getGlobal = vi.fn(async () => ({ name: 'site', versionId: 'v1', publishedAt: null, data: {} }));
+    const source = { mode: 'remote', getGlobal, tagsFor } as unknown as GengaSource;
+    const cache = createTagCache();
+    const cached = cachedSource(source, cache);
+    await cached.getGlobal('site');
+    await cached.getGlobal('site');
+    expect(getGlobal).toHaveBeenCalledOnce();
+    cache.purge(['genga:c:site']);
+    await cached.getGlobal('site');
+    expect(getGlobal).toHaveBeenCalledOnce();
+    cache.purge(['genga:g:site']);
+    await cached.getGlobal('site');
+    expect(getGlobal).toHaveBeenCalledTimes(2);
+  });
+
   it('purges every read with the tag `genga`', async () => {
     const { source, resolveRoute, listDocuments } = fakeSource();
     const cache = createTagCache();

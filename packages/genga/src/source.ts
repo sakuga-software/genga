@@ -13,6 +13,14 @@ export type PublicDocument<T = Record<string, unknown>> = {
   data: T;
 };
 
+/** A published global in the public shape. */
+export type PublicGlobal<T = Record<string, unknown>> = {
+  name: string;
+  versionId: string;
+  publishedAt: string | null;
+  data: T;
+};
+
 export type DocumentPage<T = Record<string, unknown>> = {
   documents: PublicDocument<T>[];
   total: number;
@@ -60,6 +68,8 @@ export interface GengaSource {
   /** The draft of a document for a valid preview token, or null. */
   getDraft<T = Record<string, unknown>>(documentId: string, token: string): Promise<PublicDocument<T> | null>;
   sitemap(): Promise<SitemapEntry[]>;
+  /** The published version of a global, or null. Tag the read with `globalTagsFor(name)`. */
+  getGlobal<T = Record<string, unknown>>(name: string): Promise<PublicGlobal<T> | null>;
   /** The cache tags of a read. Publish events carry the same tags. */
   tagsFor(collection: string, slug?: string | null): string[];
 }

@@ -1,5 +1,5 @@
 import type { GengaConfig } from '../config';
-import { ALL_TAG, tagsFor } from '../events';
+import { ALL_TAG, globalTagsFor, tagsFor } from '../events';
 import {
   GengaSourceError,
   previewHeaders,
@@ -11,6 +11,7 @@ import {
   type ListQuery,
   type PreviewInput,
   type PublicDocument,
+  type PublicGlobal,
   type SitemapEntry,
   documentEtag,
 } from '../source';
@@ -176,6 +177,16 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
       const response = await request(path('sitemap'), { tags, preview: false });
       if (response.status !== 200) return fail(response);
       return ((await response.json()) as { entries: SitemapEntry[] }).entries;
+    },
+
+    async getGlobal<T>(name: string): Promise<PublicGlobal<T> | null> {
+      const response = await request(path('globals', name), { tags: globalTagsFor(name), preview: false });
+      if (response.status === 200) return ((await response.json()) as { global: PublicGlobal<T> }).global;
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return null;
+      }
+      return fail(response);
     },
 
     tagsFor,

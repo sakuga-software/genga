@@ -29,6 +29,7 @@ interface GengaSource {
   resolveRoute<T>(request: Request | PreviewInput, collection: string, slug: string): Promise<GengaRouteResult<T>>;
   getDraft<T>(documentId: string, token: string): Promise<PublicDocument<T> | null>;
   sitemap(): Promise<{ path: string; lastModified: string | null }[]>;
+  getGlobal<T>(name: string): Promise<PublicGlobal<T> | null>;
   tagsFor(collection: string, slug?: string): string[];
 }
 ```
@@ -39,6 +40,8 @@ interface GengaSource {
   `sort`. A bad query or an unknown collection throws a `GengaSourceError` with `status` and
   `code`, the same in both modes.
 - `sitemap` gives the path and the time of the last publish of every published document.
+- `getGlobal` gives the published version of a [global](./configuration.md#globals), or `null`
+  for an unknown or unpublished global. Tag the read with `globalTagsFor(name)`.
 - `tagsFor` gives the cache tags of a read. The [publish events](./events.md) carry the same
   tags.
 

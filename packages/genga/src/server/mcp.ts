@@ -3,7 +3,7 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
 import { can, isOwnOnly, type ApiScope } from '../access';
-import { serializeSchema } from '../config';
+import { contentCollections, globalNameOf, serializeSchema } from '../config';
 import type { Field } from '../fields/types';
 import type { PublicUser } from '../types';
 import { isUuid } from '../uuid';
@@ -182,6 +182,8 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
   }
 
   function editorUrl(collection: string, id: string) {
+    const global = globalNameOf(collection);
+    if (global !== null) return absolute(`${ctx.adminPath}/globals/${encodeURIComponent(global)}`);
     return absolute(`${ctx.adminPath}/collections/${encodeURIComponent(collection)}/${id}`);
   }
 
@@ -217,7 +219,8 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
     }
 
     function readableCollection(name: string) {
-      const collection = Object.hasOwn(ctx.config.collections, name) ? ctx.config.collections[name] : undefined;
+      const known = globalNameOf(name) === null && Object.hasOwn(ctx.config.collections, name);
+      const collection = known ? ctx.config.collections[name] : undefined;
       if (!collection || !can(user, 'read', collection.access)) {
         throw new McpError(ErrorCode.InvalidParams, `Unknown collection: ${name}. Call list_collections.`);
       }
@@ -225,7 +228,25 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
     }
 
     function readableCollections() {
-      return Object.entries(ctx.config.collections).filter(([, collection]) => can(user, 'read', collection.access));
+      return contentCollections(ctx.config).filter(([, collection]) => can(user, 'read', collection.access));
+    }
+
+    function readableGlobals() {
+      return Object.entries(ctx.config.collections).flatMap(([internal, collection]) => {
+        const name = globalNameOf(internal);
+        if (name === null || !can(user, 'read', collection.access, { createdBy: null })) return [];
+        return [
+          {
+            name,
+            label: collection.label,
+            fields: collection.fields,
+            rights: {
+              update: has('write') && can(user, 'update', collection.access, { createdBy: null }),
+              publish: has('publish') && can(user, 'publish', collection.access, { createdBy: null }),
+            },
+          },
+        ];
+      });
     }
 
     function collectionSchema(name: string) {
@@ -270,7 +291,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
           updatedAt: doc.updatedAt,
           publishedAt: doc.publishedAt,
           authorName: doc.authorName,
-          path: collection.path(doc.slug),
+          path: globalNameOf(doc.collection) === null ? collection.path(doc.slug) : null,
           canPublish: has('publish') && doc.canPublish,
           editorUrl: editorUrl(doc.collection, doc.id),
           draft: doc.draft,
@@ -285,7 +306,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
       {
         title: 'List collections',
         description:
-          'Lists the collections that you can read, with their fields, their block types, your rights, and the JSON format of each field type. Call it before you write content.',
+          'Lists the collections and the globals that you can read, with their fields, their block types, your rights, and the JSON format of each field type. A global is one document without a slug, for the settings of the site: read it with get_global. Call it before you write content.',
         inputSchema: {},
         annotations: { readOnlyHint: true },
       },
@@ -293,7 +314,7 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
         run('read', async () => {
           const collections = readableCollections().map(([name]) => collectionSchema(name));
           return {
-            data: { collections, valueFormats: VALUE_FORMATS },
+            data: { collections, globals: readableGlobals(), valueFormats: VALUE_FORMATS },
             text: collections.length
               ? `${collections.length} collection(s): ${collections.map((c) => `${c.name} (${c.label})`).join(', ')}.`
               : 'You cannot read any collection.',
@@ -383,6 +404,25 @@ export function createMcp({ ctx, documents, media, tokens, oauth }: Services, op
           return {
             data: view,
             text: `${view.document.title} (${view.document.collection}/${view.document.slug}): ${view.document.status}, draftRev ${view.document.draftRev}.`,
+          };
+        }),
+    );
+
+    server.registerTool(
+      'get_global',
+      {
+        title: 'Get a global',
+        description:
+          'Gives one global by name (see list_collections): its draft, its published data, its draftRev and its recent versions. Change it with update_draft and publish it with publish_document, with its id.',
+        inputSchema: { name: z.string().max(100) },
+        annotations: { readOnlyHint: true },
+      },
+      (args) =>
+        run('read', async () => {
+          const view = await documentView(await documents.ensureGlobal(user, args.name));
+          return {
+            data: view,
+            text: `${view.document.title} (global ${args.name}): ${view.document.status}, draftRev ${view.document.draftRev}.`,
           };
         }),
     );

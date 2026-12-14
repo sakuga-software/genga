@@ -93,6 +93,14 @@ export type PublishedDocument<T = Record<string, unknown>> = {
   data: T;
 };
 
+/** The published version of a global, with media objects. */
+export type PublishedGlobal<T = Record<string, unknown>> = {
+  name: string;
+  versionId: string;
+  publishedAt: string | null;
+  data: T;
+};
+
 export type MediaItem = MediaObject & {
   size: number;
   createdAt: string;
@@ -116,15 +124,19 @@ export type CollectionNav = {
   canCreate: boolean;
 };
 
+export type GlobalNav = { name: string; label: string };
+
 export type AppLayoutData = {
   /** Base path of the admin, for example `/admin`. */
   adminPath: string;
   /** The language of the config (`adminLocale`). */
   locale: Locale;
-  /** The link "Voir le site", or null to hide it. */
+  /** The link "View the site", or null to hide it. */
   siteLink: string | null;
   user: PublicUser;
   collections: CollectionNav[];
+  /** The globals that the user can read. */
+  globals: GlobalNav[];
   canManageUsers: boolean;
   canDeleteMedia: boolean;
 };

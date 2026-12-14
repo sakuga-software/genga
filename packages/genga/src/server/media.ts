@@ -1,3 +1,4 @@
+import { globalNameOf } from '../config';
 import { createHash } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
 import type { Sql, TransactionSql } from 'postgres';
@@ -374,7 +375,12 @@ export function createMedia(ctx: GengaContext) {
     `;
     return rows.map((row) => {
       const collection = ctx.config.collections[row.collection];
-      const title = collection ? row.draft?.[collection.titleField] : null;
+      const title =
+        globalNameOf(row.collection) !== null
+          ? collection?.label
+          : collection
+            ? row.draft?.[collection.titleField]
+            : null;
       return {
         id: row.id,
         collection: row.collection,

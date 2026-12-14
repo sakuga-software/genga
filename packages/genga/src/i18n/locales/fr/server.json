@@ -81,5 +81,7 @@
   "untitled": "Sans titre",
   "untitledSlug": "sans-titre",
   "blockTypeMissing": "(vide)",
-  "tokenExpiryInvalid": "Date d'expiration invalide."
+  "tokenExpiryInvalid": "Date d'expiration invalide.",
+  "unknownGlobal": "Global inconnu : {name}",
+  "globalNotDeletable": "Un global ne peut pas être supprimé. Dépubliez-le."
 }

@@ -178,7 +178,8 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     void refreshPreview().catch(() => undefined);
   }, [draft.previewPath, refreshPreview]);
 
-  const title = String(draft.data[collection.titleField] ?? '') || t('untitled');
+  const title = collection.global ? collection.label : String(draft.data[collection.titleField] ?? '') || t('untitled');
+  const backHref = collection.global ? adminPath() : `${adminPath()}/collections/${doc.collection}`;
   const draftSlug = String(draft.data.slug ?? '');
 
   function setField(name: string, value: unknown) {
@@ -319,9 +320,9 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
       <div className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col">
         <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-3 md:px-6">
           <Link
-            to={`${adminPath()}/collections/${doc.collection}`}
+            to={backHref}
             className="inline-flex size-8 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
-            aria-label={t('back', { collection: collection.label })}
+            aria-label={collection.global ? t('backToDashboard') : t('back', { collection: collection.label })}
           >
             <ArrowLeft aria-hidden className="size-4" />
           </Link>

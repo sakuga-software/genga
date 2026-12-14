@@ -178,6 +178,14 @@ export function adminRoutes(adminPath: string): RouteObject[] {
                 load<DocumentPageData>(request, `views/document/${encodeURIComponent(params.id ?? '')}`),
             },
             {
+              path: 'globals/:name',
+              lazy: async () => ({
+                Component: (await loadChunk(() => import('../editor/document-page'))).DocumentPage,
+              }),
+              loader: ({ request, params }) =>
+                load<DocumentPageData>(request, `views/global/${encodeURIComponent(params.name ?? '')}`),
+            },
+            {
               path: 'media',
               Component: MediaPage,
               loader: ({ request }) => load<MediaPageData>(request, 'views/media'),

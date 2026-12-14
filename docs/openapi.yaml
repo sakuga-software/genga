@@ -22,7 +22,7 @@ paths:
   /collections:
     get:
       operationId: listCollections
-      summary: The collections and the blocks, with their field schemas
+      summary: The collections, the globals and the blocks, with their field schemas
       responses:
         '200':
           description: The schemas.
@@ -32,11 +32,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [collections, blocks]
+                required: [collections, globals, blocks]
                 properties:
                   collections:
                     type: array
                     items: { $ref: '#/components/schemas/Collection' }
+                  globals:
+                    type: array
+                    items: { $ref: '#/components/schemas/GlobalSchema' }
                   blocks:
                     type: array
                     items: { $ref: '#/components/schemas/Block' }
@@ -151,6 +154,51 @@ paths:
       summary: One published document by id
       responses:
         '200': { $ref: '#/components/responses/Document' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /globals:
+    get:
+      operationId: listGlobals
+      summary: The globals, with their field schemas
+      responses:
+        '200':
+          description: The schemas of the globals.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [globals]
+                properties:
+                  globals:
+                    type: array
+                    items: { $ref: '#/components/schemas/GlobalSchema' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /globals/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+    get:
+      operationId: getGlobal
+      summary: The published version of a global
+      description: A 404 means that the global is unknown or is not published.
+      responses:
+        '200':
+          description: The global.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [global]
+                properties:
+                  global: { $ref: '#/components/schemas/Global' }
         '304': { $ref: '#/components/responses/NotModified' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -348,7 +396,7 @@ components:
         message: { type: string }
     Event:
       type: object
-      required: [id, type, at, collection, documentId, slug, path, previous, versionId, tags]
+      required: [id, type, at, collection, global, documentId, slug, path, previous, versionId, tags]
       properties:
         id: { type: string, format: uuid, description: The same id as the webhook-id header. }
         type:
@@ -359,11 +407,14 @@ components:
               document.unpublished,
               document.deleted,
               document.slug_changed,
+              global.published,
+              global.unpublished,
               media.updated,
               media.deleted,
             ]
         at: { type: string, format: date-time }
-        collection: { type: [string, 'null'] }
+        collection: { type: [string, 'null'], description: Null for media and global events. }
+        global: { type: [string, 'null'], description: The name of the global of a global event. }
         documentId: { type: [string, 'null'] }
         slug: { type: [string, 'null'] }
         path: { type: [string, 'null'] }
@@ -411,6 +462,25 @@ components:
             description: 'For a relation, tags or array field: the maximum number of items.',
           }
       additionalProperties: true
+    GlobalSchema:
+      type: object
+      required: [name, label, fields]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        fields:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/Field' }
+    Global:
+      type: object
+      required: [name, versionId, publishedAt, data]
+      properties:
+        name: { type: string }
+        versionId: { type: string, format: uuid }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        data:
+          type: object
+          description: The fields of the global, in the same public shape as the data of a document.
     Collection:
       type: object
       required: [name, label, labelSingular, titleField, path, fields]
