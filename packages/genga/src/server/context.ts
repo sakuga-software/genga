@@ -24,6 +24,11 @@ export type GengaContext = {
   adminLocale: Locale;
   /** Base path of the media files, for example `/media`. */
   mediaPath: string;
+  /**
+   * The paths that `genga.handle` serves before the site: admin, media, public API, MCP and
+   * `/.well-known`. A document whose path is under one of them is not reachable.
+   */
+  reservedPaths: string[];
   siteLink: string | null;
   allowedOrigins: string[];
   /** Origins of preview pages on another origin. They never get write access. */

@@ -44,6 +44,10 @@ export type GengaConfig = {
   media?: { maxUploadBytes?: number };
 };
 
+/**
+ * @deprecated The server no longer reads this list: it refuses a slug whose path is under the admin,
+ * media, public API, MCP or `/.well-known` path. Leaves at 1.0.
+ */
 export const RESERVED_SLUGS = new Set(['admin', 'media', 'api']);
 
 export function defineConfig(config: GengaConfig): GengaConfig {

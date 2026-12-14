@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import type { GengaError } from '../src/server';
-import { createUser, paragraph, request, useGenga } from './helpers';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { defineConfig, slug, text } from '../src';
+import { createGenga, type Genga, type GengaError } from '../src/server';
+import { TEST_URL } from './global-setup';
+import { createUser, paragraph, request, SITE, testConfig, useGenga } from './helpers';
 
 function deferred() {
   let resolve!: () => void;
@@ -119,15 +124,16 @@ describe('documents', () => {
     expect(result).toMatchObject({ kind: 'redirect', location: '/journal/troisieme' });
   });
 
-  it('rejects reserved and taken slugs', async () => {
+  it('rejects taken slugs, and accepts admin under /journal', async () => {
     const editor = await createUser(ctx.genga, 'editor');
     const a = await ctx.genga.documents.create(editor, 'journal', { title: 'Alpha' });
     const b = await ctx.genga.documents.create(editor, 'journal', { title: 'Beta' });
-    const reserved = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: 'admin' }, 1);
-    expect(reserved.slugError).toMatch(/reserved/);
-    const taken = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: a.slug }, reserved.draftRev);
+    const free = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: 'admin' }, 1);
+    expect(free.slugError).toBeNull();
+    expect(free.slug).toBe('admin');
+    const taken = await ctx.genga.documents.saveDraft(editor, b.id, { title: 'Beta', slug: a.slug }, free.draftRev);
     expect(taken.slugError).toMatch(/already in use/);
-    expect(taken.slug).toBe(b.slug);
+    expect(taken.slug).toBe('admin');
   });
 
   it('unpublishes on delete and frees the slug', async () => {
@@ -300,5 +306,60 @@ describe('documents', () => {
     await expect(ctx.genga.documents.restore(editor, id, 'x', 1)).rejects.toMatchObject({ status: 404 });
     await expect(ctx.genga.documents.get(editor, '-'.repeat(36))).rejects.toMatchObject({ status: 404 });
     await expect(ctx.genga.documents.publish(editor, 'x', 1)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('slugs under the paths of Genga', () => {
+  const pagesConfig = defineConfig({
+    ...testConfig,
+    collections: {
+      ...testConfig.collections,
+      pages: {
+        label: 'Pages',
+        labelSingular: 'Page',
+        titleField: 'title',
+        path: (value) => `/${value}`,
+        fields: { title: text({ required: true }), slug: slug({ from: 'title', required: true }) },
+      },
+    },
+  });
+  let genga: Genga;
+  let mediaDir: string;
+
+  beforeAll(async () => {
+    mediaDir = await mkdtemp(path.join(tmpdir(), 'genga-reserved-'));
+    genga = createGenga(pagesConfig, {
+      databaseUrl: TEST_URL,
+      siteUrl: SITE,
+      mediaDir,
+      secureCookies: false,
+      scheduler: false,
+      adminPath: '/cms',
+      mcp: {},
+      logger: { info: () => {}, warn: () => {}, error: console.error },
+    });
+    await genga.ready();
+  });
+
+  afterAll(async () => {
+    await genga.close();
+    await rm(mediaDir, { recursive: true, force: true });
+  });
+
+  it('refuses a root slug that the admin, the media or the MCP path serves', async () => {
+    const editor = await createUser(genga, 'editor', `${crypto.randomUUID()}@genga.test`);
+    const page = await genga.documents.create(editor, 'pages', { title: 'About' });
+    let draftRev = 1;
+    for (const reserved of ['cms', 'media', 'mcp']) {
+      const saved = await genga.documents.saveDraft(editor, page.id, { title: 'About', slug: reserved }, draftRev);
+      expect(saved.slugError, reserved).toMatch(/reserved/);
+      draftRev = saved.draftRev;
+    }
+    const admin = await genga.documents.saveDraft(editor, page.id, { title: 'About', slug: 'admin' }, draftRev);
+    expect(admin.slugError).toBeNull();
+    expect(admin.slug).toBe('admin');
+
+    const generated = await genga.documents.create(editor, 'pages', { title: 'Cms' });
+    expect(generated.slug).toBe('cms-1');
   });
 });
