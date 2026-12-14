@@ -356,6 +356,23 @@ describe('the two sources', () => {
     });
     await expect(hanging.getDocument('journal', 'live')).rejects.toMatchObject({ status: 504, code: 'network_error' });
 
+    const deaf = createRemoteSource({ url: SITE, timeout: 50, fetch: () => new Promise<Response>(() => {}) });
+    await expect(deaf.getDocument('journal', 'live')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+
+    const stalled = () => new ReadableStream({ start() {} });
+    const slowBody = createRemoteSource({
+      url: SITE,
+      timeout: 50,
+      fetch: async () => new Response(stalled(), { status: 200 }),
+    });
+    await expect(slowBody.listDocuments('journal')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+    const slowError = createRemoteSource({
+      url: SITE,
+      timeout: 50,
+      fetch: async () => new Response(stalled(), { status: 500 }),
+    });
+    await expect(slowError.listDocuments('journal')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+
     const offline = createRemoteSource({
       url: SITE,
       fetch: async () => {

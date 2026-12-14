@@ -76,12 +76,12 @@ token; it asks the server to check each one.
 
 ## Remote options
 
-| Option    | Purpose                                                                                                                                                                                                  |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`     | The origin of the Genga server, for example `https://cms.example.com`. A URL with a path, a query or credentials, or that is not `http` or `https`, throws: a server behind `/cms` needs its own origin. |
-| `schema`  | Your config. Its collections give the cache tags of `sitemap()`, so a publish invalidates it. It also gives the path of a renamed slug when the server does not send it (Genga 0.2).                     |
-| `fetch`   | `(url, init, { tags, preview }) => Promise<Response>`. Add framework cache hints here, for example Next tags. Keep `init.signal`: it carries the timeout.                                                |
-| `timeout` | Milliseconds before a read fails, body included. Default: `10000`.                                                                                                                                       |
+| Option    | Purpose                                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url`     | The origin of the Genga server, for example `https://cms.example.com`. A URL with a path, a query or credentials, or that is not `http` or `https`, throws: a server behind `/cms` needs its own origin.                       |
+| `schema`  | Your config. Its collections give the cache tags of `sitemap()`, so a publish invalidates it. It also gives the path of a renamed slug when the server does not send it (Genga 0.2).                                           |
+| `fetch`   | `(url, init, { tags, preview }) => Promise<Response>`. Add framework cache hints here, for example Next tags. Pass `init.signal` on to `fetch`: the source also stops a read that ignores it, but the request then stays open. |
+| `timeout` | Milliseconds before a read fails, body included. Default: `10000`.                                                                                                                                                             |
 
 ```ts
 createRemoteSource({

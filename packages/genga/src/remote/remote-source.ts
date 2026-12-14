@@ -65,6 +65,20 @@ function originOf(url: string): string {
 }
 
 /**
+ * Rejects with the reason of `signal` when it aborts first. A custom `fetch` can ignore
+ * `init.signal`, and the timeout must apply to it too.
+ */
+function beforeAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/**
  * The content source of remote mode. It reads the public API of a Genga server with `fetch`
  * only, so it runs on Node and on edge runtimes. It never holds the preview secret: the
  * server checks each preview token.
@@ -92,10 +106,15 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
     return new GengaSourceError(502, 'network_error', 'The Genga server cannot be reached.');
   }
 
+  /** The timeout signal of each read, for the read of its body. */
+  const signals = new WeakMap<Response, AbortSignal>();
+
   async function request(url: string, hints: RemoteFetchHints): Promise<Response> {
-    const init = { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeout) };
+    const signal = AbortSignal.timeout(timeout);
     try {
-      return await send(url, init, hints);
+      const response = await beforeAbort(send(url, { headers: { Accept: 'application/json' }, signal }, hints), signal);
+      signals.set(response, signal);
+      return response;
     } catch (error) {
       throw sourceError(error, 'The Genga server gave no response.');
     }
@@ -103,14 +122,18 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
 
   async function json<T>(response: Response): Promise<T> {
     try {
-      return (await response.json()) as T;
+      return (await beforeAbort(response.json(), signals.get(response))) as T;
     } catch (error) {
       throw sourceError(error, 'The Genga server did not answer with JSON.');
     }
   }
 
   async function fail(response: Response): Promise<never> {
-    const body = (await response.json().catch(() => ({}))) as ErrorBody;
+    const signal = signals.get(response);
+    const body = (await beforeAbort(response.json(), signal).catch((error: unknown) => {
+      if (signal?.aborted) throw sourceError(error, '');
+      return {};
+    })) as ErrorBody;
     throw new GengaSourceError(
       response.status,
       body.error ?? 'http_error',
