@@ -129,6 +129,12 @@ See [blocks](./blocks.md) and [preview bridge](./preview-bridge.md).
   headers, `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, and
   `Content-Disposition: attachment` for PDF. A key resolves only through its database row.
 - A media item cannot be deleted while a draft or a published version references it.
+- An upload writes its files with no transaction open, then inserts the row in a short
+  transaction under an advisory lock on the hash. Two uploads of the same bytes write the same
+  keys: the second gets the first row (`deduplicated`). The delete of a media item and the cleanup
+  of a failed upload remove the files under the same lock and count it in the
+  `genga_media_file_deletes` sequence. An upload that sees a new count when it takes the lock
+  writes its files again before the insert.
 
 ## Cache
 

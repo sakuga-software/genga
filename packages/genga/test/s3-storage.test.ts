@@ -241,6 +241,31 @@ describe('s3StorageAdapter against MinIO', () => {
       expect((await genga.media.serve(key)).status).toBe(404);
     });
 
+    it('writes to the bucket with no transaction open', async () => {
+      // Set after the start: the start writes no file.
+      let watched: Genga | null = null;
+      const openDuringPut: number[] = [];
+      const genga = await startWith({
+        fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          if (request.method === 'PUT' && watched) {
+            const [row] = await watched.sql<{ open: number }[]>`
+              SELECT count(*)::int AS open FROM pg_stat_activity
+              WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+            `;
+            openDuringPut.push(row.open);
+          }
+          return fetch(request);
+        }) as typeof globalThis.fetch,
+      });
+      watched = genga;
+      const user = await createUser(genga, 'editor');
+      const { media } = await genga.media.upload(user, await pngFile('outside.png', { r: 61, g: 62, b: 63 }));
+      expect((await genga.media.serve(media.url.replace('/media/', ''))).status).toBe(200);
+      expect(openDuringPut.length).toBeGreaterThan(0);
+      expect(openDuringPut.every((open) => open === 0)).toBe(true);
+    });
+
     it('public: media URLs point to the public URL, which serves the same bytes', async () => {
       const genga = await startWith({
         prefix: 'genga/public',

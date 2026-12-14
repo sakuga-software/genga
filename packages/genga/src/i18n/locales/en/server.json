@@ -33,6 +33,8 @@
   "invalidLimit": "The limit must be an integer from 1 to {max}.",
   "invalidMediaKind": "The kind must be image, or left out.",
   "fixFieldsBeforePublish": "Fix the fields with an error before you publish.",
+  "mediaNotImage": "This field accepts images only.",
+  "mediaBusy": "The media library is busy. Try the upload again.",
   "mediaDeletedBeforePublish": "A media file of this document was deleted. Replace it before you publish.",
   "relationMissingBeforePublish": "A linked document was deleted or is not in its collection. Replace it before you publish.",
   "publishDateInPast": "Choose a publish date in the future.",

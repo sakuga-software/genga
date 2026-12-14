@@ -103,6 +103,13 @@ All fields take `label`, `description` and `required`.
 
 `FieldValues<typeof fields>` gives the TypeScript type of the values.
 
+### Media
+
+`media()` takes any media file: an image or a PDF. `media({ accept: 'image' })` takes images only.
+The picker of the editor then shows the images only, and its upload refuses other files. The server
+checks it too: a save whose image field holds a PDF answers 400, and a publish answers 422, with the
+path of the field in `details`.
+
 ### Relations
 
 `relation({ to: 'authors' })` links a document to a document of `authors`.

@@ -360,6 +360,7 @@ export function FieldInput(props: FieldInputProps) {
       return (
         <MediaInput
           label={labelOf(props.name, field)}
+          accept={field.accept}
           required={field.required}
           value={typeof props.value === 'string' ? props.value : null}
           onChange={props.onChange as (value: string | null) => void}

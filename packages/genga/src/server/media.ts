@@ -28,6 +28,8 @@ const IMAGE_WIDTHS = [480, 960, 1600];
 const LIMIT_INPUT_PIXELS = 50_000_000;
 const MEDIA_PAGE_SIZE = 100;
 const MEDIA_PAGE_MAX = 200;
+/** Tries to write the files of one upload, when deletes of other media files keep coming in between. */
+const MAX_WRITE_ATTEMPTS = 3;
 export const MEDIA_KEY_PATTERN = /^([a-f0-9]{64})(-w\d+)?\.([a-z0-9]+)$/;
 
 type MediaRow = {
@@ -124,10 +126,35 @@ async function processImage(input: Buffer, mime: string) {
   return { original, width, height, sizes };
 }
 
-/** Upload and delete of the same bytes wait for each other, so a delete never removes the files of a new row. */
+/**
+ * The insert of a media row and the delete of its files wait for each other. An upload writes its
+ * files before it takes this lock, so it also compares `fileDeletes` (see `upload`).
+ */
 function lockHash(tx: TransactionSql, hash: string) {
   return tx`SELECT pg_advisory_xact_lock(hashtextextended(${`genga_media:${hash}`}, 0))`;
 }
+
+/** The count of the media file deletes. `nextval` changes it at once, also in a transaction that rolls back. */
+async function fileDeletes(db: Sql | TransactionSql): Promise<string> {
+  const [row] = await db<{ count: string }[]>`
+    SELECT (CASE WHEN is_called THEN last_value ELSE 0 END)::text AS count FROM genga_media_file_deletes
+  `;
+  return row.count;
+}
+
+/** Call it after the files are deleted, with the hash lock held. */
+function countFileDeletes(tx: TransactionSql) {
+  return tx`SELECT nextval('genga_media_file_deletes')`;
+}
+
+type StoredFile = { key: string; body: Buffer; contentType: string; contentDisposition?: string };
+
+/** The files of an upload and the columns of its row. The keys come from the hash of the bytes. */
+type PreparedUpload = {
+  files: StoredFile[];
+  row: { key: string; mime: string; size: number; width: number | null; height: number | null };
+  sizes: { width: number; key: string }[];
+};
 
 export function createMedia(ctx: GengaContext) {
   const { sql } = ctx;
@@ -208,70 +235,106 @@ export function createMedia(ctx: GengaContext) {
     });
     if (existing) return { media: toMediaItem(existing), deduplicated: true };
 
-    const key = `${hash}.${extension}`;
-    let body: Buffer = input;
-    let width: number | null = null;
-    let height: number | null = null;
-    let resized: { width: number; body: Buffer }[] = [];
-    if (detected.mime.startsWith('image/')) {
-      let processed;
-      try {
-        processed = await processImage(input, detected.mime);
-      } catch (error) {
-        ctx.log.warn('[genga] Image processing failed:', error);
-        throw new GengaError(415, 'unsupported_type', localText('imageUnreadable'));
-      }
-      body = processed.original;
-      width = processed.width;
-      height = processed.height;
-      resized = processed.sizes;
+    const filename = cleanFilename(file.name || 'file');
+    const prepared = await prepareUpload(input, detected.mime, { hash, extension, filename });
+    for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+      const result = await writeAndInsert(user, prepared, { hash, filename, alt });
+      if (result) return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
     }
-    const result = await sql.begin(async (tx) => {
-      await lockHash(tx, hash);
-      const [winner] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE hash = ${hash}`;
-      if (winner) return { row: winner, deduplicated: true };
-      const written: string[] = [];
-      try {
-        const sizes: { width: number; key: string }[] = [];
-        for (const size of resized) {
-          const sizeKey = `${hash}-w${size.width}.webp`;
-          written.push(sizeKey);
-          await ctx.storage.put(sizeKey, size.body, 'image/webp');
-          sizes.push({ width: size.width, key: sizeKey });
-        }
-        const filename = cleanFilename(file.name || 'file');
-        written.push(key);
-        await ctx.storage.put(
-          key,
-          body,
-          detected.mime,
-          detected.mime === 'application/pdf' ? { contentDisposition: attachment(filename) } : undefined,
-        );
+    await removeOrphans(hash, prepared.files);
+    throw new GengaError(503, 'media_busy', localText('mediaBusy'));
+  }
+
+  async function prepareUpload(
+    input: Buffer,
+    mime: string,
+    names: { hash: string; extension: string; filename: string },
+  ): Promise<PreparedUpload> {
+    const key = `${names.hash}.${names.extension}`;
+    if (!mime.startsWith('image/')) {
+      const contentDisposition = mime === 'application/pdf' ? attachment(names.filename) : undefined;
+      return {
+        files: [{ key, body: input, contentType: mime, contentDisposition }],
+        row: { key, mime, size: input.length, width: null, height: null },
+        sizes: [],
+      };
+    }
+    let processed;
+    try {
+      processed = await processImage(input, mime);
+    } catch (error) {
+      ctx.log.warn('[genga] Image processing failed:', error);
+      throw new GengaError(415, 'unsupported_type', localText('imageUnreadable'));
+    }
+    const resized = processed.sizes.map((size) => ({ ...size, key: `${names.hash}-w${size.width}.webp` }));
+    return {
+      files: [
+        ...resized.map((size) => ({ key: size.key, body: size.body, contentType: 'image/webp' })),
+        { key, body: processed.original, contentType: mime },
+      ],
+      row: { key, mime, size: processed.original.length, width: processed.width, height: processed.height },
+      sizes: resized.map((size) => ({ width: size.width, key: size.key })),
+    };
+  }
+
+  /**
+   * Writes the files with no transaction open, then inserts the row in a short one. Two uploads of
+   * the same bytes write the same keys, so the second one keeps the files and gives the first row.
+   * Gives `null` when a file delete ran during the writes: it can have removed these files.
+   */
+  async function writeAndInsert(
+    user: NonNullable<PublicUser>,
+    prepared: PreparedUpload,
+    input: { hash: string; filename: string; alt: string },
+  ): Promise<{ row: MediaRow; deduplicated: boolean } | null> {
+    const { hash } = input;
+    const deletesBefore = await fileDeletes(sql);
+    try {
+      for (const stored of prepared.files) {
+        const options = stored.contentDisposition ? { contentDisposition: stored.contentDisposition } : undefined;
+        await ctx.storage.put(stored.key, stored.body, stored.contentType, options);
+      }
+      return await sql.begin(async (tx) => {
+        await lockHash(tx, hash);
+        const [winner] = await tx<MediaRow[]>`SELECT * FROM genga_media WHERE hash = ${hash}`;
+        if (winner) return { row: winner, deduplicated: true };
+        if ((await fileDeletes(tx)) !== deletesBefore) return null;
+        const { row: columns } = prepared;
         const [row] = await tx<MediaRow[]>`
           INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
-          VALUES (${hash}, ${key}, ${filename}, ${detected.mime}, ${body.length},
-            ${width}, ${height}, ${String(alt).slice(0, 500)}, ${tx.json(sizes as never)}, ${user.id})
+          VALUES (${hash}, ${columns.key}, ${input.filename}, ${columns.mime}, ${columns.size},
+            ${columns.width}, ${columns.height}, ${String(input.alt).slice(0, 500)},
+            ${tx.json(prepared.sizes as never)}, ${user.id})
           RETURNING *
         `;
         await audit(tx, user.id, 'media.upload', { detail: { mediaId: row.id } });
         return { row, deduplicated: false };
-      } catch (error) {
-        // Before the rollback: the hash lock still keeps the other uploads of this file out.
-        await removeOrphans(written);
-        throw error;
-      }
-    });
-    return { media: toMediaItem(result.row), deduplicated: result.deduplicated };
+      });
+    } catch (error) {
+      await removeOrphans(hash, prepared.files);
+      throw error;
+    }
   }
 
   /**
-   * The files of an upload that failed. Call it while the hash lock is held: then no other upload
-   * of the same file can write these keys, and no row uses them.
+   * The files of an upload that has no row. They stay when a row of the same bytes exists: that
+   * media uses the same keys. The hash lock keeps out the inserts while the files go, and the count
+   * of deletes tells the uploads that wrote these keys before to write them again.
    */
-  async function removeOrphans(keys: string[]) {
-    for (const key of keys) {
-      await ctx.storage.delete(key).catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
-    }
+  async function removeOrphans(hash: string, files: StoredFile[]) {
+    await sql
+      .begin(async (tx) => {
+        await lockHash(tx, hash);
+        const [live] = await tx`SELECT 1 FROM genga_media WHERE hash = ${hash}`;
+        if (live) return;
+        for (const stored of files) {
+          await ctx.storage
+            .delete(stored.key)
+            .catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
+        }
+        await countFileDeletes(tx);
+      })
+      .catch((error) => ctx.log.warn('[genga] Media orphan cleanup failed:', error));
   }
 
   async function updateAlt(user: PublicUser, id: string, alt: unknown): Promise<MediaItem> {
@@ -348,6 +411,7 @@ export function createMedia(ctx: GengaContext) {
       for (const key of [row.key, ...(row.sizes ?? []).map((size) => size.key)]) {
         await ctx.storage.delete(key).catch((error) => ctx.log.warn('[genga] Media file delete failed:', error));
       }
+      await countFileDeletes(tx);
     });
     await ctx.events.dispatch([deleted]);
   }

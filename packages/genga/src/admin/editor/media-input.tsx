@@ -12,6 +12,8 @@ const text = messages(en, fr);
 
 type MediaInputProps = {
   label: string;
+  /** `image` keeps the PDFs out of the picker and of its upload. The server checks it again. */
+  accept?: 'image' | 'any';
   required?: boolean;
   description?: string;
   value: string | null;
@@ -19,7 +21,7 @@ type MediaInputProps = {
   path: (string | number)[];
 };
 
-export function MediaInput({ label, required, description, value, onChange, path }: MediaInputProps) {
+export function MediaInput({ label, accept, required, description, value, onChange, path }: MediaInputProps) {
   const { media, rememberMedia, errors, readOnly } = useEditor();
   const t = text();
   const [open, setOpen] = useState(false);
@@ -79,7 +81,7 @@ export function MediaInput({ label, required, description, value, onChange, path
       <MediaPicker
         isOpen={open}
         onOpenChange={setOpen}
-        imagesOnly
+        imagesOnly={accept === 'image'}
         onSelect={(item) => {
           rememberMedia(item);
           onChange(item.id);

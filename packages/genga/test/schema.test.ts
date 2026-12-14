@@ -13,6 +13,7 @@ describe('tolerant read', () => {
       slug: '',
       excerpt: '',
       cover: null,
+      attachment: null,
       publishedDate: '',
       tags: [],
       body: [],

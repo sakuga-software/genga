@@ -258,4 +258,12 @@ WHERE d.collection = r.collection AND d.slug = r.to_slug AND d.deleted_at IS NUL
 CREATE INDEX genga_redirects_document_idx ON genga_redirects (document_id);
 `,
   },
+  {
+    // Counts the deletes of media files. An upload writes its files before it takes the hash lock;
+    // when the count changed in between, a delete of the same bytes can have removed them.
+    id: '0008_media_file_deletes',
+    sql: `
+CREATE SEQUENCE genga_media_file_deletes;
+`,
+  },
 ];

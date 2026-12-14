@@ -11,7 +11,7 @@ import { TEST_URL } from './global-setup';
 export const imageBlock = defineBlock({
   type: 'image',
   label: 'Image',
-  fields: { image: media({ required: true }), caption: text() },
+  fields: { image: media({ required: true, accept: 'image' }), caption: text() },
   component: () => null,
 });
 
@@ -34,7 +34,8 @@ export const testConfig = defineConfig({
         title: text({ required: true }),
         slug: slug({ from: 'title', required: true }),
         excerpt: textarea(),
-        cover: media(),
+        cover: media({ accept: 'image' }),
+        attachment: media(),
         publishedDate: date(),
         tags: tags(),
         body: blocks(),
@@ -97,6 +98,12 @@ export async function pngFile(name = 'image.png', color = { r: 255, g: 107, b: 8
     .png()
     .toBuffer();
   return new File([new Uint8Array(body)], name, { type: 'image/png' });
+}
+
+/** A small PDF: the server detects its type from the bytes. */
+export function pdfFile(name = 'document.pdf', note = 'genga') {
+  const body = `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% ${note}\ntrailer<</Root 1 0 R>>\n%%EOF\n`;
+  return new File([body], name, { type: 'application/pdf' });
 }
 
 export function paragraph(text: string, href?: string) {

@@ -1,36 +1,43 @@
 import type { BlockSchemas } from './fields/schema';
 import type { Field, Fields, MediaField, MediaObject, RelationField } from './fields/types';
 
-/** Called for each media field and each relation field. The other leaf fields keep their value. */
-type Visitor = (field: MediaField | RelationField, value: unknown) => unknown;
+type FieldPath = (string | number)[];
 
-function mapValue(field: Field, value: unknown, blocks: BlockSchemas, visit: Visitor): unknown {
+/**
+ * Called for each media field and each relation field, with the path of the value in the data.
+ * The other leaf fields keep their value.
+ */
+type Visitor = (field: MediaField | RelationField, value: unknown, path: FieldPath) => unknown;
+
+function mapValue(field: Field, value: unknown, blocks: BlockSchemas, visit: Visitor, path: FieldPath): unknown {
   switch (field.type) {
     case 'media':
     case 'relation':
-      return visit(field, value);
+      return visit(field, value, path);
     case 'group':
-      return mapFields(field.fields, value, blocks, visit);
+      return mapFields(field.fields, value, blocks, visit, path);
     case 'array':
-      return Array.isArray(value) ? value.map((item) => mapFields(field.fields, item, blocks, visit)) : value;
+      return Array.isArray(value)
+        ? value.map((item, index) => mapFields(field.fields, item, blocks, visit, [...path, index]))
+        : value;
     case 'blocks':
       if (!Array.isArray(value)) return value;
-      return value.map((item) => {
+      return value.map((item, index) => {
         const type = (item as { _type?: unknown })?._type;
         const definition = typeof type === 'string' ? blocks[type] : undefined;
-        return definition ? mapFields(definition.fields, item, blocks, visit) : item;
+        return definition ? mapFields(definition.fields, item, blocks, visit, [...path, index]) : item;
       });
     default:
       return value;
   }
 }
 
-function mapFields(fields: Fields, data: unknown, blocks: BlockSchemas, visit: Visitor): unknown {
+function mapFields(fields: Fields, data: unknown, blocks: BlockSchemas, visit: Visitor, path: FieldPath = []): unknown {
   if (!data || typeof data !== 'object') return data;
   const source = data as Record<string, unknown>;
   const result: Record<string, unknown> = { ...source };
   for (const [name, field] of Object.entries(fields)) {
-    result[name] = mapValue(field, source[name], blocks, visit);
+    result[name] = mapValue(field, source[name], blocks, visit, [...path, name]);
   }
   return result;
 }
@@ -42,6 +49,22 @@ export function collectMediaIds(fields: Fields, data: unknown, blocks: BlockSche
     return value;
   });
   return [...ids];
+}
+
+/** The media ids of the fields with `accept: 'image'`, each with the path of its value. */
+export function collectImageMediaRefs(
+  fields: Fields,
+  data: unknown,
+  blocks: BlockSchemas,
+): { id: string; path: FieldPath }[] {
+  const refs: { id: string; path: FieldPath }[] = [];
+  mapFields(fields, data, blocks, (field, value, path) => {
+    if (field.type === 'media' && field.accept === 'image' && typeof value === 'string' && value) {
+      refs.push({ id: value, path });
+    }
+    return value;
+  });
+  return refs;
 }
 
 function relationIds(field: RelationField, value: unknown): string[] {
