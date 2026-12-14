@@ -2,7 +2,8 @@ import { text } from '../i18n/messages';
 import { isUuid } from '../uuid';
 import { badRequest } from './errors';
 
-export type KeysetValue = string | number | null;
+/** A sort value. A list with more than one sort key gives an array of them. */
+export type KeysetValue = string | number | boolean | null | KeysetValue[];
 
 /**
  * The position of the last row of a page: its sort value, then its id. The next page starts

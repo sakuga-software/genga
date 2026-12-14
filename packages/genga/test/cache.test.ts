@@ -27,6 +27,21 @@ describe('published cache', () => {
     await expect(cache.get('journal', 'doc:a', async () => 'new')).resolves.toBe('new');
   });
 
+  it('keeps list pages in their own bounded map, so client queries cannot push out documents', async () => {
+    const cache = new PublishedCache();
+    await cache.get('journal', 'doc:a', async () => 'document');
+    for (let index = 0; index < 600; index += 1) {
+      await cache.get('journal', `page:${index}`, async () => ({ index }), { page: true });
+    }
+    await expect(cache.get('journal', 'doc:a', async () => 'reloaded')).resolves.toBe('document');
+    await expect(cache.get('journal', 'page:599', async () => 'reloaded', { page: true })).resolves.toEqual({
+      index: 599,
+    });
+    await expect(cache.get('journal', 'page:0', async () => 'reloaded', { page: true })).resolves.toBe('reloaded');
+    cache.invalidate('journal');
+    await expect(cache.get('journal', 'page:599', async () => 'fresh', { page: true })).resolves.toBe('fresh');
+  });
+
   it('does not answer with an entry from before the invalidation when the database fails', async () => {
     const cache = new PublishedCache();
     await cache.get('journal', 'doc:a', async () => 'old');

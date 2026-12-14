@@ -40,6 +40,7 @@ no CORS. The preview endpoint uses `GENGA_PREVIEW_ORIGINS` instead.
 
 Each client address has a token bucket of `GENGA_RATE_LIMIT` requests (default 300) that
 refills in one minute. Over the limit, the API answers `429` with `Retry-After` in seconds.
+A CORS preflight (`OPTIONS`) takes no token.
 The client address comes from `X-Forwarded-For` and `GENGA_TRUSTED_PROXIES`: see
 [headless server](./headless-server.md#behind-a-reverse-proxy). A site that builds many pages
 at once from one address can need a higher limit.
@@ -159,7 +160,7 @@ One collection: `{ "collection": { … } }`, with the same shape as above.
 ### `GET /api/v1/collections/{collection}/documents`
 
 The published documents of a collection, newest first (by the `sortField` of the collection,
-else by the publication date).
+else by the publication date). Documents with the same sort value come by title, then by id.
 
 | Parameter | Default | Meaning                                                                                               |
 | --------- | ------- | ----------------------------------------------------------------------------------------------------- |
@@ -176,11 +177,18 @@ curl 'https://cms.example.com/api/v1/collections/posts/documents?limit=2&tag=new
 {
   "documents": [{ "id": "…", "slug": "hello", "data": { "…": "…" } }],
   "total": 7,
-  "nextCursor": "eyJvIjoyfQ"
+  "nextCursor": "W1siMjAyNS0wMS0wMSIsIkhlbGxvIl0sIjRkOWIyZjZlLThhMWMtNGUzYS05ZjBkLTJiN2M1ZTFhM2Y2MCJd"
 }
 ```
 
-`nextCursor` is `null` on the last page. Treat the cursor as opaque.
+`nextCursor` is `null` on the last page. Treat the cursor as opaque, and send it with the same
+`sort` and `tag`. A cursor holds the position of the last document of its page, not an offset:
+a document that is published, changed or removed between two pages makes no other document
+show twice or not at all. A cursor of another `sort`, or an offset cursor of Genga 0.4, answers
+`400`: read the list again from the first page.
+
+With `sort`, documents without a value come last in ascending order and first with `-`. Text
+sorts in the collation of the database.
 
 ### `GET /api/v1/collections/{collection}/documents/{slug}`
 

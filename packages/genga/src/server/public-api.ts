@@ -7,7 +7,9 @@ import { clientAddress } from './auth';
 import type { GengaContext } from './context';
 import type { GengaMedia } from './media';
 import { verifyPreviewToken } from './preview';
-import type { GengaPublished } from './published';
+import { GengaError } from './errors';
+import { decodeKeyset } from './keyset';
+import { isListCursorValue, listOrder, type GengaPublished, type ListOrder } from './published';
 import { TokenBuckets } from './token-bucket';
 import { GengaSourceError, type DocumentPage, type ListQuery, type PublicDocument } from '../source';
 
@@ -28,7 +30,6 @@ export type PublicApiOptions = {
 const MAX_LIMIT = 100;
 const MAX_EVENTS = 500;
 const DEFAULT_LIMIT = 20;
-const SORTABLE = new Set(['text', 'textarea', 'slug', 'date', 'number', 'select', 'boolean']);
 
 export class PublicApiError extends GengaSourceError {}
 
@@ -48,28 +49,14 @@ function matchesEtag(request: Request, etag: string): boolean {
   });
 }
 
-function encodeCursor(offset: number): string {
-  return Buffer.from(JSON.stringify({ o: offset })).toString('base64url');
-}
-
-function decodeCursor(cursor: string | null): number {
-  if (!cursor) return 0;
+/** The position of a cursor in `order`. A cursor of another order, or of the offset cursors before 0.5, gives a 400. */
+function decodeCursor(cursor: string | null | undefined, order: ListOrder) {
   try {
-    const { o } = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { o?: unknown };
-    if (typeof o === 'number' && Number.isInteger(o) && o >= 0) return o;
-  } catch {
-    // Falls through to the error below.
+    return decodeKeyset(cursor, isListCursorValue(order));
+  } catch (error) {
+    if (error instanceof GengaError) throw badRequest(error.message);
+    throw error;
   }
-  throw badRequest('The cursor is not valid. Use the nextCursor value of the previous page.');
-}
-
-function compareValues(left: unknown, right: unknown): number {
-  const empty = (value: unknown) => value === null || value === undefined || value === '';
-  if (empty(left) && empty(right)) return 0;
-  if (empty(left)) return 1;
-  if (empty(right)) return -1;
-  if (typeof left === 'number' && typeof right === 'number') return left - right;
-  return String(left).localeCompare(String(right));
 }
 
 type Services = { ctx: GengaContext; published: GengaPublished; media: GengaMedia };
@@ -110,37 +97,14 @@ export function createPublicReads({ ctx, published }: Pick<Services, 'ctx' | 'pu
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
       throw badRequest(`limit must be an integer from 1 to ${MAX_LIMIT}.`);
     }
-    const offset = decodeCursor(query.cursor ?? null);
-    let docs = await published.list(name);
-
-    const tag = query.tag ?? null;
-    if (tag !== null) {
-      const tagFields = Object.entries(collection.fields).filter(([, field]) => field.type === 'tags');
-      docs = docs.filter((doc) =>
-        tagFields.some(([field]) => (doc.data[field] as string[] | undefined)?.includes(tag)),
-      );
-    }
-
-    const sort = query.sort;
-    if (sort) {
-      const descending = sort.startsWith('-');
-      const key = descending ? sort.slice(1) : sort;
-      const field = Object.hasOwn(collection.fields, key) ? collection.fields[key] : undefined;
-      if (key !== 'publishedAt' && !(field && SORTABLE.has(field.type))) {
-        throw badRequest(`sort must be publishedAt or a simple field of the collection, with an optional "-".`);
-      }
-      const valueOf = (doc: PublishedDocument) => (key === 'publishedAt' ? doc.publishedAt : doc.data[key]);
-      docs = [...docs].sort((a, b) => {
-        const order = compareValues(valueOf(a), valueOf(b));
-        return descending ? -order : order;
-      });
-    }
-
-    const page = docs.slice(offset, offset + limit);
+    const order = listOrder(collection, query.sort);
+    if (!order) throw badRequest(`sort must be publishedAt or a simple field of the collection, with an optional "-".`);
+    const after = decodeCursor(query.cursor, order);
+    const page = await published.page(name, { limit, order, tag: query.tag ?? null, after });
     return {
-      documents: page.map((doc) => toPublicDocument<T>(doc)),
-      total: docs.length,
-      nextCursor: offset + limit < docs.length ? encodeCursor(offset + limit) : null,
+      documents: page.documents.map((doc) => toPublicDocument<T>(doc)),
+      total: page.total,
+      nextCursor: page.nextCursor,
     };
   }
 
@@ -331,13 +295,7 @@ export function createPublicApi(
         },
       );
 
-    const wait = buckets.take(clientAddress(request, ctx.trustedProxies));
-    if (wait > 0) {
-      return fail(
-        new PublicApiError(429, 'rate_limited', 'Too many requests. Wait, then try again.', { retryAfter: wait }),
-      );
-    }
-
+    // A preflight reads nothing. It takes no token, or each new URL of a browser would cost two.
     if (request.method === 'OPTIONS') {
       const headers = new Headers({
         'Access-Control-Max-Age': '600',
@@ -354,6 +312,13 @@ export function createPublicApi(
             .join(', ') || 'Accept',
         );
       return new Response(null, { status: 204, headers });
+    }
+
+    const wait = buckets.take(clientAddress(request, ctx.trustedProxies));
+    if (wait > 0) {
+      return fail(
+        new PublicApiError(429, 'rate_limited', 'Too many requests. Wait, then try again.', { retryAfter: wait }),
+      );
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return fail(new PublicApiError(405, 'method_not_allowed', 'The public API is read-only.'));
