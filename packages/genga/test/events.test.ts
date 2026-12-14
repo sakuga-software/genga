@@ -233,6 +233,8 @@ describe('publish events', () => {
     const post = await publishNew('Still published');
     expect((await genga.published.find('journal', post.slug))?.id).toBe(post.id);
     expect(errors).toHaveLength(1);
+    // The delivery of this event must end in this test, not in the next one.
+    await genga.deliverWebhooks();
   });
 
   it('delivers a signed webhook that a receiver accepts', async () => {

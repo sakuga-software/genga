@@ -9,6 +9,7 @@ import {
 } from '../events';
 import { webhookHeaders, webhookKey } from '../webhooks';
 import type { GengaLogger } from './context';
+import { purgeEndedAccess } from './purge';
 
 export type WebhookConfig = {
   /** The receiver. Genga sends a POST with the event as JSON. */
@@ -283,6 +284,7 @@ export function createEventBus(
     if (now() - prunedAt < PRUNE_EVERY_MS) return;
     prunedAt = now();
     await sql`DELETE FROM genga_events WHERE at < ${new Date(now() - PRUNE_AFTER_DAYS * 86_400_000)}`;
+    await purgeEndedAccess(sql, new Date(now()));
   }
 
   async function drainOnce() {
@@ -298,7 +300,7 @@ export function createEventBus(
   }
 
   /**
-   * Deletes the events older than 8 days, then sends the due webhook deliveries and waits for
+   * Deletes the events older than 8 days and the ended access rows (`purgeEndedAccess`), then sends the due webhook deliveries and waits for
    * them. The sender also runs it on a timer and after each change.
    */
   function drain(): Promise<void> {

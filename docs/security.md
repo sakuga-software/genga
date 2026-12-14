@@ -124,6 +124,30 @@ Disabling a user closes its sessions, revokes its API tokens and OAuth grants, a
 OAuth tokens of these grants. Its `user.update` entry gives the counts: `revokedTokens` and
 `revokedGrants`.
 
+## Data retention
+
+Once an hour, each server deletes the rows that can never work again. Two replicas can run this at the
+same time with the same result.
+
+| Rows                                    | Deleted                                 |
+| --------------------------------------- | --------------------------------------- |
+| Sessions                                | At their expiry                         |
+| OAuth access and refresh tokens         | At their expiry                         |
+| Setup and invitation links              | 30 days after their use or their expiry |
+| OAuth codes                             | 30 days after their expiry              |
+| Revoked OAuth grants, with their tokens | 30 days after the revocation            |
+| Publish events (`genga_events`)         | After 8 days                            |
+
+Genga deletes no version (`genga_versions`) and no audit entry (`genga_audit`). A document that you
+delete keeps its versions in the database. To apply your own retention rule, for example for the
+GDPR, delete these rows with your own job:
+
+- old audit entries: no part of Genga reads them;
+- the versions of deleted documents (`genga_documents.deleted_at` is set): no part of Genga reads them.
+
+Do not delete a version of a live document: the published version and the history of the editor use
+them.
+
 ## Public API
 
 The [headless server](./headless-server.md) serves published content only. It limits each
