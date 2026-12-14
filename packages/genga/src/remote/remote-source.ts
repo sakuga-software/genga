@@ -30,12 +30,39 @@ export type RemoteSourceOptions = {
   schema?: Pick<GengaConfig, 'collections'>;
   /** Default: the global `fetch`. */
   fetch?: RemoteFetch;
+  /** Milliseconds before a read fails with a 504 `GengaSourceError`, body included. Default: 10000. */
+  timeout?: number;
 };
+
+const DEFAULT_TIMEOUT_MS = 10_000;
 
 const API = '/api/v1';
 
 type ErrorBody = { error?: string; message?: string };
 type MovedBody = { slug: string; path?: string };
+
+/** The origin of `url`. It refuses a URL with a path, a query, a fragment or credentials. */
+function originOf(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    parsed = new URL('invalid:');
+  }
+  const isOrigin =
+    (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+    parsed.pathname === '/' &&
+    !parsed.search &&
+    !parsed.hash &&
+    !parsed.username &&
+    !parsed.password;
+  if (!isOrigin) {
+    throw new Error(
+      'Genga: the url of createRemoteSource must be an origin like https://cms.example.com, with no path, query or credentials.',
+    );
+  }
+  return parsed.origin;
+}
 
 /**
  * The content source of remote mode. It reads the public API of a Genga server with `fetch`
@@ -43,11 +70,10 @@ type MovedBody = { slug: string; path?: string };
  * server checks each preview token.
  */
 export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
-  let base: string;
-  try {
-    base = new URL(options.url).origin;
-  } catch {
-    throw new Error('Genga: the url of createRemoteSource must be an origin like https://cms.example.com.');
+  const base = originOf(options.url);
+  const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isInteger(timeout) || timeout < 1) {
+    throw new Error('Genga: the timeout of createRemoteSource must be a positive number of milliseconds.');
   }
   const send: RemoteFetch = options.fetch ?? ((url, init) => fetch(url, init));
 
@@ -55,8 +81,32 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
     return `${base}${API}/${segments.map(encodeURIComponent).join('/')}`;
   }
 
+  /** Turns a failure of the network, of the timeout or of the body into a `GengaSourceError`. */
+  function sourceError(error: unknown, bad: string): GengaSourceError {
+    if (error instanceof GengaSourceError) return error;
+    const name = error instanceof Error ? error.name : '';
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      return new GengaSourceError(504, 'network_error', `The Genga server did not answer within ${timeout} ms.`);
+    }
+    if (error instanceof SyntaxError) return new GengaSourceError(502, 'bad_response', bad);
+    return new GengaSourceError(502, 'network_error', 'The Genga server cannot be reached.');
+  }
+
   async function request(url: string, hints: RemoteFetchHints): Promise<Response> {
-    return send(url, { headers: { Accept: 'application/json' } }, hints);
+    const init = { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeout) };
+    try {
+      return await send(url, init, hints);
+    } catch (error) {
+      throw sourceError(error, 'The Genga server gave no response.');
+    }
+  }
+
+  async function json<T>(response: Response): Promise<T> {
+    try {
+      return (await response.json()) as T;
+    } catch (error) {
+      throw sourceError(error, 'The Genga server did not answer with JSON.');
+    }
   }
 
   async function fail(response: Response): Promise<never> {
@@ -77,13 +127,13 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
       preview: false,
     });
     if (response.status === 200) {
-      const { document } = (await response.json()) as { document: PublicDocument<T> };
+      const { document } = await json<{ document: PublicDocument<T> }>(response);
       // A fetch that follows the 301 of a renamed slug returns the document of the new slug.
       if (document.slug !== slug) return { moved: { slug: document.slug, path: document.path } };
       return { document };
     }
     if (response.status === 301) {
-      const moved = (await response.json()) as MovedBody;
+      const moved = await json<MovedBody>(response);
       const pathOf = options.schema?.collections[collection]?.path;
       const location = moved.path ?? pathOf?.(moved.slug);
       if (!location) throw new GengaSourceError(502, 'bad_response', 'The Genga server gave no path for the new slug.');
@@ -99,7 +149,7 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
   async function draft<T>(documentId: string, token: string): Promise<PublicDocument<T> | null> {
     const url = `${path('preview', documentId)}?token=${encodeURIComponent(token)}`;
     const response = await request(url, { tags: [], preview: true });
-    if (response.status === 200) return ((await response.json()) as { document: PublicDocument<T> }).document;
+    if (response.status === 200) return (await json<{ document: PublicDocument<T> }>(response)).document;
     if (response.status === 401 || response.status === 404) {
       await response.body?.cancel();
       return null;
@@ -127,7 +177,7 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
         preview: false,
       });
       if (response.status !== 200) return fail(response);
-      return (await response.json()) as DocumentPage<T>;
+      return json<DocumentPage<T>>(response);
     },
 
     async resolveRoute<T>(
@@ -175,7 +225,7 @@ export function createRemoteSource(options: RemoteSourceOptions): GengaSource {
       const tags = [ALL_TAG, ...collections.map((name) => tagsFor(name)[1])];
       const response = await request(path('sitemap'), { tags, preview: false });
       if (response.status !== 200) return fail(response);
-      return ((await response.json()) as { entries: SitemapEntry[] }).entries;
+      return (await json<{ entries: SitemapEntry[] }>(response)).entries;
     },
 
     tagsFor,
