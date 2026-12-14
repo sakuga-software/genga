@@ -23,6 +23,7 @@ export function Image({ image, caption }: BlockProps<typeof imageBlock>) {
         width={image.width ?? undefined}
         height={image.height ?? undefined}
         loading="lazy"
+        style={image.lqip ? { backgroundImage: `url(${image.lqip})`, backgroundSize: 'cover' } : undefined}
       />
       {caption && <figcaption>{caption}</figcaption>}
     </figure>

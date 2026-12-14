@@ -75,7 +75,7 @@ Reads tolerate old JSONB: unknown keys are ignored, missing keys take their defa
 - `genga_documents(id, collection, slug, draft, draft_rev, published_version_id, published_at, created_by, deleted_at, …)`,
   unique `(collection, slug)` among the rows that are not deleted
 - `genga_versions(id, document_id, data, created_at, created_by, kind, note)`
-- `genga_media(id, key, filename, mime, size, width, height, alt, sizes, created_at, created_by)`
+- `genga_media(id, key, filename, mime, size, width, height, alt, sizes, lqip, created_at, created_by)`
 - `genga_tokens`: one-time setup, invite and password links (hashed)
 - `genga_redirects(collection, from_slug, to_slug, document_id)`
 - `genga_audit(id, at, user_id, action, collection, document_id, detail)`
@@ -124,7 +124,11 @@ See [blocks](./blocks.md) and [preview bridge](./preview-bridge.md).
 - Upload with `multipart/form-data`. The server sniffs the magic bytes (`file-type`).
   Allowed: JPEG, PNG, WebP, AVIF, GIF, PDF. No SVG.
 - Images get `width`, `height` and WebP sizes (480, 960, 1600) with sharp, which uses
-  `limitInputPixels` and drops metadata.
+  `limitInputPixels` and drops metadata. They also get `lqip`, a blurred preview 16 pixels wide
+  as a WebP data URI, except an animated GIF.
+- The images of before Genga 0.6 have no `lqip`. Run `await genga.media.backfillLqip()` once
+  after the upgrade: it reads each original from the storage and returns how many images got a
+  preview. A file that cannot be read keeps `lqip: null`, and the run logs a warning.
 - Keys are content hashes, so uploads dedupe. `/media/<key>` serves the file with long cache
   headers, `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, and
   `Content-Disposition: attachment` for PDF. A key resolves only through its database row.

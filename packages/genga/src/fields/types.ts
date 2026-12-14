@@ -78,6 +78,12 @@ export type MediaObject = {
   width: number | null;
   height: number | null;
   sizes: { width: number; url: string }[];
+  /**
+   * A blurred preview of an image, 16 pixels wide, as a WebP data URI. Show it while the image
+   * loads. Null for other files, animated GIFs, and images of before Genga 0.6 until
+   * `genga.media.backfillLqip()` runs.
+   */
+  lqip: string | null;
 };
 
 /**

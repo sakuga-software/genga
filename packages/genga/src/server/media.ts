@@ -25,6 +25,7 @@ export const ALLOWED_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
 };
 const IMAGE_WIDTHS = [480, 960, 1600];
+const LQIP_WIDTH = 16;
 const LIMIT_INPUT_PIXELS = 50_000_000;
 const MEDIA_PAGE_SIZE = 100;
 const MEDIA_PAGE_MAX = 200;
@@ -43,6 +44,7 @@ type MediaRow = {
   height: number | null;
   alt: string;
   sizes: { width: number; key: string }[];
+  lqip: string | null;
   created_at: Date;
   created_by: string | null;
 };
@@ -61,6 +63,7 @@ export function toMediaObject(row: MediaRow, mediaPath = DEFAULT_MEDIA_PATH): Me
     width: row.width,
     height: row.height,
     sizes: (row.sizes ?? []).map((size) => ({ width: size.width, url: mediaUrl(size.key, mediaPath) })),
+    lqip: row.lqip ?? null,
   };
 }
 
@@ -123,7 +126,18 @@ async function processImage(input: Buffer, mime: string) {
       .toBuffer();
     sizes.push({ width: target, body });
   }
-  return { original, width, height, sizes };
+  const animated = (metadata.pages ?? 1) > 1;
+  return { original, width, height, sizes, lqip: animated ? null : await lqipOf(original) };
+}
+
+/** A blurred preview of an image, 16 pixels wide: a WebP data URI of a few hundred bytes. */
+async function lqipOf(image: Buffer): Promise<string> {
+  const body = await sharp(image, { limitInputPixels: LIMIT_INPUT_PIXELS })
+    .resize({ width: LQIP_WIDTH, withoutEnlargement: true })
+    .blur(0.5)
+    .webp({ quality: 40 })
+    .toBuffer();
+  return `data:image/webp;base64,${body.toString('base64')}`;
 }
 
 /**
@@ -152,7 +166,7 @@ type StoredFile = { key: string; body: Buffer; contentType: string; contentDispo
 /** The files of an upload and the columns of its row. The keys come from the hash of the bytes. */
 type PreparedUpload = {
   files: StoredFile[];
-  row: { key: string; mime: string; size: number; width: number | null; height: number | null };
+  row: { key: string; mime: string; size: number; width: number | null; height: number | null; lqip: string | null };
   sizes: { width: number; key: string }[];
 };
 
@@ -255,7 +269,7 @@ export function createMedia(ctx: GengaContext) {
       const contentDisposition = mime === 'application/pdf' ? attachment(names.filename) : undefined;
       return {
         files: [{ key, body: input, contentType: mime, contentDisposition }],
-        row: { key, mime, size: input.length, width: null, height: null },
+        row: { key, mime, size: input.length, width: null, height: null, lqip: null },
         sizes: [],
       };
     }
@@ -272,7 +286,14 @@ export function createMedia(ctx: GengaContext) {
         ...resized.map((size) => ({ key: size.key, body: size.body, contentType: 'image/webp' })),
         { key, body: processed.original, contentType: mime },
       ],
-      row: { key, mime, size: processed.original.length, width: processed.width, height: processed.height },
+      row: {
+        key,
+        mime,
+        size: processed.original.length,
+        width: processed.width,
+        height: processed.height,
+        lqip: processed.lqip,
+      },
       sizes: resized.map((size) => ({ width: size.width, key: size.key })),
     };
   }
@@ -301,10 +322,10 @@ export function createMedia(ctx: GengaContext) {
         if ((await fileDeletes(tx)) !== deletesBefore) return null;
         const { row: columns } = prepared;
         const [row] = await tx<MediaRow[]>`
-          INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, created_by)
+          INSERT INTO genga_media (hash, key, filename, mime, size, width, height, alt, sizes, lqip, created_by)
           VALUES (${hash}, ${columns.key}, ${input.filename}, ${columns.mime}, ${columns.size},
             ${columns.width}, ${columns.height}, ${String(input.alt).slice(0, 500)},
-            ${tx.json(prepared.sizes as never)}, ${user.id})
+            ${tx.json(prepared.sizes as never)}, ${columns.lqip}, ${user.id})
           RETURNING *
         `;
         await audit(tx, user.id, 'media.upload', { detail: { mediaId: row.id } });
@@ -459,7 +480,47 @@ export function createMedia(ctx: GengaContext) {
     return new Response(file.body, { headers });
   }
 
-  return { list, page, count, find, upload, updateAlt, references, remove, serve };
+  /**
+   * Computes the blurred preview of the images that have none: the images of before Genga 0.6.
+   * It reads each original from the storage. Returns how many images got a preview. Run it once;
+   * a second run reads only the images that failed, for example an animated GIF.
+   */
+  async function backfillLqip(options: { batch?: number } = {}): Promise<number> {
+    const batch = options.batch ?? 50;
+    let done = 0;
+    let after = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const rows = await sql<Pick<MediaRow, 'id' | 'key' | 'mime'>[]>`
+        SELECT id, key, mime FROM genga_media
+        WHERE lqip IS NULL AND mime LIKE 'image/%' AND id > ${after}
+        ORDER BY id LIMIT ${batch}
+      `;
+      if (!rows.length) return done;
+      for (const row of rows) {
+        after = row.id;
+        const lqip = await storedLqip(row).catch((error: unknown) => {
+          ctx.log.warn(`[genga] The blurred preview of media ${row.id} failed:`, error);
+          return null;
+        });
+        if (!lqip) continue;
+        await sql`UPDATE genga_media SET lqip = ${lqip} WHERE id = ${row.id} AND lqip IS NULL`;
+        done += 1;
+      }
+    }
+  }
+
+  async function storedLqip(row: Pick<MediaRow, 'key' | 'mime'>): Promise<string | null> {
+    const file = await ctx.storage.get(row.key);
+    if (!file) return null;
+    const original = Buffer.from(await new Response(file.body).arrayBuffer());
+    if (row.mime === 'image/gif') {
+      const { pages } = await sharp(original, { limitInputPixels: LIMIT_INPUT_PIXELS, animated: true }).metadata();
+      if ((pages ?? 1) > 1) return null;
+    }
+    return lqipOf(original);
+  }
+
+  return { list, page, count, find, upload, updateAlt, references, remove, serve, backfillLqip };
 }
 
 export type GengaMedia = ReturnType<typeof createMedia>;

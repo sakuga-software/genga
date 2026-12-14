@@ -88,7 +88,8 @@ Errors have one shape:
         { "width": 480, "url": "https://cms.example.com/media/4f1c…e9-w480.webp" },
         { "width": 960, "url": "https://cms.example.com/media/4f1c…e9-w960.webp" },
         { "width": 1600, "url": "https://cms.example.com/media/4f1c…e9-w1600.webp" }
-      ]
+      ],
+      "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQ…"
     },
     "publishedDate": "2026-11-23",
     "tags": ["news"],
@@ -114,7 +115,8 @@ Errors have one shape:
   `[]`, `false`).
 - A `media` field is a media object or `null`. Its `url` and `sizes[].url` are absolute, from
   `GENGA_PUBLIC_URL`. `sizes` holds WebP copies 480, 960 and 1600 pixels wide, when the
-  original is wider.
+  original is wider. `lqip` is a blurred preview of an image, 16 pixels wide, as a WebP data URI
+  of less than 1 KB: show it while the image loads. It is `null` for a PDF and an animated GIF.
 - A `richText` field is the TipTap JSON plus `html`: the same markup as `<RichText>` of
   `genga/client`, rendered on the server from an allowlist. The HTML is safe to insert with
   `innerHTML`. Links to other sites get `target="_blank" rel="noopener noreferrer"`.
@@ -221,6 +223,7 @@ The metadata of a media item: the media object plus `size` (bytes) and `createdA
     "width": 1200,
     "height": 600,
     "sizes": [],
+    "lqip": "data:image/webp;base64,…",
     "size": 48213,
     "createdAt": "…"
   }
