@@ -19,7 +19,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@sveltejs/adapter-node": "^6.0.6",
-    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^22.20.7",
     "postgres": "^4.1.1",
