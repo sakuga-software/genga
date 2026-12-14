@@ -1,6 +1,6 @@
 /*
  * Admin stylesheet. The package build compiles it with Tailwind v4 to `dist/admin.css`.
- * The admin routes load it alone, so public pages do not pay for HeroUI.
+ * The admin app and the deprecated admin route modules load it alone, so public pages do not load HeroUI.
  * Override the `--genga-*` and HeroUI variables on `html[data-genga-admin]` to change the look.
  */
 @import 'tailwindcss' source(none);

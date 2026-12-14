@@ -1,15 +1,24 @@
 # Framework adapters (specification)
 
-Status: proposal for review. Ticket: [GNG-1](https://linear.app/sakuga-software/issue/GNG-1). Follow-up tickets:
-GNG-4 (Next.js), GNG-5 (Astro), GNG-6 (Nuxt), GNG-7 (SvelteKit), GNG-3 (sakuga.dev). This document describes a
-design. It does not describe code that exists today.
+Status: design of [GNG-1](https://linear.app/sakuga-software/issue/GNG-1), mostly shipped. Steps 0 to 5 of
+[section 12](#12-phases-and-acceptance-criteria) shipped in Genga 0.3 to 0.5:
 
-Today Genga runs in two ways:
+- **Shipped.** `genga.handle`, the prebuilt admin app, the public API in the core, publish events and webhooks, the
+  remote source (`genga/remote`), `@genga-cms/react`, `@genga-cms/node`, `@genga-cms/react-router`, and
+  `@genga-cms/next` in embedded and remote mode (GNG-4, GNG-28, GNG-29). `@genga-cms/astro`, `@genga-cms/nuxt` and
+  `@genga-cms/sveltekit` ship in remote mode (GNG-5, GNG-6, GNG-7).
+- **Still a design.** The embedded mode of Astro, Nuxt and SvelteKit, the replay of missed events from
+  `/api/v1/events` by the adapters, and [on-site editing](./on-site-editing.md).
 
-- **Inside a React Router app.** The app mounts the admin route modules of `genga/admin` and calls `createGenga()`
-  in its loaders.
-- **As the headless server.** The Docker image `ghcr.io/sakuga-software/genga` serves the admin and the public API.
-  Any site reads it over HTTP.
+The package READMEs and the examples are the reference for the code that exists. Where they differ from this
+document, they are right.
+
+Genga runs in two ways:
+
+- **Embedded.** A React Router, Next.js or Node app calls `createGenga()` and routes the Genga paths to
+  `genga.handle(request)`, which serves the admin app, its API, the media and MCP.
+- **Remote.** The Docker image `ghcr.io/sakuga-software/genga` serves the admin and the public API. Any site reads
+  it over HTTP, with `genga/remote` or an adapter.
 
 The goal is to integrate Genga with the major JavaScript frameworks: Next.js, Astro, Nuxt, SvelteKit, React Router,
 and plain Node (Express, Hono). Each adapter supports two modes, **embedded** and **remote**, and the same block

@@ -121,6 +121,9 @@ server, set `previewUrl` of each collection to `https://www.example.com/api/geng
 - **Frame.** If the site sends a CSP, allow the admin origin in `frame-ancestors` for the
   preview. Turn analytics off when `page.preview` is true, and add `robots: { index: false }`.
 - A missed webhook expires after `maxAge`: the adapter does not read `/api/v1/events` yet.
+- **Retries.** `webhookRoute` ignores a `webhook-id` that it already handled, but it remembers the
+  ids in the memory of one instance. Another instance, or the same one after a restart, can get
+  the same event again: make `onEvent` idempotent.
 
 See [`examples/next`](https://github.com/sakuga-software/genga/tree/main/examples/next) for a
 complete site, and [the adapter specification](https://github.com/sakuga-software/genga/blob/main/docs/adapters.md).

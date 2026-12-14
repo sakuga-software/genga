@@ -15,11 +15,12 @@ admin, with the same validation, the same access rules and an entry in the audit
 
 The [headless server](./headless-server.md) serves MCP at `/mcp` by default.
 
-| Variable                 | Default  | Purpose                                                                       |
-| ------------------------ | -------- | ----------------------------------------------------------------------------- |
-| `GENGA_MCP`              | `on`     | `off` turns the endpoint off: its path answers like any unknown path.         |
-| `GENGA_MCP_PATH`         | `/mcp`   | One path segment. It cannot be the admin path or a path that the server uses. |
-| `GENGA_MCP_UPLOAD_PORTS` | `80,443` | The ports that `upload_media` with a `url` can download from.                 |
+| Variable                 | Default  | Purpose                                                                         |
+| ------------------------ | -------- | ------------------------------------------------------------------------------- |
+| `GENGA_MCP`              | `on`     | `off` turns the endpoint off: its path answers like any unknown path.           |
+| `GENGA_MCP_PATH`         | `/mcp`   | One path segment. It cannot be the admin path or a path that the server uses.   |
+| `GENGA_MCP_UPLOAD_PORTS` | `80,443` | The ports that `upload_media` with a `url` can download from.                   |
+| `GENGA_MCP_OAUTH`        | `on`     | `off` turns the OAuth sign-in of MCP clients off. Personal tokens keep working. |
 
 The endpoint URL is `GENGA_PUBLIC_URL` plus the path, for example
 `https://cms.example.com/mcp`.
@@ -268,8 +269,8 @@ publish only when a human asks.
   on another origin cannot read its answers. On the headless server, `GENGA_ALLOWED_ORIGINS`
   sets these origins, and the server sends the MCP path to Genga before React Router, so this
   check is the only origin check of the endpoint.
-- **Audit.** Each write adds an entry to `genga_audit` with `via: "mcp"` and the token id in
-  `detail`: `document.create`, `document.update`, `document.publish`, `document.unpublish`,
+- **Audit.** Each write adds an entry to `genga_audit` with `via: "mcp"` in `detail`, and
+  `tokenId` for a personal access token, or `grantId` and `clientId` for an OAuth token: `document.create`, `document.update`, `document.publish`, `document.unpublish`,
   `document.restore`, `media.upload` and `media.update`. Token creation and revocation add
   `token.create` and `token.revoke`.
 - **Remote media (`upload_media` with `url`).** The server downloads the file with these rules:
@@ -299,7 +300,8 @@ Advice:
 ## Limits
 
 - Stateless: no server-to-client notifications, no resumable streams. `GET` and `DELETE`
-  answer `405`.
+  answer `405`, after the origin check and the authentication: a request that fails them gets
+  `403` or `401` first.
 - `list_documents` searches the title and the slug only, and filters `tag` on the draft.
 - `list_versions` gives the 100 latest versions.
 - Tools cannot delete documents or media. Use the admin.

@@ -94,7 +94,7 @@ The images are for `linux/amd64` and `linux/arm64`, with provenance and SBOM att
 | `GENGA_TRUSTED_PROXIES`  | `0`                                      | The number of reverse proxies in front of the server. See below.                                                                         |
 | `GENGA_RATE_LIMIT`       | `300`                                    | Requests per minute and per client address on the public API.                                                                            |
 | `GENGA_ADMIN_EMAIL`      | none                                     | The email of the first admin, filled in the setup form.                                                                                  |
-| `GENGA_SITE_URL`         | none                                     | The public site, for the link "Voir le site" of the admin. Without it, the admin hides the link.                                         |
+| `GENGA_SITE_URL`         | none                                     | The public site, for the link "View the site" of the admin. Without it, the admin hides the link.                                        |
 | `GENGA_MCP`              | `on`                                     | `off` turns the [MCP endpoint](./mcp.md) off.                                                                                            |
 | `GENGA_MCP_PATH`         | `/mcp`                                   | The path of the MCP endpoint, one segment.                                                                                               |
 | `GENGA_MCP_OAUTH`        | `on`                                     | `off` turns the [OAuth sign-in](./mcp.md#connect-with-oauth) of MCP clients off. Personal tokens keep working.                           |
@@ -252,8 +252,10 @@ that are already in the local directory do not move by themselves: copy them to 
   start under an advisory lock.
 - **Health.** `/healthz` checks the process and the database. `/readyz` also checks that the
   migrations ran. See [the API](./api.md#health).
-- **Paths.** The server uses `/api`, `/media`, `/assets`, `/healthz` and `/readyz`. The admin
-  path cannot take one of them. `/` redirects to the admin.
+- **Paths.** The server uses `/api`, `/media`, `/assets`, `/__manifest`, `/healthz` and `/readyz`,
+  the MCP path (`/mcp` by default) and, with MCP OAuth, `/.well-known/oauth-protected-resource` and
+  `/.well-known/oauth-authorization-server`. The admin path and the MCP path cannot take one of the
+  first six. `/` redirects to the admin.
 
 ## Build the image
 

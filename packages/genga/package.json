@@ -1,7 +1,7 @@
 {
   "name": "genga",
   "version": "0.5.0",
-  "description": "A content system that lives inside your React Router app: admin, roles, versions, media library and a live editor of your own React blocks.",
+  "description": "A content system for JavaScript sites: admin, roles, versions, media library and a live editor of your own components.",
   "keywords": [
     "cms",
     "headless",

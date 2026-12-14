@@ -59,8 +59,8 @@ import { gengaConfig } from '~/genga.config';
 - Each block renders in its own error boundary. A failed block renders nothing on the public
   site, and a message in preview mode.
 - The public site skips unknown block types.
-- With `preview`, each block root gets `data-genga-block-id`, so a click in the preview
-  selects the block in the editor.
+- Each block root gets `data-genga-block-type`. With `preview`, it also gets `data-genga-block`
+  (its index) and `data-genga-block-id`, so a click in the preview selects the block in the editor.
 
 ## Rich text
 

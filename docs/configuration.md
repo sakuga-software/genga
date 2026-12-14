@@ -183,7 +183,7 @@ reloads modules. See `examples/react-router/app/.server/genga.ts`.
 | `adminEmail`          | `null`                            | Email of the first admin, shown in the setup form.                                                    |
 | `secureCookies`       | `NODE_ENV === 'production'`       | `__Host-genga` cookie with `Secure`.                                                                  |
 | `trustedProxies`      | `GENGA_TRUSTED_PROXIES`, else 1   | Proxies in front of the app that append to `X-Forwarded-For`.                                         |
-| `siteLink`            | `/`                               | The link "Voir le site" of the admin. `null` hides it.                                                |
+| `siteLink`            | `/`                               | The link "View the site" of the admin. `null` hides it.                                               |
 | `previewOrigins`      | `GENGA_PREVIEW_ORIGINS`           | Origins of preview pages on another origin. Read-only access.                                         |
 | `previewSecret`       | `GENGA_SECRET`                    | Signs the preview tokens. 32 characters or more.                                                      |
 | `mediaPath`           | `/media`                          | Base path of the media files. Media URLs start with it.                                               |
@@ -193,6 +193,7 @@ reloads modules. See `examples/react-router/app/.server/genga.ts`.
 | `logger`              | `console`                         | `{ info, warn, error }`.                                                                              |
 | `mcp`                 | off in `genga.handle`             | `{ path, allowedOrigins }` turns the [MCP endpoint](./mcp.md) on. `path` defaults to `/mcp`.          |
 | `mcp.allowedOrigins`  | the allowed origins               | Browser origins that can call the MCP endpoint. A request without `Origin` passes.                    |
+| `mcp.uploadPorts`     | `[80, 443]`                       | The ports that `upload_media` with a `url` can download from.                                         |
 | `mcp.oauth`           | on with `mcp`                     | OAuth sign-in for MCP clients ([MCP OAuth](./mcp.md#connect-with-oauth)). `false` keeps tokens only.  |
 | `webhooks`            | `GENGA_WEBHOOKS`                  | `[{ url, secret, events? }]`: receivers of the signed [publish webhooks](./events.md).                |
 | `webhookDelivery`     | `{}`                              | `{ fetch, pollMs, timeoutMs }` of the webhook sender.                                                 |
@@ -326,15 +327,15 @@ they are deprecated: each logs one warning per process, and they leave at 1.0.
 
 ## Environment variables (example app)
 
-| Variable                | Purpose                                                            |
-| ----------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`          | Postgres URL. Without it, the example keeps the CMS off.           |
-| `GENGA_ADMIN_PATH`      | Admin path, at build time (routes) and at start. Default `/admin`. |
-| `SITE_URL`              | Public origin of the site.                                         |
-| `GENGA_MEDIA_DIR`       | Media directory. Mount a persistent volume there in production.    |
-| `GENGA_ALLOWED_ORIGINS` | Comma-separated origins that can send writes.                      |
-| `GENGA_ADMIN_EMAIL`     | Email of the first admin.                                          |
-| `GENGA_TRUSTED_PROXIES` | Number of trusted proxies. Default 1. 0 ignores `X-Forwarded-For`. |
+| Variable                | Purpose                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | Postgres URL. Without it, the example keeps the CMS off.                                              |
+| `GENGA_ADMIN_PATH`      | Admin path, read at start. The deprecated route modules also read it at build time. Default `/admin`. |
+| `SITE_URL`              | Public origin of the site.                                                                            |
+| `GENGA_MEDIA_DIR`       | Media directory. Mount a persistent volume there in production.                                       |
+| `GENGA_ALLOWED_ORIGINS` | Comma-separated origins that can send writes.                                                         |
+| `GENGA_ADMIN_EMAIL`     | Email of the first admin.                                                                             |
+| `GENGA_TRUSTED_PROXIES` | Number of trusted proxies. Default 1. 0 ignores `X-Forwarded-For`.                                    |
 
 ## Embedded mode
 
@@ -487,6 +488,7 @@ other users from `/admin/users`.
 | ----------------- | ---------------------------------------------------------------------------- | ------- |
 | `genga`           | field builders, `defineConfig`, `defineBlock`, access, schemas               | both    |
 | `genga/server`    | `createGenga()`, `genga.handle`: the admin app, API, media, database, auth   | server  |
+| `genga/remote`    | `createRemoteSource()`: a Genga server over HTTP, with `fetch` only          | both    |
 | `genga/admin`     | admin route components of 0.3 (deprecated, needs `react-router`)             | both    |
 | `genga/admin.css` | compiled admin stylesheet of the route components (deprecated)               | browser |
 | `genga/render`    | `RenderBlocks`, `RichText`, `usePreviewData`                                 | both    |

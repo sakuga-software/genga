@@ -341,20 +341,26 @@ flowchart LR
     other -- "fetch JSON" --> hs
 ```
 
-| Entry           | Content                                                                       |
-| --------------- | ----------------------------------------------------------------------------- |
-| `genga`         | `defineConfig`, `defineBlock`, field builders, access rules, `richTextToHtml` |
-| `genga/server`  | `createGenga`, `genga.handle`: the admin app, its API, media, auth, reads     |
-| `genga/admin`   | the admin route components of 0.3, for the route modules (deprecated)         |
-| `genga/client`  | `RenderBlocks`, `RichText`, `usePreviewData`, the preview bridge              |
-| `genga/preview` | `connectPreview` for any framework, no React                                  |
+| Entry             | Content                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `genga`           | `defineConfig`, `defineBlock`, field builders, access rules, `richTextToHtml`      |
+| `genga/server`    | `createGenga`, `genga.handle`: the admin app, its API, media, auth, reads          |
+| `genga/remote`    | `createRemoteSource`: the published content of a headless server, over HTTP        |
+| `genga/render`    | `RenderBlocks`, `RichText`, `usePreviewData` for React                             |
+| `genga/client`    | the same renderers, the preview bridge and `apiRequest`                            |
+| `genga/preview`   | `connectPreview` for any framework, no React                                       |
+| `genga/admin`     | the admin route components of 0.3, for the route modules (deprecated)              |
+| `genga/admin.css` | the style sheet of the admin route modules (deprecated: the admin app has its own) |
 
-| Package                   | Content                                                             |
-| ------------------------- | ------------------------------------------------------------------- |
-| `@genga-cms/react-router` | `gengaResourceRoute` for the Genga paths, `loadPage` for site pages |
-| `@genga-cms/react`        | `Blocks`, `defineBlockComponents`, `RichText`, `usePreviewData`     |
-| `@genga-cms/node`         | `toNodeListener` for `node:http` and Express                        |
-| `@genga-cms/next`         | Next.js App Router in remote mode                                   |
+| Package                   | Content                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `@genga-cms/react-router` | `gengaResourceRoute` for the Genga paths, `loadPage` for site pages          |
+| `@genga-cms/react`        | `Blocks`, `defineBlockComponents`, `RichText`, `usePreviewData`              |
+| `@genga-cms/node`         | `toNodeListener` for `node:http` and Express                                 |
+| `@genga-cms/next`         | Next.js App Router, in embedded or remote mode                               |
+| `@genga-cms/astro`        | Astro in remote mode: pages, cache purge by webhooks, preview, admin         |
+| `@genga-cms/nuxt`         | Nuxt in remote mode: `useGengaPage`, cache purge, preview of Vue blocks      |
+| `@genga-cms/sveltekit`    | SvelteKit in remote mode: handle hook, cache purge, preview of Svelte blocks |
 
 The headless server in [`apps/server`](./apps/server) is a small `node:http` server with
 `@genga-cms/node`, without React Router. Read [architecture](./docs/architecture.md) for the data
@@ -431,14 +437,14 @@ Read the [security model](./docs/security.md). Report a vulnerability as describ
 Genga is small and young. The projects below are mature and do much more. This table is a
 fair summary of the points where the choice differs.
 
-|                            | Genga                                      | Payload                   | Strapi                                                               | Sanity                                             | Directus                                               |
-| -------------------------- | ------------------------------------------ | ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| Runs inside your app       | Yes, a React Router 7 or 8 app             | Yes, a Next.js app        | No, a separate server                                                | No, the content is in Sanity's hosted Content Lake | No, a separate server                                  |
-| Headless API               | REST, read-only, OpenAPI                   | REST, GraphQL, Local API  | REST, GraphQL (plugin)                                               | GROQ, GraphQL                                      | REST, GraphQL                                          |
-| Live preview in the editor | Your components, updated at each keystroke | Yes, updated as you type  | Preview in the admin; side by side on paid plans, updated after save | Presentation tool, with click to edit              | Preview pane, refreshed after save; Visual Editor      |
-| Self-hosted                | Yes                                        | Yes                       | Yes, or Strapi Cloud                                                 | The Studio; the content is hosted                  | Yes                                                    |
-| Database                   | Postgres (JSONB)                           | MongoDB, Postgres, SQLite | PostgreSQL, MySQL, MariaDB, SQLite                                   | Content Lake (hosted)                              | PostgreSQL, MySQL, SQLite, MS SQL, Oracle, CockroachDB |
-| License                    | MIT                                        | MIT                       | MIT (Community Edition); `ee/` under its own license                 | Studio: MIT                                        | Monospace Sustainable Core License (source-available)  |
+|                            | Genga                                             | Payload                   | Strapi                                                               | Sanity                                             | Directus                                               |
+| -------------------------- | ------------------------------------------------- | ------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| Runs inside your app       | Yes (React Router, Next.js, Node), or as a server | Yes, a Next.js app        | No, a separate server                                                | No, the content is in Sanity's hosted Content Lake | No, a separate server                                  |
+| Headless API               | REST, read-only, OpenAPI                          | REST, GraphQL, Local API  | REST, GraphQL (plugin)                                               | GROQ, GraphQL                                      | REST, GraphQL                                          |
+| Live preview in the editor | Your components, updated at each keystroke        | Yes, updated as you type  | Preview in the admin; side by side on paid plans, updated after save | Presentation tool, with click to edit              | Preview pane, refreshed after save; Visual Editor      |
+| Self-hosted                | Yes                                               | Yes                       | Yes, or Strapi Cloud                                                 | The Studio; the content is hosted                  | Yes                                                    |
+| Database                   | Postgres (JSONB)                                  | MongoDB, Postgres, SQLite | PostgreSQL, MySQL, MariaDB, SQLite                                   | Content Lake (hosted)                              | PostgreSQL, MySQL, SQLite, MS SQL, Oracle, CockroachDB |
+| License                    | MIT                                               | MIT                       | MIT (Community Edition); `ee/` under its own license                 | Studio: MIT                                        | Monospace Sustainable Core License (source-available)  |
 
 This comparison reflects our understanding of each project's documentation in November 2026.
 If a cell is wrong or out of date, please [open an issue](https://github.com/sakuga-software/genga/issues)
@@ -448,11 +454,14 @@ and we will correct it.
 
 These items are **planned**, not available yet:
 
-- Adapters for other JavaScript frameworks: Next.js, Astro, Nuxt and SvelteKit (React Router
-  is supported now).
-- S3-compatible media storage (the storage interface exists).
-- Localization of the content (i18n).
-- Scheduled publishing.
+- Localization of the content (translated fields, a default locale and a fallback).
+- Globals: single documents without a slug, for the settings of the site.
+- Data collections: entries that the site writes, for example contact requests.
+- On-site editing: change the content on the page itself ([design](./docs/on-site-editing.md)).
+- Nested blocks.
+
+Shipped since 0.3: the Next.js, Astro, Nuxt and SvelteKit adapters, S3-compatible media storage,
+scheduled publishing, relation fields, publish webhooks and MCP with OAuth.
 
 ## Documentation
 
@@ -466,6 +475,9 @@ The documentation site is [gengacms.dev](https://gengacms.dev). It shows the Mar
 - [Public API](./docs/api.md) and its [OpenAPI file](./docs/openapi.yaml)
 - [Publish events and webhooks](./docs/events.md)
 - [Content source](./docs/content-source.md): `resolveRoute` and `createRemoteSource`
+- [Framework adapters](./docs/adapters.md)
+- [MCP](./docs/mcp.md) and its [OAuth design note](./docs/mcp-oauth.md)
+- [Move to the prebuilt admin](./docs/migrate-to-admin-app.md)
 - [Security model](./docs/security.md)
 - [Releases](https://github.com/sakuga-software/genga/releases): the notes of each version. The
   [changelog](./CHANGELOG.md) keeps the history up to 0.4.x.

@@ -13,8 +13,8 @@ that renders **your own React components** as you type. It stores content in Pos
 
 Use it in two ways:
 
-- **As a library** inside a React Router app: the site and the CMS share one server, one
-  deploy and one Postgres database.
+- **As a library** inside a React Router, Next.js or Node app: the site and the CMS share one
+  server, one deploy and one Postgres database.
 - **As a headless CMS** with the Docker image `ghcr.io/sakuga-software/genga`: a public JSON
   API and a live preview bridge for a site in any stack.
 
@@ -27,25 +27,26 @@ Use it in two ways:
 ## Install
 
 ```sh
-npm install genga react react-dom react-router
+npm install genga react react-dom
 ```
 
-Requirements: Node 22.12 or later (React Router 8 needs 22.22), React 19, React Router 7.18 or
-8.5 and later, Postgres 14 or later. `genga-migrate` applies the database migrations
+Requirements: Node 22.12 or later, React 19, Postgres 14 or later. `react-router` is an optional
+peer dependency: install React Router 7.18 or 8.5 and later only for a React Router site or for
+the deprecated admin route modules (React Router 8 needs Node 22.22). `genga-migrate` applies the database migrations
 (`DATABASE_URL` must be set).
 
 ## Entries
 
-| Entry             | Content                                                                        |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `genga`           | `defineConfig`, `defineBlock`, field builders, access rules, `richTextToHtml`  |
-| `genga/server`    | `createGenga()`: auth, documents, published reads, media, admin loaders, API   |
-| `genga/remote`    | `createRemoteSource()`: reads a Genga server with `fetch` only, edge-safe      |
-| `genga/admin`     | the admin route components                                                     |
-| `genga/admin.css` | the compiled admin stylesheet (your app needs no Tailwind setup)               |
-| `genga/client`    | `RenderBlocks`, `RichText`, `usePreviewData`, the preview bridge, `apiRequest` |
-| `genga/render`    | `RenderBlocks`, `RichText`, `usePreviewData`                                   |
-| `genga/preview`   | `connectPreview` for any framework, no React                                   |
+| Entry             | Content                                                                         |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `genga`           | `defineConfig`, `defineBlock`, field builders, access rules, `richTextToHtml`   |
+| `genga/server`    | `createGenga()`, `genga.handle`: the admin app, its API, media, auth, reads     |
+| `genga/remote`    | `createRemoteSource()`: reads a Genga server with `fetch` only, edge-safe       |
+| `genga/admin`     | the admin route components of 0.3 (deprecated: `genga.handle` serves the admin) |
+| `genga/admin.css` | the style sheet of those route components (deprecated)                          |
+| `genga/client`    | `RenderBlocks`, `RichText`, `usePreviewData`, the preview bridge, `apiRequest`  |
+| `genga/render`    | `RenderBlocks`, `RichText`, `usePreviewData`                                    |
+| `genga/preview`   | `connectPreview` for any framework, no React                                    |
 
 ## A block
 
@@ -72,9 +73,9 @@ export const heroBlock = defineBlock({
 ```
 
 The [quick start](https://github.com/sakuga-software/genga#quick-start-inside-a-react-router-app)
-shows the config, the instance, the admin routes and a page with live preview. The
-[example app](https://github.com/sakuga-software/genga/tree/main/examples/react-router) has every
-route module.
+shows the config, the instance, the route for `genga.handle` and a page with live preview. The
+[example app](https://github.com/sakuga-software/genga/tree/main/examples/react-router) is a
+complete site.
 
 ## New in 0.4
 
@@ -117,6 +118,7 @@ The [changelog](https://github.com/sakuga-software/genga/blob/main/CHANGELOG.md)
 - [Headless server](https://github.com/sakuga-software/genga/blob/main/docs/headless-server.md)
 - [Public API](https://github.com/sakuga-software/genga/blob/main/docs/api.md)
 - [MCP for AI agents](https://github.com/sakuga-software/genga/blob/main/docs/mcp.md)
+- [Framework adapters](https://github.com/sakuga-software/genga/blob/main/docs/adapters.md)
 - [Security model](https://github.com/sakuga-software/genga/blob/main/docs/security.md)
 
 ## License
