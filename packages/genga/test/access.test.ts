@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { defineConfig } from '../src';
 import { can } from '../src/access';
-import { createUser, useGenga } from './helpers';
+import { createGenga, type Genga } from '../src/server';
+import { TEST_URL } from './global-setup';
+import { createUser, SITE, testConfig, useGenga } from './helpers';
 
 describe('access matrix', () => {
   const admin = { id: 'a', role: 'admin' as const };
@@ -84,5 +87,41 @@ describe('access in the services', () => {
       `documents/${own.id}/publish`,
     );
     expect(response.status).toBe(403);
+  });
+});
+
+describe('a collection whose update is for editors only', () => {
+  const journal = testConfig.collections.journal;
+  const readOnlyConfig = defineConfig({
+    ...testConfig,
+    collections: { journal: { ...journal, access: { update: ['admin', 'editor'], ownOnly: [] } } },
+  });
+  let genga: Genga;
+
+  beforeAll(async () => {
+    genga = createGenga(readOnlyConfig, {
+      databaseUrl: TEST_URL,
+      siteUrl: SITE,
+      scheduler: false,
+      secureCookies: false,
+      logger: { info: () => {}, warn: () => {}, error: console.error },
+    });
+    await genga.ready();
+  });
+
+  afterAll(async () => {
+    await genga.close();
+  });
+
+  it('gives the author a document it can read but not update', async () => {
+    const editor = await createUser(genga, 'editor');
+    const author = await createUser(genga, 'author');
+    const created = await genga.documents.create(editor, 'journal', { title: 'Shared' });
+    expect((await genga.documents.get(editor, created.id)).canUpdate).toBe(true);
+    const seen = await genga.documents.get(author, created.id);
+    expect(seen).toMatchObject({ canUpdate: false, canPublish: false });
+    await expect(genga.documents.saveDraft(author, created.id, { title: 'x' }, seen.draftRev)).rejects.toMatchObject({
+      status: 403,
+    });
   });
 });

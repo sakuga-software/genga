@@ -12,8 +12,10 @@ type VersionsDrawerProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   versions: VersionSummary[];
-  onRestore: (versionId: string) => Promise<void>;
-  onSaveVersion: (note: string) => Promise<void>;
+  /** Null hides the restore buttons. */
+  onRestore: ((versionId: string) => Promise<void>) | null;
+  /** Null hides the form that saves a version. */
+  onSaveVersion: ((note: string) => Promise<void>) | null;
 };
 
 export function VersionsDrawer({ isOpen, onOpenChange, versions, onRestore, onSaveVersion }: VersionsDrawerProps) {
@@ -33,27 +35,29 @@ export function VersionsDrawer({ isOpen, onOpenChange, versions, onRestore, onSa
               <Drawer.Heading className="genga-display">{t('versions')}</Drawer.Heading>
             </Drawer.Header>
             <Drawer.Body className="flex flex-col gap-6">
-              <form
-                className="flex flex-col items-start gap-2"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  setSaving(true);
-                  try {
-                    await onSaveVersion(note);
-                    setNote('');
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-              >
-                <TextField value={note} onChange={setNote} className="w-full" maxLength={200}>
-                  <Label>{t('noteLabel')}</Label>
-                  <Input placeholder={t('notePlaceholder')} />
-                </TextField>
-                <Button type="submit" variant="secondary" isPending={saving}>
-                  {t('saveVersion')}
-                </Button>
-              </form>
+              {onSaveVersion && (
+                <form
+                  className="flex flex-col items-start gap-2"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    setSaving(true);
+                    try {
+                      await onSaveVersion(note);
+                      setNote('');
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                >
+                  <TextField value={note} onChange={setNote} className="w-full" maxLength={200}>
+                    <Label>{t('noteLabel')}</Label>
+                    <Input placeholder={t('notePlaceholder')} />
+                  </TextField>
+                  <Button type="submit" variant="secondary" isPending={saving}>
+                    {t('saveVersion')}
+                  </Button>
+                </form>
+              )}
               <ol className="flex flex-col gap-2" aria-label={t('history')}>
                 {versions.map((version) => (
                   <li key={version.id} className="flex items-start gap-3 rounded-lg border border-[var(--border)] p-3">
@@ -74,14 +78,16 @@ export function VersionsDrawer({ isOpen, onOpenChange, versions, onRestore, onSa
                         {version.note ? ` · ${version.note}` : ''}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => setConfirm(version)}
-                      aria-label={t('restoreVersionOf', { date: formatDateTime(version.createdAt) })}
-                    >
-                      {t('restore')}
-                    </Button>
+                    {onRestore && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => setConfirm(version)}
+                        aria-label={t('restoreVersionOf', { date: formatDateTime(version.createdAt) })}
+                      >
+                        {t('restore')}
+                      </Button>
+                    )}
                   </li>
                 ))}
                 {versions.length === 0 && <li className="text-sm text-[var(--muted)]">{t('empty')}</li>}
@@ -112,7 +118,7 @@ export function VersionsDrawer({ isOpen, onOpenChange, versions, onRestore, onSa
                   if (!confirm) return;
                   setRestoring(true);
                   try {
-                    await onRestore(confirm.id);
+                    await onRestore?.(confirm.id);
                     setConfirm(null);
                     onOpenChange(false);
                   } finally {

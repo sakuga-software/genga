@@ -26,6 +26,7 @@
   "versionSaved": "Version saved",
   "back": "Back: {collection}",
   "versions": "Versions",
+  "readOnly": "Read only: you cannot change this document.",
   "unpublish": "Unpublish",
   "publish": "Publish",
   "publishChanges": "Publish changes",

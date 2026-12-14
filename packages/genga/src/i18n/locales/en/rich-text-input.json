@@ -2,6 +2,7 @@
   "formats": {
     "heading-2": "Heading",
     "heading-3": "Subheading",
+    "heading-4": "Minor heading",
     "bold": "Bold",
     "italic": "Italic",
     "underline": "Underline",

@@ -26,6 +26,7 @@
   "versionSaved": "Version enregistrée",
   "back": "Retour : {collection}",
   "versions": "Versions",
+  "readOnly": "Lecture seule : vous ne pouvez pas modifier ce document.",
   "unpublish": "Dépublier",
   "publish": "Publier",
   "publishChanges": "Publier les modifications",

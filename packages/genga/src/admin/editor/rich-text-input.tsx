@@ -8,6 +8,7 @@ import {
   Code,
   Heading2,
   Heading3,
+  Heading4,
   Italic,
   Link2,
   List,
@@ -57,6 +58,12 @@ const BLOCK_FORMATS: Format[] = [
     icon: <Heading3 aria-hidden className={ICON} />,
     isActive: (editor) => editor.isActive('heading', { level: 3 }),
     toggle: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+  },
+  {
+    id: 'heading-4',
+    icon: <Heading4 aria-hidden className={ICON} />,
+    isActive: (editor) => editor.isActive('heading', { level: 4 }),
+    toggle: (editor) => editor.chain().focus().toggleHeading({ level: 4 }).run(),
   },
 ];
 

@@ -2,6 +2,7 @@
   "formats": {
     "heading-2": "Titre",
     "heading-3": "Sous-titre",
+    "heading-4": "Intertitre",
     "bold": "Gras",
     "italic": "Italique",
     "underline": "Souligné",
