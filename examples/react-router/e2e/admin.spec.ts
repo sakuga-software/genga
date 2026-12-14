@@ -160,6 +160,31 @@ test('a reload keeps the editor, and the collection lists the post', async () =>
   await checkScreen(page, 'collection');
 });
 
+test('a global opens from the sidebar, publishes to the site, and keeps its editor on reload', async ({ request }) => {
+  await page.goto(`${SITE}/admin`);
+  await page.getByRole('link', { name: 'Site settings' }).first().click();
+  await expect(page).toHaveURL(`${SITE}/admin/globals/site`);
+  await expect(page.getByRole('heading', { name: 'Site settings' })).toBeVisible();
+  const tagline = page.getByLabel('Tagline');
+  await expect(tagline).toHaveValue('A site made with Genga.');
+  await expect(page.getByLabel('Slug', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  const autosave = page.waitForResponse(
+    (response) => response.url().endsWith('/draft') && response.request().method() === 'PUT' && response.ok(),
+  );
+  await tagline.fill('Notes from the end-to-end test.');
+  await autosave;
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published on the site.').first()).toBeVisible();
+  expect(await (await request.get(`${SITE}/`)).text()).toContain('Notes from the end-to-end test.');
+  await checkScreen(page, 'global');
+
+  await page.reload();
+  await expect(page.getByLabel('Tagline')).toHaveValue('Notes from the end-to-end test.');
+  await page.getByRole('link', { name: 'Back to the dashboard' }).click();
+  await expect(page).toHaveURL(`${SITE}/admin`);
+});
+
 test('a restore and a reload after a conflict show the new draft in every field', async () => {
   const numbers = (readingTime: number, sourceYear: number, quoteYear: number) => ({
     readingTime,

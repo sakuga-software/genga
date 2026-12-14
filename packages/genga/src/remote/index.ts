@@ -8,9 +8,10 @@ export {
   type ListQuery,
   type PreviewInput,
   type PublicDocument,
+  type PublicGlobal,
   type SitemapEntry,
 } from '../source';
-export { ALL_TAG, GENGA_EVENT_TYPES, tagsFor, type GengaEvent, type GengaEventType } from '../events';
+export { ALL_TAG, GENGA_EVENT_TYPES, globalTagsFor, tagsFor, type GengaEvent, type GengaEventType } from '../events';
 export {
   verifyWebhook,
   WebhookVerificationError,

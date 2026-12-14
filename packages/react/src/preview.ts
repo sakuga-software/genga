@@ -1,5 +1,5 @@
 import type { PublicDocument } from 'genga/remote';
-import { connectBridge, type PreviewHead } from 'genga/preview';
+import { connectDocumentPreview, type PreviewHead } from 'genga/preview';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 const drafts = new Map<string, Record<string, unknown>>();
@@ -23,6 +23,11 @@ export type PreviewDataOptions = {
   /** Called after each autosave of the editor, for data that renders on the server only. */
   onSaved?: (draftRev: number) => void;
   /**
+   * Called with a fresh preview token, before the current one expires. `previewToken(doc.id)`
+   * gives it too, for a page that loads the draft again on the server.
+   */
+  onToken?: (token: string) => void;
+  /**
    * Gives the title and the meta tags of a draft, for example the values of the `meta` of the
    * route. The preview updates them at each change, because a framework sets them at load only.
    */
@@ -40,19 +45,22 @@ export function usePreviewData<T>(
 ): PublicDocument<T> {
   const { adminOrigin } = options;
   const onSaved = useRef(options.onSaved);
+  const onToken = useRef(options.onToken);
   const head = useRef(options.head);
   useEffect(() => {
     onSaved.current = options.onSaved;
+    onToken.current = options.onToken;
     head.current = options.head;
   });
   useEffect(
     () =>
       preview
-        ? connectBridge({
+        ? connectDocumentPreview({
             documentId: doc.id,
             adminOrigin: adminOrigin ?? window.location.origin,
             onDraft: (data) => setDraft(doc.id, data),
             onSaved: (draftRev) => onSaved.current?.(draftRev),
+            onToken: (token) => onToken.current?.(token),
             head: (data) => head.current?.(data) ?? {},
           })
         : undefined,

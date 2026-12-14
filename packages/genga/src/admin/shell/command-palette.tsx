@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Header, Kbd, Menu, MenuItem, MenuSection, Modal, SearchField } from '@heroui/react';
-import { FilePlus, FileText, Image, KeyRound, LayoutDashboard, Users } from 'lucide-react';
+import { FilePlus, FileText, Image, KeyRound, LayoutDashboard, SlidersHorizontal, Users } from 'lucide-react';
 import { Autocomplete, useFilter, type Key } from 'react-aria-components';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../client/api';
-import type { CollectionNav, DocumentSummary } from '../../types';
+import type { CollectionNav, DocumentSummary, GlobalNav } from '../../types';
 import { adminPath } from '../../client/admin-path';
 import { messages } from '../../i18n/admin';
 import en from '../../i18n/locales/en/command-palette.json';
@@ -16,6 +16,7 @@ type CommandPaletteProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   collections: CollectionNav[];
+  globals: GlobalNav[];
   canManageUsers: boolean;
 };
 
@@ -51,7 +52,7 @@ function CommandSection({ title, commands }: { title: string; commands: Command[
  * ⌘K palette: jump to a page, a collection or a document, or create a document.
  * A search field filters a menu. The arrow keys move the virtual focus, and Enter runs the command.
  */
-export function CommandPalette({ isOpen, onOpenChange, collections, canManageUsers }: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onOpenChange, collections, globals, canManageUsers }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { contains } = useFilter({ sensitivity: 'base' });
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
@@ -82,6 +83,11 @@ export function CommandPalette({ isOpen, onOpenChange, collections, canManageUse
       id: `go:${adminPath()}/collections/${collection.name}`,
       label: collection.label,
       icon: <FileText aria-hidden className={ICON} />,
+    })),
+    ...globals.map((global) => ({
+      id: `go:${adminPath()}/globals/${global.name}`,
+      label: global.label,
+      icon: <SlidersHorizontal aria-hidden className={ICON} />,
     })),
     { id: `go:${adminPath()}/media`, label: t('media'), icon: <Image aria-hidden className={ICON} /> },
     ...(canManageUsers

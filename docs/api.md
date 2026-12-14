@@ -88,7 +88,8 @@ Errors have one shape:
         { "width": 480, "url": "https://cms.example.com/media/4f1c…e9-w480.webp" },
         { "width": 960, "url": "https://cms.example.com/media/4f1c…e9-w960.webp" },
         { "width": 1600, "url": "https://cms.example.com/media/4f1c…e9-w1600.webp" }
-      ]
+      ],
+      "lqip": "data:image/webp;base64,UklGRkAAAABXRUJQ…"
     },
     "publishedDate": "2026-11-23",
     "tags": ["news"],
@@ -114,7 +115,8 @@ Errors have one shape:
   `[]`, `false`).
 - A `media` field is a media object or `null`. Its `url` and `sizes[].url` are absolute, from
   `GENGA_PUBLIC_URL`. `sizes` holds WebP copies 480, 960 and 1600 pixels wide, when the
-  original is wider.
+  original is wider. `lqip` is a blurred preview of an image, 16 pixels wide, as a WebP data URI
+  of less than 1 KB: show it while the image loads. It is `null` for a PDF and an animated GIF.
 - A `richText` field is the TipTap JSON plus `html`: the same markup as `<RichText>` of
   `genga/client`, rendered on the server from an allowlist. The HTML is safe to insert with
   `innerHTML`. Links to other sites get `target="_blank" rel="noopener noreferrer"`.
@@ -131,7 +133,7 @@ Errors have one shape:
 
 ### `GET /api/v1/collections`
 
-The collections and the blocks, with their field schemas.
+The collections, the [globals](./configuration.md#globals) and the blocks, with their field schemas.
 
 ```sh
 curl https://cms.example.com/api/v1/collections
@@ -149,6 +151,7 @@ curl https://cms.example.com/api/v1/collections
       "fields": { "title": { "type": "text", "label": "Titre", "required": true }, "…": {} }
     }
   ],
+  "globals": [{ "name": "site-settings", "label": "Site settings", "fields": { "…": {} } }],
   "blocks": [{ "type": "quote", "label": "Citation", "fields": { "…": {} } }]
 }
 ```
@@ -208,6 +211,25 @@ if (response.redirected) return redirectTo(`/blog/${(await response.json()).docu
 
 One published document by id: `{ "document": { … } }`.
 
+### `GET /api/v1/globals`
+
+The globals and their field schemas: `{ "globals": [ … ] }`.
+
+### `GET /api/v1/globals/{name}`
+
+The published version of a global. A global that is unknown or not published gives a 404.
+
+```json
+{
+  "global": {
+    "name": "site-settings",
+    "versionId": "4c1e…",
+    "publishedAt": "2026-12-14T10:00:00.000Z",
+    "data": { "tagline": "A site", "logo": { "url": "https://cms.example.com/media/…", "…": "…" } }
+  }
+}
+```
+
 ### `GET /api/v1/media/{id}`
 
 The metadata of a media item: the media object plus `size` (bytes) and `createdAt`.
@@ -221,6 +243,7 @@ The metadata of a media item: the media object plus `size` (bytes) and `createdA
     "width": 1200,
     "height": 600,
     "sizes": [],
+    "lqip": "data:image/webp;base64,…",
     "size": 48213,
     "createdAt": "…"
   }

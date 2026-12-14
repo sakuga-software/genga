@@ -90,5 +90,7 @@
   "untitled": "Untitled",
   "untitledSlug": "untitled",
   "blockTypeMissing": "(empty)",
-  "tokenExpiryInvalid": "The expiry date is not valid."
+  "tokenExpiryInvalid": "The expiry date is not valid.",
+  "unknownGlobal": "Unknown global: {name}",
+  "globalNotDeletable": "A global cannot be deleted. Unpublish it instead."
 }

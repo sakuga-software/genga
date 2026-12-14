@@ -329,7 +329,60 @@ describe('the two sources', () => {
     expect(hints).toEqual([['genga', 'genga:c:journal']]);
   });
 
-  it('refuses a url that is not an origin', () => {
-    expect(() => createRemoteSource({ url: 'not a url' })).toThrow(/origin/);
+  it('refuses a url that is not an http origin', () => {
+    for (const url of [
+      'not a url',
+      'https://cms.example.com/cms',
+      'https://cms.example.com/?a=1',
+      'https://user:secret@cms.example.com',
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+    ]) {
+      expect(() => createRemoteSource({ url }), url).toThrow(/origin/);
+    }
+    expect(() => createRemoteSource({ url: 'https://user:secret@cms.example.com' })).not.toThrow(/secret/);
+    expect(() => createRemoteSource({ url: 'https://cms.example.com/' })).not.toThrow();
+    expect(() => createRemoteSource({ url: SITE, timeout: 0 })).toThrow(/timeout/);
+  });
+
+  it('turns a timeout, a network failure and a body that is not JSON into a GengaSourceError', async () => {
+    const hanging = createRemoteSource({
+      url: SITE,
+      timeout: 50,
+      fetch: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    });
+    await expect(hanging.getDocument('journal', 'live')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+
+    const deaf = createRemoteSource({ url: SITE, timeout: 50, fetch: () => new Promise<Response>(() => {}) });
+    await expect(deaf.getDocument('journal', 'live')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+
+    const stalled = () => new ReadableStream({ start() {} });
+    const slowBody = createRemoteSource({
+      url: SITE,
+      timeout: 50,
+      fetch: async () => new Response(stalled(), { status: 200 }),
+    });
+    await expect(slowBody.listDocuments('journal')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+    const slowError = createRemoteSource({
+      url: SITE,
+      timeout: 50,
+      fetch: async () => new Response(stalled(), { status: 500 }),
+    });
+    await expect(slowError.listDocuments('journal')).rejects.toMatchObject({ status: 504, code: 'network_error' });
+
+    const offline = createRemoteSource({
+      url: SITE,
+      fetch: async () => {
+        throw new TypeError('fetch failed');
+      },
+    });
+    await expect(offline.listDocuments('journal')).rejects.toMatchObject({ status: 502, code: 'network_error' });
+
+    const html = createRemoteSource({ url: SITE, fetch: async () => new Response('<html>', { status: 200 }) });
+    await expect(html.sitemap()).rejects.toMatchObject({ status: 502, code: 'bad_response' });
+    await expect(html.getDocument('journal', 'live')).rejects.toBeInstanceOf(GengaSourceError);
   });
 });

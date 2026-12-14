@@ -342,6 +342,8 @@ type GengaEvent = {
     | 'document.unpublished'
     | 'document.deleted'
     | 'document.slug_changed' // with document.published, when a publish changes the slug
+    | 'global.published'
+    | 'global.unpublished'
     | 'media.updated' // alt text or file change
     | 'media.deleted';
   at: string; // ISO time

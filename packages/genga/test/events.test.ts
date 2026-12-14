@@ -171,7 +171,8 @@ describe('publish events', () => {
       path: '/journal/hello-events',
       previous: null,
       versionId: post.versionId,
-      tags: ['genga:c:journal', 'genga:d:journal:hello-events'],
+      // The global site-settings has a relation to journal.
+      tags: ['genga:c:journal', 'genga:d:journal:hello-events', 'genga:g:site-settings'],
     });
     expect(seen).toEqual([{ event: rows[0].event, live: true }]);
     expect(all).toEqual(['document.published']);
@@ -188,7 +189,12 @@ describe('publish events', () => {
     expect(rows.map((row) => row.type)).toEqual(['document.published', 'document.slug_changed']);
     for (const { event } of rows) {
       expect(event.previous).toEqual({ slug: 'first-name', path: '/journal/first-name' });
-      expect(event.tags).toEqual(['genga:c:journal', 'genga:d:journal:second-name', 'genga:d:journal:first-name']);
+      expect(event.tags).toEqual([
+        'genga:c:journal',
+        'genga:d:journal:second-name',
+        'genga:d:journal:first-name',
+        'genga:g:site-settings',
+      ]);
     }
     expect(rows[0].event.id).not.toBe(rows[1].event.id);
   });

@@ -55,6 +55,7 @@ export function fakeSource() {
     resolveRoute,
     getDraft,
     sitemap: vi.fn(),
+    getGlobal: vi.fn(),
     tagsFor: vi.fn(() => []),
   } as unknown as GengaSource;
   return { source, getDraft, resolveRoute };

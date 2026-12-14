@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import { blockSchemas, type GengaConfig } from '../config';
+import { blockSchemas, withGlobals, type GengaConfig } from '../config';
 import type { PublicUser } from '../types';
 import { normalizeLocale, type Locale } from '../i18n';
 import { createAdmin, createAdminViews } from './admin';
@@ -180,7 +180,7 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
   });
   const ctx: GengaContext = {
     sql,
-    config,
+    config: withGlobals(config),
     blocks: blockSchemas(config),
     storage: options.storage ?? localStorageAdapter(options.mediaDir ?? './data/media'),
     cache: new PublishedCache(),
@@ -283,6 +283,7 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     resolveRoute: source.resolveRoute,
     getDraft: source.getDraft,
     sitemap: source.sitemap,
+    getGlobal: source.getGlobal,
     tagsFor: source.tagsFor,
     config,
     sql,
@@ -365,7 +366,7 @@ export { GengaError } from './errors';
 export { isAllowedOrigin } from './origin';
 export type { GengaHandler, HandleContext } from './handle';
 export type { GengaEventListener, GengaEvents, WebhookConfig, WebhookDeliveryOptions } from './events';
-export { tagsFor, type GengaEvent, type GengaEventType } from '../events';
+export { globalTagsFor, tagsFor, type GengaEvent, type GengaEventType } from '../events';
 export { signWebhook, verifyWebhook, WebhookVerificationError } from '../webhooks';
 export { PUBLIC_API_PATH, type PublicApiOptions } from './public-api';
 export {
@@ -377,6 +378,7 @@ export {
   type ListQuery,
   type PreviewInput,
   type PublicDocument,
+  type PublicGlobal,
   type SitemapEntry,
 } from '../source';
 export { clientIp, hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from './auth';

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import {
   createGenga,
@@ -92,6 +93,62 @@ describe('media', () => {
     expect(served.headers.get('cache-control')).toContain('immutable');
     expect((await ctx.genga.media.serve('../../etc/passwd')).status).toBe(404);
     expect((await ctx.genga.media.serve(`${'a'.repeat(64)}.png`)).status).toBe(404);
+  });
+
+  it('gives an image a blurred preview of less than 1 KB, and a PDF none', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const { media } = await ctx.genga.media.upload(editor, await pngFile('lqip.png', { r: 10, g: 120, b: 200 }));
+    expect(media.lqip).toMatch(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
+    expect(media.lqip!.length).toBeGreaterThan(30);
+    expect(media.lqip!.length).toBeLessThan(1024);
+    const preview = await sharp(Buffer.from(media.lqip!.split(',')[1], 'base64')).metadata();
+    expect(preview).toMatchObject({ format: 'webp', width: 16, height: 8 });
+
+    const pdf = await ctx.genga.media.upload(editor, pdfFile('lqip.pdf'));
+    expect(pdf.media.lqip).toBeNull();
+  });
+
+  it('gives an animated GIF no blurred preview, and a still GIF one', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const frame = { width: 8, height: 8, channels: 4 as const, background: { r: 200, g: 30, b: 30, alpha: 1 } };
+    const still = await sharp({ create: frame }).gif().toBuffer();
+    const animated = await sharp(
+      [
+        still,
+        await sharp({ create: { ...frame, background: { r: 0, g: 0, b: 255, alpha: 1 } } })
+          .gif()
+          .toBuffer(),
+      ],
+      {
+        join: { animated: true },
+      },
+    )
+      .gif()
+      .toBuffer();
+    const stillMedia = await ctx.genga.media.upload(editor, new File([still], 'still.gif', { type: 'image/gif' }));
+    const animatedMedia = await ctx.genga.media.upload(
+      editor,
+      new File([animated], 'animated.gif', { type: 'image/gif' }),
+    );
+    expect(stillMedia.media.lqip).toMatch(/^data:image\/webp;base64,/);
+    expect(animatedMedia.media.lqip).toBeNull();
+  });
+
+  it('computes the blurred preview of older images from their stored file', async () => {
+    const editor = await createUser(ctx.genga, 'editor');
+    const image = await ctx.genga.media.upload(editor, await pngFile('older.png', { r: 1, g: 2, b: 3 }));
+    const pdf = await ctx.genga.media.upload(editor, pdfFile('older.pdf'));
+    const lost = await ctx.genga.media.upload(editor, await pngFile('lost.png', { r: 3, g: 2, b: 1 }));
+    await ctx.genga.sql`UPDATE genga_media SET lqip = NULL`;
+    await ctx.genga.sql`UPDATE genga_media SET key = ${`${'0'.repeat(64)}.png`} WHERE id = ${lost.media.id}`;
+
+    expect(await ctx.genga.media.backfillLqip({ batch: 1 })).toBe(1);
+    const rows = await ctx.genga.sql<{ id: string; lqip: string | null }[]>`SELECT id, lqip FROM genga_media`;
+    const lqipOf = (id: string) => rows.find((row) => row.id === id)?.lqip;
+    expect(lqipOf(image.media.id)).toBe(image.media.lqip);
+    expect(lqipOf(pdf.media.id)).toBeNull();
+    expect(lqipOf(lost.media.id)).toBeNull();
+    expect(await ctx.genga.media.backfillLqip()).toBe(0);
   });
 
   it('refuses to delete a media that a draft or a published version references', async () => {

@@ -10,6 +10,7 @@ const event: GengaEvent = {
   type: 'document.published',
   at: '2026-11-26T10:00:00.000Z',
   collection: 'posts',
+  global: null,
   documentId: 'doc',
   slug: 'hello',
   path: '/blog/hello',

@@ -104,7 +104,8 @@ export type BridgeOptions = {
 
 /**
  * Connects a page in the preview frame to the editor. It sends `genga:ready`, applies
- * drafts and focus, and sends a click on a block. It does nothing outside a frame.
+ * drafts and focus, and sends a click on a block. A click on a link in a block does not
+ * navigate; the other controls of a block keep their own click. It does nothing outside a frame.
  * Returns the function that disconnects it.
  */
 export function connectBridge({ documentId, adminOrigin, onDraft, onSaved, onToken, head }: BridgeOptions): () => void {
@@ -141,10 +142,10 @@ export function connectBridge({ documentId, adminOrigin, onDraft, onSaved, onTok
   };
 
   const onClick = (event: MouseEvent) => {
-    const target = event.target instanceof Element ? event.target.closest('[data-genga-block-id]') : null;
+    if (!(event.target instanceof Element)) return;
+    const target = event.target.closest('[data-genga-block-id]');
     if (!target) return;
-    event.preventDefault();
-    event.stopPropagation();
+    if (event.target.closest('a[href]')) event.preventDefault();
     post({
       type: 'genga:select',
       documentId,

@@ -29,6 +29,7 @@ interface GengaSource {
   resolveRoute<T>(request: Request | PreviewInput, collection: string, slug: string): Promise<GengaRouteResult<T>>;
   getDraft<T>(documentId: string, token: string): Promise<PublicDocument<T> | null>;
   sitemap(): Promise<{ path: string; lastModified: string | null }[]>;
+  getGlobal<T>(name: string): Promise<PublicGlobal<T> | null>;
   tagsFor(collection: string, slug?: string): string[];
 }
 ```
@@ -39,6 +40,8 @@ interface GengaSource {
   `sort`. A bad query or an unknown collection throws a `GengaSourceError` with `status` and
   `code`, the same in both modes.
 - `sitemap` gives the path and the time of the last publish of every published document.
+- `getGlobal` gives the published version of a [global](./configuration.md#globals), or `null`
+  for an unknown or unpublished global. Tag the read with `globalTagsFor(name)`.
 - `tagsFor` gives the cache tags of a read. The [publish events](./events.md) carry the same
   tags.
 
@@ -76,11 +79,12 @@ token; it asks the server to check each one.
 
 ## Remote options
 
-| Option   | Purpose                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `url`    | The origin of the Genga server, for example `https://cms.example.com`.                                                                                                               |
-| `schema` | Your config. Its collections give the cache tags of `sitemap()`, so a publish invalidates it. It also gives the path of a renamed slug when the server does not send it (Genga 0.2). |
-| `fetch`  | `(url, init, { tags, preview }) => Promise<Response>`. Add framework cache hints here, for example Next tags.                                                                        |
+| Option    | Purpose                                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url`     | The origin of the Genga server, for example `https://cms.example.com`. A URL with a path, a query or credentials, or that is not `http` or `https`, throws: a server behind `/cms` needs its own origin.                       |
+| `schema`  | Your config. Its collections give the cache tags of `sitemap()`, so a publish invalidates it. It also gives the path of a renamed slug when the server does not send it (Genga 0.2).                                           |
+| `fetch`   | `(url, init, { tags, preview }) => Promise<Response>`. Add framework cache hints here, for example Next tags. Pass `init.signal` on to `fetch`: the source also stops a read that ignores it, but the request then stays open. |
+| `timeout` | Milliseconds before a read fails, body included. Default: `10000`.                                                                                                                                                             |
 
 ```ts
 createRemoteSource({
@@ -89,6 +93,14 @@ createRemoteSource({
     fetch(url, preview ? { ...init, cache: 'no-store' } : { ...init, next: { tags } }),
 });
 ```
+
+A read that fails throws a `GengaSourceError`, also when the server cannot be reached:
+
+| Failure                        | `status` | `code`          |
+| ------------------------------ | -------- | --------------- |
+| No answer before `timeout`     | 504      | `network_error` |
+| Network failure (DNS, refused) | 502      | `network_error` |
+| An answer that is not JSON     | 502      | `bad_response`  |
 
 The remote source follows the `301` of a renamed slug, or reads it when the `fetch` does not
 follow redirects. Both give the same `redirect` result.

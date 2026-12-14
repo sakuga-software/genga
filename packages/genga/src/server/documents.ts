@@ -1,6 +1,6 @@
 import type { Sql, TransactionSql } from 'postgres';
 import { can, isOwnOnly, type DocumentAction } from '../access';
-import type { CollectionConfig } from '../config';
+import { contentCollections, globalCollection, globalNameOf, type CollectionConfig } from '../config';
 import { isUnderPath } from '../paths';
 import { checkFields, defaultValues, SLUG_PATTERN, tolerantRead, type ValidationIssue } from '../fields/schema';
 import { collectImageMediaRefs, collectMediaIds, collectRelationIds } from '../populate';
@@ -19,7 +19,7 @@ import { audit } from './auth';
 import type { GengaContext } from './context';
 import { badRequest, forbidden, GengaError, isUniqueViolation, notFound } from './errors';
 import { loadMediaMap } from './media';
-import { documentEvent } from './events';
+import { documentEvent, globalEvent } from './events';
 import { decodeKeyset, isKeysetTimestamp, keysetTimestamp, pageLimit, toKeysetPage } from './keyset';
 import { previewTarget } from './preview';
 import { announceCacheChange } from './cache-sync';
@@ -160,7 +160,7 @@ export function createDocuments(ctx: GengaContext) {
 
   function summarize(row: DocumentRow): DocumentSummary {
     const collection = collectionOf(row.collection);
-    const title = row.draft?.[collection.titleField];
+    const title = globalNameOf(row.collection) === null ? row.draft?.[collection.titleField] : collection.label;
     return {
       id: row.id,
       collection: row.collection,
@@ -214,6 +214,7 @@ export function createDocuments(ctx: GengaContext) {
 
   /** The WHERE clause of a list: the collection, the access of the user and the filters. */
   function listFilter(user: PublicUser, collectionName: string, options: ListFilter) {
+    if (globalNameOf(collectionName) !== null) throw notFound(text('unknownCollectionName', { name: collectionName }));
     const collection = collectionOf(collectionName);
     assertCan(user, 'read', undefined, collectionName);
     const ownOnly = isOwnOnly(user, collection.access);
@@ -277,7 +278,7 @@ export function createDocuments(ctx: GengaContext) {
 
   async function counts(user: PublicUser): Promise<Record<string, Record<DocumentStatus, number>>> {
     const result: Record<string, Record<DocumentStatus, number>> = {};
-    for (const [name, collection] of Object.entries(ctx.config.collections)) {
+    for (const [name, collection] of contentCollections(ctx.config)) {
       result[name] = { draft: 0, published: 0, changed: 0 };
       if (!can(user, 'read', collection.access)) continue;
       const ownOnly = isOwnOnly(user, collection.access);
@@ -357,7 +358,8 @@ export function createDocuments(ctx: GengaContext) {
       media: Object.fromEntries(media),
       related,
       canPublish: can(user, 'publish', collection.access, { createdBy: row.created_by }),
-      canDelete: can(user, 'delete', collection.access, { createdBy: row.created_by }),
+      canDelete:
+        globalNameOf(row.collection) === null && can(user, 'delete', collection.access, { createdBy: row.created_by }),
       schedule: await scheduleOf(row.id),
     };
   }
@@ -408,6 +410,7 @@ export function createDocuments(ctx: GengaContext) {
   }
 
   async function create(user: PublicUser, collectionName: string, input: Record<string, unknown> = {}) {
+    if (globalNameOf(collectionName) !== null) throw notFound(text('unknownCollectionName', { name: collectionName }));
     const collection = collectionOf(collectionName);
     assertCan(user, 'create', undefined, collectionName);
     const checked = checkFields(
@@ -436,6 +439,37 @@ export function createDocuments(ctx: GengaContext) {
       return created;
     });
     return { id: row.id, slug };
+  }
+
+  /**
+   * The id of the document of a global. The first read by a user who can read the global creates
+   * it with the default values. It has no author, so a role in `ownOnly` cannot read it.
+   */
+  async function ensureGlobal(user: PublicUser, name: string): Promise<string> {
+    const collectionName = globalCollection(name);
+    if (!Object.hasOwn(ctx.config.collections, collectionName)) throw notFound(text('unknownGlobal', { name }));
+    assertCan(user, 'read', { collection: collectionName, created_by: null });
+    const find = () => sql<{ id: string }[]>`
+      SELECT id FROM genga_documents WHERE collection = ${collectionName} AND slug = ${name} AND deleted_at IS NULL
+    `;
+    const [found] = await find();
+    if (found) return found.id;
+    const collection = collectionOf(collectionName);
+    const data = tolerantRead(collection.fields, defaultValues(collection.fields), ctx.blocks);
+    const created = await sql.begin(async (tx) => {
+      const [row] = await tx<{ id: string }[]>`
+        INSERT INTO genga_documents (collection, slug, draft, created_by, draft_updated_by)
+        VALUES (${collectionName}, ${name}, ${tx.json(data as never)}, NULL, ${user.id})
+        ON CONFLICT (collection, slug) WHERE deleted_at IS NULL DO NOTHING
+        RETURNING id
+      `;
+      if (row) await audit(tx, user.id, 'document.create', { collection: collectionName, documentId: row.id });
+      return row;
+    });
+    if (created) return created.id;
+    // Another request created it between the SELECT and the INSERT.
+    const [row] = await find();
+    return row.id;
   }
 
   /**
@@ -604,6 +638,9 @@ export function createDocuments(ctx: GengaContext) {
         RETURNING published_at
       `;
       const previousSlug = row.first_published_at && slug !== row.slug ? row.slug : null;
+      const at = new Date().toISOString();
+      const referencing = referencingCollections(ctx, row.collection);
+      const global = globalNameOf(row.collection);
       const eventInput = {
         collection: row.collection,
         documentId: id,
@@ -611,10 +648,13 @@ export function createDocuments(ctx: GengaContext) {
         path: collection.path,
         previousSlug,
         versionId: version.id,
-        at: new Date().toISOString(),
-        referencing: referencingCollections(ctx, row.collection),
+        at,
+        referencing,
       };
-      const events = [documentEvent('document.published', eventInput)];
+      const events =
+        global === null
+          ? [documentEvent('document.published', eventInput)]
+          : [globalEvent('global.published', { name: global, documentId: id, versionId: version.id, at, referencing })];
       if (previousSlug) events.push(documentEvent('document.slug_changed', eventInput));
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, affectedCollections(ctx, row.collection));
@@ -657,6 +697,8 @@ export function createDocuments(ctx: GengaContext) {
         SELECT * FROM genga_documents WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE
       `;
       if (!row) throw notFound(text('documentNotFound'));
+      const global = globalNameOf(row.collection);
+      if (remove && global !== null) throw badRequest(text('globalNotDeletable'));
       if (remove) {
         await tx`DELETE FROM genga_schedules WHERE document_id = ${id}`;
         await tx`DELETE FROM genga_redirects WHERE document_id = ${id}`;
@@ -668,18 +710,20 @@ export function createDocuments(ctx: GengaContext) {
           ${remove ? tx`, deleted_at = now()` : tx``}
         WHERE id = ${id}
       `;
-      const events = row.published_version_id
-        ? [
-            documentEvent(remove ? 'document.deleted' : 'document.unpublished', {
+      const at = new Date().toISOString();
+      const referencing = referencingCollections(ctx, row.collection);
+      const offline =
+        global === null
+          ? documentEvent(remove ? 'document.deleted' : 'document.unpublished', {
               collection: row.collection,
               documentId: id,
               slug: row.slug,
               path: collectionOf(row.collection).path,
-              at: new Date().toISOString(),
-              referencing: referencingCollections(ctx, row.collection),
-            }),
-          ]
-        : [];
+              at,
+              referencing,
+            })
+          : globalEvent('global.unpublished', { name: global, documentId: id, at, referencing });
+      const events = row.published_version_id ? [offline] : [];
       await ctx.events.record(tx, events);
       await announceCacheChange(tx, affectedCollections(ctx, row.collection));
       await audit(tx, user.id, remove ? 'document.delete' : 'document.unpublish', {
@@ -895,6 +939,7 @@ export function createDocuments(ctx: GengaContext) {
     findBySlug,
     publishedData,
     create,
+    ensureGlobal,
     saveDraft,
     updateDraft,
     publish,

@@ -1,4 +1,5 @@
 import { can, isOwnOnly } from '../access';
+import { globalNameOf } from '../config';
 import { tolerantRead } from '../fields/schema';
 import type { Fields, RelatedDocument } from '../fields/types';
 import { collectMediaIds, collectRelationIds, populate, type RelationResolver } from '../populate';
@@ -134,9 +135,8 @@ export async function relationOptions(
   collectionName: string,
   query: { search?: string; ids?: string[] },
 ): Promise<RelationOption[]> {
-  const collection = Object.hasOwn(ctx.config.collections, collectionName)
-    ? ctx.config.collections[collectionName]
-    : undefined;
+  const known = globalNameOf(collectionName) === null && Object.hasOwn(ctx.config.collections, collectionName);
+  const collection = known ? ctx.config.collections[collectionName] : undefined;
   if (!collection) return [];
   const readsAll = can(user, 'read', collection.access) && !isOwnOnly(user, collection.access);
   const readsOwn = can(user, 'read', collection.access);

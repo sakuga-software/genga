@@ -134,6 +134,12 @@ const collectionSchema = z.strictObject({
   fields: fieldsSchema,
 });
 
+const globalSchema = z.strictObject({
+  label: z.string().min(1),
+  access: accessSchema,
+  fields: fieldsSchema,
+});
+
 const configSchema = z.strictObject({
   $schema: z.string().optional(),
   collections: z
@@ -142,6 +148,12 @@ const configSchema = z.strictObject({
       collectionSchema,
     )
     .refine((value) => Object.keys(value).length > 0, 'Define at least one collection.'),
+  globals: z
+    .record(
+      z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'A global name has lowercase letters, digits or -.'),
+      globalSchema,
+    )
+    .optional(),
   blocks: z
     .array(
       z.object({
@@ -175,7 +187,7 @@ function formatIssues(error: z.ZodError): string[] {
 export function parseConfig(raw: unknown, file = 'genga.config'): GengaConfig {
   const parsed = configSchema.safeParse(raw);
   if (!parsed.success) throw new ConfigError(file, formatIssues(parsed.error));
-  const { collections, blocks, access, media } = parsed.data;
+  const { collections, globals, blocks, access, media } = parsed.data;
   try {
     return defineConfig({
       collections: Object.fromEntries(
@@ -197,6 +209,14 @@ export function parseConfig(raw: unknown, file = 'genga.config'): GengaConfig {
           return [name, config];
         }),
       ),
+      globals:
+        globals &&
+        Object.fromEntries(
+          Object.entries(globals).map(([name, global]) => [
+            name,
+            { label: global.label, fields: global.fields, access: global.access ?? access },
+          ]),
+        ),
       blocks: blocks.map(({ type, label, description, fields }) => ({ type, label, description, fields })),
       media,
     });

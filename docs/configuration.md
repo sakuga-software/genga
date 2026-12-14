@@ -155,6 +155,42 @@ actions and the roles that see only their own documents:
 access: { publish: ['admin'], ownOnly: ['author', 'editor'] }
 ```
 
+### Globals
+
+A global is one document without a slug or a URL: the navigation, the footer, the contact details
+of the site. It has a draft, versions, a publish and a scheduled publish, like the documents of a
+collection.
+
+```ts
+export default defineConfig({
+  collections: { … },
+  globals: {
+    'site-settings': {
+      label: 'Site settings',
+      fields: { tagline: text(), logo: media({ accept: 'image' }), footer: richText() },
+    },
+  },
+  blocks: [],
+});
+```
+
+- **Name.** Lower-case letters, digits and hyphens. `admin`, `media` and `api` are reserved. A
+  global has no `slug` field.
+- **Admin.** The sidebar shows the globals under **Site**. The first read of a global creates its
+  document with the default values of its fields. A global cannot be deleted: unpublish it.
+- **Read.** `genga.getGlobal('site-settings')` (or `source.getGlobal` in remote mode) gives
+  `{ name, versionId, publishedAt, data }` for the published version, or `null`. The data has the
+  public shape of a document: media objects with absolute URLs, rich text with `html`.
+- **Cache.** Tag the read with `globalTagsFor(name)`: `genga` and `genga:g:<name>`. A publish or
+  unpublish of the global gives a `global.published` or `global.unpublished` event with the tag
+  `genga:g:<name>`. A global that has a relation to a collection also gets this tag on each
+  event of that collection. With the Astro route cache, add the tags to the page that shows the
+  global: `cacheTags(Astro, globalTagsFor('site-settings'))`. Astro adds them to the tags of
+  `loadPage`.
+- **Access.** `access` takes the same options as a collection. A global has no author, so a role
+  in `ownOnly` (by default `author`) cannot read it. To give it to authors, set `ownOnly: []`.
+- **Not in v1.** A global has no live preview of the site.
+
 ## The server instance
 
 ```ts
@@ -471,7 +507,7 @@ of the config, `en` by default.
 DATABASE_URL=postgres://… npx genga-migrate && npm start
 ```
 
-`genga.ready()` also applies them, then logs a one-time setup URL if no user exists.
+`genga.ready()` also applies them, then logs a one-time setup URL if no active admin exists.
 
 ## The first admin
 
@@ -481,8 +517,10 @@ At the first start with an empty database, the server logs:
 [genga] No user yet. Create the first admin within 24 hours: https://…/admin/setup?token=…
 ```
 
-Open the link and create the account. A restart without users logs a new link. Then invite
-other users from `/admin/users`.
+Open the link and create the account. Each start without an active admin logs a new link, and
+the links of earlier starts stay valid until they expire: with two replicas, or after a restart,
+any of the five newest links works. The first admin ends every link. Then invite other users from
+`/admin/users`.
 
 ## Entries
 

@@ -1,5 +1,6 @@
 import {
   PREVIEW_PARAM,
+  globalTagsFor,
   tagsFor,
   type GengaEvent,
   type GengaRouteResult,
@@ -24,6 +25,7 @@ export type EmbeddedGenga = Pick<
   | 'resolveRoute'
   | 'getDraft'
   | 'sitemap'
+  | 'getGlobal'
   | 'tagsFor'
 >;
 
@@ -217,6 +219,13 @@ export function createEmbeddedSource(
     },
     getDraft: async (documentId, token) => instance().getDraft(documentId, token),
     sitemap: async () => cached(['sitemap'], ['genga'], () => instance().sitemap()),
+    getGlobal: async <T>(name: string) =>
+      cachedUnlessMissing(
+        ['global', name],
+        globalTagsFor(name),
+        () => instance().getGlobal<T>(name),
+        (global) => global === null,
+      ),
     tagsFor,
   };
 }
