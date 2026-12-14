@@ -10,7 +10,7 @@
     "typecheck": "astro check"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.15",
+    "@astrojs/node": "^11.2.0",
     "@genga-cms/astro": "workspace:*",
     "astro": "^7.4.14",
     "genga": "workspace:*"
