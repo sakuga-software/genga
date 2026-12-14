@@ -239,6 +239,8 @@ describe('publish events', () => {
     const post = await publishNew('Still published');
     expect((await genga.published.find('journal', post.slug))?.id).toBe(post.id);
     expect(errors).toHaveLength(1);
+    // The delivery of this event must end in this test, not in the next one.
+    await genga.deliverWebhooks();
   });
 
   it('delivers a signed webhook that a receiver accepts', async () => {
@@ -351,6 +353,24 @@ describe('publish events', () => {
     await genga.deliverWebhooks();
     const [{ count }] = await genga.sql<{ count: number }[]>`SELECT count(*)::int AS count FROM genga_events`;
     expect(count).toBe(1);
+  });
+
+  it('delivers the webhooks when the purge of ended access fails', async () => {
+    const errors: unknown[] = [];
+    genga = start({ logger: { ...quiet, error: (...args: unknown[]) => errors.push(args) } });
+    await genga.ready();
+    await genga.deliverWebhooks();
+    await genga.sql`ALTER TABLE genga_sessions RENAME TO genga_sessions_away`;
+    try {
+      calls = [];
+      clock += 2 * 3_600_000;
+      await publishNew('Delivered anyway');
+      await genga.deliverWebhooks();
+    } finally {
+      await genga.sql`ALTER TABLE genga_sessions_away RENAME TO genga_sessions`;
+    }
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(errors)).toContain('purge');
   });
 
   it('keeps undelivered events across a restart', async () => {
