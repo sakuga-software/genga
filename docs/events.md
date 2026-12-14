@@ -13,6 +13,8 @@ events, so a site that missed a webhook can catch up.
 | `document.slug_changed` | A publish that changes the slug, after `document.published` |
 | `document.unpublished`  | An unpublish of a live document                             |
 | `document.deleted`      | A delete of a live document                                 |
+| `global.published`      | A publish of a [global](./configuration.md#globals)         |
+| `global.unpublished`    | An unpublish of a live global                               |
 | `media.updated`         | A change of the alt text of a media item                    |
 | `media.deleted`         | A delete of a media item                                    |
 
@@ -25,6 +27,7 @@ slug stays private.
   "type": "document.published",
   "at": "2026-11-24T10:00:00.000Z",
   "collection": "posts",
+  "global": null,
   "documentId": "8d2f…",
   "slug": "second-name",
   "path": "/blog/second-name",
@@ -34,16 +37,21 @@ slug stays private.
 }
 ```
 
+Global events have `global` set to the name of the global, and `collection`, `slug`, `path` and
+`previous` at `null`. Events written before Genga 0.6 have no `global` field: the events endpoint
+and the webhooks give it as `null`.
+
 Media events have `collection`, `documentId`, `slug` and `path` at `null`. They do not name the
 media item: the events endpoint is public, and the item can be in drafts only.
 
 ## Cache tags
 
-| Tag                           | Means                                      | Invalidated by                             |
-| ----------------------------- | ------------------------------------------ | ------------------------------------------ |
-| `genga`                       | Everything                                 | `media.updated`, `media.deleted`           |
-| `genga:c:<collection>`        | Lists of a collection, its sitemap entries | every document event of the collection     |
-| `genga:d:<collection>:<slug>` | One document by slug                       | events of that document (old and new slug) |
+| Tag                           | Means                                      | Invalidated by                                                |
+| ----------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `genga`                       | Everything                                 | `media.updated`, `media.deleted`                              |
+| `genga:c:<collection>`        | Lists of a collection, its sitemap entries | every document event of the collection                        |
+| `genga:d:<collection>:<slug>` | One document by slug                       | events of that document (old and new slug)                    |
+| `genga:g:<name>`              | One global                                 | events of the global, and of the collections that it links to |
 
 Tag your cached reads with `tagsFor(collection, slug?)` from `genga/remote` (also exported by `genga`). It gives the tags that
 the events invalidate, so a read and its invalidation always agree.

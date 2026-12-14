@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { serializeSchema } from '../config';
+import { globalCollection, globalNameOf, serializeSchema } from '../config';
 import type { Fields } from '../fields/types';
 import { toPublicData, toPublicMedia } from '../public-data';
 import type { PublishedDocument } from '../types';
@@ -11,7 +11,7 @@ import { GengaError } from './errors';
 import { decodeKeyset } from './keyset';
 import { isListCursorValue, listOrder, type GengaPublished, type ListOrder } from './published';
 import { TokenBuckets } from './token-bucket';
-import { GengaSourceError, type DocumentPage, type ListQuery, type PublicDocument } from '../source';
+import { GengaSourceError, type DocumentPage, type ListQuery, type PublicDocument, type PublicGlobal } from '../source';
 
 export type { DocumentPage, ListQuery, PublicDocument };
 import { isUuid } from '../uuid';
@@ -67,7 +67,8 @@ export function createPublicReads({ ctx, published }: Pick<Services, 'ctx' | 'pu
   const blocks = Object.fromEntries(config.blocks.map((block) => [block.type, { fields: block.fields as Fields }]));
 
   function collectionOf(name: string | undefined) {
-    const collection = name && Object.hasOwn(config.collections, name) ? config.collections[name] : undefined;
+    const known = name && globalNameOf(name) === null && Object.hasOwn(config.collections, name);
+    const collection = known ? config.collections[name] : undefined;
     if (!name || !collection) throw notFound(`Unknown collection: ${name ?? ''}.`);
     return collection;
   }
@@ -120,7 +121,27 @@ export function createPublicReads({ ctx, published }: Pick<Services, 'ctx' | 'pu
     return moved ? { moved: { slug: moved, path: collection.path(moved) } } : null;
   }
 
-  return { collectionOf, toPublicDocument, list, bySlug, blocks };
+  /** The published version of a global in the public shape, or null. An unknown name throws a 404. */
+  async function global<T>(name: string): Promise<PublicGlobal<T> | null> {
+    const internal = globalCollection(name);
+    if (!Object.hasOwn(config.collections, internal)) throw notFound(`Unknown global: ${name}.`);
+    const found = await published.getGlobal(name);
+    if (!found) return null;
+    return {
+      name,
+      versionId: found.versionId,
+      publishedAt: found.publishedAt,
+      data: toPublicData<T>(
+        config.collections[internal].fields,
+        found.data as Record<string, unknown>,
+        blocks,
+        ctx.siteUrl,
+        config.collections,
+      ),
+    };
+  }
+
+  return { collectionOf, toPublicDocument, list, bySlug, global, blocks };
 }
 
 export type GengaPublicReads = ReturnType<typeof createPublicReads>;
@@ -176,10 +197,19 @@ export function createPublicApi(
   function schemaBody() {
     const schema = serializeSchema(config);
     return {
-      collections: Object.values(schema.collections).map((collection) => ({
-        ...collection,
-        path: config.collections[collection.name].path('{slug}'),
-      })),
+      collections: Object.values(schema.collections)
+        .filter((collection) => !collection.global)
+        .map((collection) => ({
+          ...collection,
+          path: config.collections[collection.name].path('{slug}'),
+        })),
+      globals: Object.values(schema.collections)
+        .filter((collection) => collection.global)
+        .map((collection) => ({
+          name: globalNameOf(collection.name) as string,
+          label: collection.label,
+          fields: collection.fields,
+        })),
       blocks: Object.values(schema.blocks),
     };
   }
@@ -204,7 +234,7 @@ export function createPublicApi(
       );
     }
     const doc = await published.draft(id);
-    if (!doc) throw notFound();
+    if (!doc || globalNameOf(doc.collection) !== null) throw notFound();
     return { document: reads.toPublicDocument(doc) };
   }
 
@@ -233,9 +263,15 @@ export function createPublicApi(
         { cache: 'public', cors: corsOrigins, headers: { Location: location } },
       );
     }
+    if (resource === 'globals' && !name) return json({ globals: schemaBody().globals });
+    if (resource === 'globals' && name && !sub) {
+      const found = await reads.global(name);
+      if (!found) throw notFound('This global is not published.');
+      return json({ global: found });
+    }
     if (resource === 'documents' && name && !sub) {
       const doc = await published.findById(name);
-      if (!doc) throw notFound('No published document has this id.');
+      if (!doc || globalNameOf(doc.collection) !== null) throw notFound('No published document has this id.');
       return json({ document: reads.toPublicDocument(doc) });
     }
     if (resource === 'media' && name && !sub) {

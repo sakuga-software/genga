@@ -2,13 +2,13 @@ import { can } from '../access';
 import { tolerantRead } from '../fields/schema';
 import { populate } from '../populate';
 import { isUuid } from '../uuid';
-import type { PublishedDocument } from '../types';
+import type { PublishedDocument, PublishedGlobal } from '../types';
 import type { GengaAuth } from './auth';
 import type { GengaContext } from './context';
 import { loadMediaMap } from './media';
 import { collectRelationIds, type RelationResolver } from '../populate';
 import { loadRelatedDocuments, loadRelationResolver, resolverOf } from './relations';
-import type { CollectionConfig } from '../config';
+import { contentCollections, globalCollection, globalNameOf, type CollectionConfig } from '../config';
 import type { Field } from '../fields/types';
 import { encodeKeyset, isKeysetTimestamp, keysetTimestamp, toKeysetPage, type KeysetPosition } from './keyset';
 
@@ -136,6 +136,13 @@ export function isListCursorValue(order: ListOrder) {
 
 export function createPublished(ctx: GengaContext, auth: GengaAuth) {
   const { sql } = ctx;
+
+  /** A collection of the config. The internal collections of the globals have no slug or URL. */
+  function contentCollection(name: string): CollectionConfig | undefined {
+    return globalNameOf(name) === null && Object.hasOwn(ctx.config.collections, name)
+      ? ctx.config.collections[name]
+      : undefined;
+  }
 
   async function toDocument<T>(
     row: PublishedRow,
@@ -302,7 +309,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
    * keeps each page apart, in a bounded map, as the query comes from the client.
    */
   async function page<T = Record<string, unknown>>(name: string, query: ListPageQuery): Promise<PublishedPage<T>> {
-    const collection = ctx.config.collections[name];
+    const collection = contentCollection(name);
     if (!collection) return { documents: [], total: 0, nextCursor: null };
     const after = query.after ? encodeKeyset(query.after) : null;
     const key = `page:${JSON.stringify([query.order, query.tag ?? null, query.limit, after])}`;
@@ -317,7 +324,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     name: string,
     options: { limit?: number } = {},
   ): Promise<PublishedDocument<T>[]> {
-    const collection = ctx.config.collections[name];
+    const collection = contentCollection(name);
     if (!collection) return [];
     const take = options.limit || null;
     return ctx.cache.get(name, `list:${take ?? 'all'}`, async () => {
@@ -357,7 +364,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
    * its document is published under the slug of the redirect.
    */
   async function movedSlug(collection: string, slug: string): Promise<string | null> {
-    if (!ctx.config.collections[collection]) return null;
+    if (!contentCollection(collection)) return null;
     return ctx.cache.get(collection, `redirect:${slug}`, async () => {
       const [row] = await sql<{ to_slug: string }[]>`
         SELECT r.to_slug FROM genga_redirects r
@@ -371,7 +378,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
 
   async function redirectFor(collection: string, slug: string): Promise<string | null> {
     const moved = await movedSlug(collection, slug);
-    const config = ctx.config.collections[collection];
+    const config = contentCollection(collection);
     return moved && config ? config.path(moved) : null;
   }
 
@@ -390,7 +397,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     if (previewId !== null) {
       const headers = previewHeaders();
       const user = await auth.getUser(request);
-      const config = ctx.config.collections[collection];
+      const config = contentCollection(collection);
       if (!user || !config || !isUuid(previewId)) return { kind: 'not-found', headers };
       const [row] = await sql<(PublishedRow & { draft: Record<string, unknown>; created_by: string | null })[]>`
         SELECT id, collection, slug, published_at, published_version_id AS version_id, draft, created_by
@@ -400,7 +407,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
       if (!can(user, 'read', config.access, { createdBy: row.created_by })) return { kind: 'not-found', headers };
       return { kind: 'document', doc: await toDocument<T>(row, null, row.draft), preview: true, headers };
     }
-    const doc = await find<T>(collection, slug);
+    const doc = contentCollection(collection) ? await find<T>(collection, slug) : null;
     if (doc) return { kind: 'document', doc, preview: false, headers: publicHeaders(documentEtag(doc)) };
     const location = await redirectFor(collection, slug);
     if (location) return { kind: 'redirect', location, headers: publicHeaders() };
@@ -409,7 +416,7 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
 
   async function sitemap(): Promise<{ path: string; lastModified: string | null }[]> {
     const entries: { path: string; lastModified: string | null }[] = [];
-    for (const [name, config] of Object.entries(ctx.config.collections)) {
+    for (const [name, config] of contentCollections(ctx.config)) {
       const rows = await sql<{ slug: string; created_at: Date }[]>`
         SELECT d.slug, v.created_at FROM genga_documents d JOIN genga_versions v ON v.id = d.published_version_id
         WHERE d.collection = ${name} AND d.deleted_at IS NULL ORDER BY v.created_at DESC
@@ -419,7 +426,14 @@ export function createPublished(ctx: GengaContext, auth: GengaAuth) {
     return entries;
   }
 
-  return { find, findById, draft, list, page, movedSlug, redirectFor, loadForRoute, sitemap };
+  /** The published version of a global, or null when the global is unknown or not published. */
+  async function getGlobal<T = Record<string, unknown>>(name: string): Promise<PublishedGlobal<T> | null> {
+    const doc = await find<T>(globalCollection(name), name);
+    if (!doc || doc.versionId === null) return null;
+    return { name, versionId: doc.versionId, publishedAt: doc.publishedAt, data: doc.data };
+  }
+
+  return { find, findById, draft, list, page, movedSlug, redirectFor, loadForRoute, sitemap, getGlobal };
 }
 
 export type GengaPublished = ReturnType<typeof createPublished>;

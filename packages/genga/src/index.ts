@@ -21,6 +21,7 @@ export {
   serializeSchema,
   type BlockDefinition,
   type CollectionConfig,
+  type GlobalConfig,
   type PreviewUrlInput,
   type GengaConfig,
   type SerializedSchema,
@@ -38,7 +39,7 @@ export { collectMediaIds, collectRelationIds, populate, type RelationResolver } 
 export { richTextToHtml } from './rich-text-html';
 export { toPublicData, toPublicMedia, type PublicRichText } from './public-data';
 export { slugify } from './slugify';
-export { ALL_TAG, GENGA_EVENT_TYPES, tagsFor, type GengaEvent, type GengaEventType } from './events';
+export { ALL_TAG, GENGA_EVENT_TYPES, globalTagsFor, tagsFor, type GengaEvent, type GengaEventType } from './events';
 export {
   signWebhook,
   verifyWebhook,

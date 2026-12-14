@@ -94,6 +94,7 @@ export function createApi({ ctx, auth, documents, media, users, tokens, oauth, v
     if (name === 'dashboard' && !id) return json(await views.dashboard(user));
     if (name === 'collection' && id) return json(await views.collection(user, id, params));
     if (name === 'document' && id) return json(await views.document(user, id, locale));
+    if (name === 'global' && id) return json(await views.global(user, id, locale));
     if (name === 'media' && !id) return json(await views.media(user, params));
     if (name === 'users' && !id) return json(await views.users(user));
     if (name === 'tokens' && !id) return json(await views.tokens(user));

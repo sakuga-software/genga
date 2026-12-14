@@ -1,4 +1,10 @@
-import type { GengaRouteResult, GengaSource, ListQuery, PreviewInput } from 'genga/remote';
+import {
+  globalTagsFor,
+  type GengaRouteResult,
+  type GengaSource,
+  type ListQuery,
+  type PreviewInput,
+} from 'genga/remote';
 
 /** Cached reads expire after this time, also when no webhook arrives. */
 export const DEFAULT_MAX_AGE_SECONDS = 60 * 60;
@@ -80,6 +86,10 @@ export function cachedSource(source: GengaSource, cache: TagCache) {
     },
     sitemap() {
       return cache.get(JSON.stringify(['sitemap']), ['genga'], () => source.sitemap()).value;
+    },
+    getGlobal<T>(name: string) {
+      const key = JSON.stringify(['getGlobal', name]);
+      return cache.get(key, globalTagsFor(name), () => source.getGlobal<T>(name)).value;
     },
     async resolveRoute<T>(input: Request | PreviewInput, collection: string, slug: string) {
       return (await this.resolveCached<T>(input, collection, slug)).result;

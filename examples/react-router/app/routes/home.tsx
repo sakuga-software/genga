@@ -1,18 +1,20 @@
 import { Link } from 'react-router';
-import type { PageData, PostData } from '../genga.config';
+import type { PageData, PostData, SiteData } from '../genga.config';
 import { getGenga } from '../.server/genga';
 import type { Route } from './+types/home';
 
 export async function loader() {
   const genga = getGenga();
-  if (!genga) return { enabled: false, pages: [], posts: [] };
+  if (!genga) return { enabled: false, tagline: null, pages: [], posts: [] };
   await genga.ready();
-  const [pages, posts] = await Promise.all([
+  const [pages, posts, site] = await Promise.all([
     genga.listDocuments<PageData>('pages', { limit: 100 }),
     genga.listDocuments<PostData>('posts', { limit: 10 }),
+    genga.getGlobal<SiteData>('site'),
   ]);
   return {
     enabled: true,
+    tagline: site?.data.tagline ?? null,
     pages: pages.documents.map(({ data }) => ({ slug: data.slug, title: data.title })),
     posts: posts.documents.map(({ data }) => ({ slug: data.slug, title: data.title, excerpt: data.excerpt })),
   };
@@ -21,10 +23,11 @@ export async function loader() {
 export const meta = () => [{ title: 'Genga example' }];
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { enabled, pages, posts } = loaderData;
+  const { enabled, tagline, pages, posts } = loaderData;
   return (
     <div className="stack">
       <h1>Genga example</h1>
+      {tagline && <p>{tagline}</p>}
       {!enabled && (
         <p className="note">
           The CMS is off. Set <code>DATABASE_URL</code> and restart the server.

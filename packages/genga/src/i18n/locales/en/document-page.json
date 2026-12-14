@@ -25,6 +25,7 @@
   "versionRestoredHint": "Version restored in the draft. Publish to put it online.",
   "versionSaved": "Version saved",
   "back": "Back: {collection}",
+  "backToDashboard": "Back to the dashboard",
   "versions": "Versions",
   "unpublish": "Unpublish",
   "publish": "Publish",

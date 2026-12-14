@@ -7,6 +7,7 @@ import {
   type GengaEvent,
   type GengaEventType,
 } from '../events';
+import { globalNameOf } from '../config';
 import { webhookHeaders, webhookKey } from '../webhooks';
 import type { GengaLogger } from './context';
 
@@ -55,6 +56,32 @@ const EVENTS_LOCK_ID = 7_310_442_119;
 
 type Queryable = Sql | TransactionSql;
 
+/** The cache tag of a collection, or of a global for its internal collection. */
+function collectionTag(collection: string): string {
+  const global = globalNameOf(collection);
+  return global === null ? `${ALL_TAG}:c:${collection}` : `${ALL_TAG}:g:${global}`;
+}
+
+/** A publish or unpublish of a global. It names no collection, slug or path. */
+export function globalEvent(
+  type: Extract<GengaEventType, `global.${string}`>,
+  input: { name: string; documentId: string; versionId?: string | null; at: string; referencing?: string[] },
+): GengaEvent {
+  return {
+    id: crypto.randomUUID(),
+    type,
+    at: input.at,
+    collection: null,
+    global: input.name,
+    documentId: input.documentId,
+    slug: null,
+    path: null,
+    previous: null,
+    versionId: input.versionId ?? null,
+    tags: [`${ALL_TAG}:g:${input.name}`, ...(input.referencing ?? []).map(collectionTag)],
+  };
+}
+
 /** A document event, with the path from the collection and the tags of the old and new slug. */
 export function documentEvent(
   type: Extract<GengaEventType, `document.${string}`>,
@@ -76,6 +103,7 @@ export function documentEvent(
     type,
     at: input.at,
     collection: input.collection,
+    global: null,
     documentId: input.documentId,
     slug: input.slug,
     path: input.path(input.slug),
@@ -83,7 +111,7 @@ export function documentEvent(
     versionId: input.versionId ?? null,
     tags: [
       ...documentEventTags(input.collection, input.slug, previousSlug),
-      ...(input.referencing ?? []).filter((name) => name !== input.collection).map((name) => `${ALL_TAG}:c:${name}`),
+      ...(input.referencing ?? []).filter((name) => name !== input.collection).map(collectionTag),
     ],
   };
 }
@@ -95,6 +123,7 @@ export function mediaEvent(type: 'media.updated' | 'media.deleted', at: string):
     type,
     at,
     collection: null,
+    global: null,
     documentId: null,
     slug: null,
     path: null,
@@ -262,7 +291,7 @@ export function createEventBus(
 
   async function deliver(row: ClaimedRow) {
     const hook = webhooks.find((item) => item.url === row.url) as WebhookConfig;
-    const body = JSON.stringify(row.event);
+    const body = JSON.stringify({ ...row.event, global: row.event.global ?? null });
     try {
       const headers = await webhookHeaders(hook.secret, row.id, body, Math.floor(now() / 1000));
       const response = await send(hook.url, {
@@ -353,7 +382,11 @@ export function createEventBus(
         SELECT event FROM genga_events WHERE seq > ${from.toString()} AND at >= ${since}
         ORDER BY seq LIMIT ${limit + 1}
       `;
-      return { events: rows.slice(0, limit).map((row) => row.event), hasMore: rows.length > limit };
+      // An event written before 0.6 has no `global` field.
+      return {
+        events: rows.slice(0, limit).map((row) => ({ ...row.event, global: row.event.global ?? null })),
+        hasMore: rows.length > limit,
+      };
     },
   };
 }

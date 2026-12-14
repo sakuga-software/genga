@@ -25,6 +25,7 @@
   "versionRestoredHint": "Version restaurée dans le brouillon. Publiez pour la mettre en ligne.",
   "versionSaved": "Version enregistrée",
   "back": "Retour : {collection}",
+  "backToDashboard": "Retour au tableau de bord",
   "versions": "Versions",
   "unpublish": "Dépublier",
   "publish": "Publier",

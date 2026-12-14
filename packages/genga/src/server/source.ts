@@ -8,8 +8,10 @@ import {
   type GengaSource,
   type PreviewInput,
   type PublicDocument,
+  type PublicGlobal,
   documentEtag,
 } from '../source';
+import { globalCollection, globalNameOf } from '../config';
 import { isUuid } from '../uuid';
 import type { GengaAuth } from './auth';
 import type { GengaContext } from './context';
@@ -25,7 +27,7 @@ type Services = { ctx: GengaContext; auth: GengaAuth; published: GengaPublished;
  */
 export function createEmbeddedSource({ ctx, auth, published, reads }: Services): GengaSource {
   function hasCollection(name: string) {
-    return Object.hasOwn(ctx.config.collections, name);
+    return globalNameOf(name) === null && Object.hasOwn(ctx.config.collections, name);
   }
 
   async function previewDraft<T>(input: PreviewInput, collection: string, slug: string) {
@@ -91,10 +93,15 @@ export function createEmbeddedSource({ ctx, auth, published, reads }: Services):
     async getDraft<T>(documentId: string, token: string): Promise<PublicDocument<T> | null> {
       if (!ctx.previewSecret || !verifyPreviewToken(ctx.previewSecret, token, documentId)) return null;
       const doc = await published.draft(documentId);
-      return doc ? reads.toPublicDocument<T>(doc) : null;
+      return doc && globalNameOf(doc.collection) === null ? reads.toPublicDocument<T>(doc) : null;
     },
 
     sitemap: () => published.sitemap(),
+
+    async getGlobal<T>(name: string): Promise<PublicGlobal<T> | null> {
+      if (!Object.hasOwn(ctx.config.collections, globalCollection(name))) return null;
+      return reads.global<T>(name);
+    },
 
     tagsFor,
   };
