@@ -1,4 +1,4 @@
-import { blocks, date, defineConfig, media, slug, tags, text, textarea, type FieldValues } from 'genga';
+import { array, blocks, date, defineConfig, media, number, slug, tags, text, textarea, type FieldValues } from 'genga';
 import { heroBlock } from './blocks/hero';
 import { imageBlock } from './blocks/image';
 import { quoteBlock } from './blocks/quote';
@@ -17,8 +17,17 @@ const postFields = {
   excerpt: textarea({ label: 'Excerpt', maxLength: 300, rows: 3 }),
   cover: media({ label: 'Cover image', accept: 'image' }),
   publishedDate: date({ label: 'Publication date', required: true }),
+  readingTime: number({ label: 'Reading time', description: 'In minutes.', min: 1, integer: true }),
   tags: tags({ label: 'Tags' }),
   body: blocks({ label: 'Content' }),
+  sources: array({
+    label: 'Sources',
+    itemLabel: 'Source',
+    fields: {
+      title: text({ label: 'Source title', required: true }),
+      year: number({ label: 'Year', integer: true }),
+    },
+  }),
 };
 
 export type PageData = FieldValues<typeof pageFields>;
