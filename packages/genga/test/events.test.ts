@@ -126,6 +126,8 @@ describe('publish events', () => {
     reply = () => new Response(null, { status: 204 });
     genga = start();
     await genga.ready();
+    // ready() starts a first drain of the outbox. TRUNCATE during that drain can deadlock with it.
+    await genga.deliverWebhooks();
     await genga.sql`TRUNCATE genga_events, genga_media, genga_redirects, genga_versions, genga_documents, genga_users CASCADE`;
   });
 
