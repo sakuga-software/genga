@@ -35,6 +35,8 @@ export function useDraft(options: {
   initialStatus: DocumentStatus;
   initialSlug: string;
   initialPreviewPath: string;
+  /** If true, `change` does nothing, so no save goes out. */
+  readOnly?: boolean;
 }) {
   const [data, setData] = useState(options.initialData);
   const [status, setStatus] = useState<DocumentStatus>(options.initialStatus);
@@ -106,6 +108,7 @@ export function useDraft(options: {
 
   const change = useCallback(
     (next: Record<string, unknown>) => {
+      if (options.readOnly) return;
       latest.current = next;
       dirty.current = true;
       setData(next);
@@ -113,7 +116,7 @@ export function useDraft(options: {
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void save(), AUTOSAVE_DELAY_MS);
     },
-    [save],
+    [options.readOnly, save],
   );
 
   /** Replaces the draft with server data, after a restore or a reload. */

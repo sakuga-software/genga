@@ -121,6 +121,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     initialStatus: doc.status,
     initialSlug: doc.slug,
     initialPreviewPath: doc.previewPath,
+    readOnly: !doc.canUpdate,
   });
 
   const rememberMedia = useCallback((item: MediaObject) => {
