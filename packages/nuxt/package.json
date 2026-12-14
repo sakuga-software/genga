@@ -1,6 +1,6 @@
 {
   "name": "@genga-cms/nuxt",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Genga for Nuxt: a module with published content in useGengaPage, a read cache purged by signed webhooks, the live preview of Vue blocks, and the Genga admin on the site.",
   "keywords": [
     "cms",

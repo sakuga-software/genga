@@ -1,6 +1,6 @@
 {
   "name": "@genga-cms/react-router",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Genga for React Router: one resource route for the admin, the media and MCP, and loadPage for the pages of the site.",
   "keywords": [
     "cms",
