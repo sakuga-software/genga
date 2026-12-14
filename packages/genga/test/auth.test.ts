@@ -209,6 +209,43 @@ describe('sessions', () => {
     expect(await ctx.genga.auth.ensureSetupToken()).toBeNull();
   });
 
+  it('keeps the setup link of an earlier boot valid, and ends every link at the first admin', async () => {
+    const first = await ctx.genga.auth.ensureSetupToken();
+    const second = await ctx.genga.auth.ensureSetupToken();
+    expect(first).toBeTruthy();
+    expect(second).not.toBe(first);
+    expect(await ctx.genga.auth.describeToken(first!)).toMatchObject({ kind: 'setup' });
+    expect(await ctx.genga.auth.describeToken(second!)).toMatchObject({ kind: 'setup' });
+
+    await ctx.genga.sql`UPDATE genga_tokens SET expires_at = now() - interval '1 minute' WHERE kind = 'setup'`;
+    const third = await ctx.genga.auth.ensureSetupToken();
+    const [{ count }] = await ctx.genga.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_tokens WHERE kind = 'setup'
+    `;
+    expect(count).toBe(1);
+
+    await ctx.genga.auth.acceptToken(request('/admin/setup'), third!, {
+      email: 'admin@genga.test',
+      password: 'un-mot-de-passe-long',
+    });
+    const [left] = await ctx.genga.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_tokens WHERE kind = 'setup'
+    `;
+    expect(left.count).toBe(0);
+    expect(await ctx.genga.auth.activeAdminCount()).toBe(1);
+  });
+
+  it('keeps only the five newest setup links after a restart loop', async () => {
+    const links: string[] = [];
+    for (let start = 0; start < 7; start++) links.push((await ctx.genga.auth.ensureSetupToken())!);
+    const [{ count }] = await ctx.genga.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM genga_tokens WHERE kind = 'setup'
+    `;
+    expect(count).toBe(5);
+    expect(await ctx.genga.auth.describeToken(links[0])).toBeNull();
+    expect(await ctx.genga.auth.describeToken(links[6])).toMatchObject({ kind: 'setup' });
+  });
+
   it('creates the first admin when only a disabled user exists', async () => {
     const seedUser = await createUser(ctx.genga, 'editor', 'seed@genga.invalid');
     await ctx.genga.sql`UPDATE genga_users SET disabled_at = now() WHERE id = ${seedUser.id}`;

@@ -9,6 +9,7 @@ import { RateLimiter } from './rate-limit';
 import { text } from '../i18n/messages';
 
 const SESSION_DAYS = 30;
+const MAX_SETUP_LINKS = 5;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60_000;
 const REFRESH_AFTER_MS = 60 * 60_000;
 const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
@@ -254,22 +255,33 @@ export function createAuth(ctx: GengaContext) {
     await ctx.sql`DELETE FROM genga_sessions WHERE user_id = ${userId}`;
   }
 
-  async function userCount(): Promise<number> {
+  /** The number of admins that are not disabled. */
+  async function activeAdminCount(): Promise<number> {
     const [row] = await ctx.sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM genga_users WHERE role = 'admin' AND disabled_at IS NULL
     `;
     return row.count;
   }
 
-  /** At boot, with no user, logs a one-time URL that creates the first admin. */
+  /**
+   * At boot, with no active admin, logs a one-time URL that creates the first admin. The links of
+   * earlier boots stay valid until they expire: another replica or an earlier start can have logged
+   * the link that the operator copies. The first admin removes all the links. Only the
+   * `MAX_SETUP_LINKS` newest links stay valid, so a restart loop cannot add links without limit.
+   */
   async function ensureSetupToken(): Promise<string | null> {
-    if ((await userCount()) > 0) return null;
+    if ((await activeAdminCount()) > 0) return null;
     const token = newToken();
     await ctx.sql.begin(async (tx) => {
-      await tx`DELETE FROM genga_tokens WHERE kind = 'setup'`;
+      await tx`DELETE FROM genga_tokens WHERE kind = 'setup' AND expires_at <= now()`;
       await tx`
         INSERT INTO genga_tokens (kind, token_hash, email, expires_at)
         VALUES ('setup', ${hashToken(token)}, ${ctx.adminEmail}, ${new Date(Date.now() + 24 * 60 * 60_000)})
+      `;
+      await tx`
+        DELETE FROM genga_tokens WHERE kind = 'setup' AND id NOT IN (
+          SELECT id FROM genga_tokens WHERE kind = 'setup' ORDER BY created_at DESC, id DESC LIMIT ${MAX_SETUP_LINKS}
+        )
       `;
     });
     const url = `${ctx.siteUrl}${ctx.adminPath}/setup?token=${token}`;
@@ -342,6 +354,7 @@ export function createAuth(ctx: GengaContext) {
         INSERT INTO genga_users (email, name, password_hash, role)
         VALUES (${email}, ${name}, ${passwordHash}, 'admin') RETURNING id
       `;
+      await tx`DELETE FROM genga_tokens WHERE kind = 'setup'`;
       await audit(tx, user.id, 'token.accept');
       return { cookie: await createSession(user.id, request, tx) };
     });
@@ -394,7 +407,9 @@ export function createAuth(ctx: GengaContext) {
     login,
     logout,
     revokeSessions,
-    userCount,
+    activeAdminCount,
+    /** @deprecated Use `activeAdminCount`: it counts the active admins only. Leaves at 1.0. */
+    userCount: activeAdminCount,
     ensureSetupToken,
     describeToken,
     acceptToken,

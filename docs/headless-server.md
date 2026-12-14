@@ -26,7 +26,8 @@ docker compose -f docker-compose.example.yml up
 ```
 
 1. The server logs a one-time link: `http://localhost:3000/admin/setup?token=…`. Open it and
-   create the first admin.
+   create the first admin. A restart logs a new link, and the earlier links stay valid for 24 hours
+   or until the first admin exists.
 2. Write and publish a post in the admin.
 3. Read it: `curl http://localhost:3000/api/v1/collections/posts/documents`.
 
