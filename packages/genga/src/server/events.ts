@@ -284,7 +284,10 @@ export function createEventBus(
     if (now() - prunedAt < PRUNE_EVERY_MS) return;
     prunedAt = now();
     await sql`DELETE FROM genga_events WHERE at < ${new Date(now() - PRUNE_AFTER_DAYS * 86_400_000)}`;
-    await purgeEndedAccess(sql, new Date(now()));
+    // A failed purge must not stop the webhook deliveries of this cycle.
+    await purgeEndedAccess(sql, new Date(now())).catch((error: unknown) =>
+      log.error('[genga] The purge of ended sessions and tokens failed:', error),
+    );
   }
 
   async function drainOnce() {

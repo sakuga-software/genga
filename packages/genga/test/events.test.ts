@@ -349,6 +349,24 @@ describe('publish events', () => {
     expect(count).toBe(1);
   });
 
+  it('delivers the webhooks when the purge of ended access fails', async () => {
+    const errors: unknown[] = [];
+    genga = start({ logger: { ...quiet, error: (...args: unknown[]) => errors.push(args) } });
+    await genga.ready();
+    await genga.deliverWebhooks();
+    await genga.sql`ALTER TABLE genga_sessions RENAME TO genga_sessions_away`;
+    try {
+      calls = [];
+      clock += 2 * 3_600_000;
+      await publishNew('Delivered anyway');
+      await genga.deliverWebhooks();
+    } finally {
+      await genga.sql`ALTER TABLE genga_sessions_away RENAME TO genga_sessions`;
+    }
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(errors)).toContain('purge');
+  });
+
   it('keeps undelivered events across a restart', async () => {
     reply = () => new Response(null, { status: 500 });
     await publishNew('Survives');
