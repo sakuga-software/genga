@@ -468,7 +468,7 @@ of the config, `en` by default.
 DATABASE_URL=postgres://… npx genga-migrate && npm start
 ```
 
-`genga.ready()` also applies them, then logs a one-time setup URL if no user exists.
+`genga.ready()` also applies them, then logs a one-time setup URL if no active admin exists.
 
 ## The first admin
 
@@ -478,8 +478,10 @@ At the first start with an empty database, the server logs:
 [genga] No user yet. Create the first admin within 24 hours: https://…/admin/setup?token=…
 ```
 
-Open the link and create the account. A restart without users logs a new link. Then invite
-other users from `/admin/users`.
+Open the link and create the account. Each start without an active admin logs a new link, and
+the links of earlier starts stay valid until they expire: with two replicas, or after a restart,
+any logged link works. The first admin ends every link. Then invite other users from
+`/admin/users`.
 
 ## Entries
 

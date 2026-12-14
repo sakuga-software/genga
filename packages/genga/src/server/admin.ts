@@ -255,7 +255,7 @@ export function createAdminViews({ ctx, auth, documents, media, users, tokens, o
       const next = safeNext(nextParam, ctx.adminPath);
       const page = { next, adminPath: ctx.adminPath, locale: ctx.adminLocale };
       if (await auth.getUser(request)) return { signedIn: true, needsSetup: false, ...page };
-      return { signedIn: false, needsSetup: (await auth.userCount()) === 0, ...page };
+      return { signedIn: false, needsSetup: (await auth.activeAdminCount()) === 0, ...page };
     },
 
     /** Checks the password. Throws a `GengaError` with the message for the form. */
