@@ -438,7 +438,7 @@ components:
           additionalProperties: { $ref: '#/components/schemas/Field' }
     Media:
       type: object
-      required: [id, url, filename, mime, alt, width, height, sizes]
+      required: [id, url, filename, mime, alt, width, height, sizes, lqip]
       properties:
         id: { type: string, format: uuid }
         url: { type: string, format: uri }
@@ -455,6 +455,11 @@ components:
             properties:
               width: { type: integer }
               url: { type: string, format: uri }
+        lqip:
+          type: [string, 'null']
+          description: |
+            A blurred preview of the image, 16 pixels wide, as a `data:image/webp;base64,` URI of
+            less than 1 KB. Null for other files and animated GIFs.
     RelatedDocument:
       type: object
       description: |

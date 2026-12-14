@@ -266,4 +266,11 @@ CREATE INDEX genga_redirects_document_idx ON genga_redirects (document_id);
 CREATE SEQUENCE genga_media_file_deletes;
 `,
   },
+  {
+    // The blurred preview of an image, a WebP data URI. Null for other files and animated GIFs.
+    id: '0009_media_lqip',
+    sql: `
+ALTER TABLE genga_media ADD COLUMN lqip text;
+`,
+  },
 ];
