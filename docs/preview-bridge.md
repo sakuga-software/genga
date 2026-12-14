@@ -137,6 +137,9 @@ For a click on a block to select it in the editor, put these attributes on the b
 
 `data-genga-block` is the index of the block, `data-genga-block-id` its `_id`.
 
+A click anywhere in a block selects it. A link in a block does not navigate in the preview.
+Buttons, tabs, accordions and form controls of a block keep their own click.
+
 ### React sites (Next.js, Remix, Vite)
 
 `usePreviewData` takes the admin origin as a third argument. Load the first draft with the
@@ -175,6 +178,8 @@ and `event.source`, and ignores messages for another document id. Neither side e
 Pages whose blocks render only on the server (React Server Components, `.astro`) use
 `genga:saved`: `connectPreview({ onSaved })` or `usePreviewData(doc, preview, { onSaved })`
 calls back after each autosave, and the page refreshes with the token in memory.
+Both take the token from the address bar, and keep each fresh `genga:token` of the editor:
+`previewToken(doc.id)` always gives the current one. `usePreviewData` also takes `onToken`.
 
 `usePreviewData` reads the drafts from an external store (`useSyncExternalStore`), so React
 renders again with the new data.

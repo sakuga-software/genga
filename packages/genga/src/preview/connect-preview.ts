@@ -4,6 +4,7 @@ import {
   normalizeOrigin,
   PREVIEW_PARAM,
   PREVIEW_TOKEN_PARAM,
+  type BridgeOptions,
   type PreviewHead,
 } from './bridge';
 
@@ -75,6 +76,22 @@ export type PreviewConnection = {
   token: () => string | null;
   disconnect: () => void;
 };
+
+/**
+ * Connects the bridge of `connectBridge`, and keeps the preview token of the document in memory:
+ * the token of the address bar, then each fresh token of the editor. `previewToken` gives it.
+ */
+export function connectDocumentPreview(options: BridgeOptions): () => void {
+  const params = typeof window === 'undefined' ? null : readPreviewParams();
+  if (params?.documentId === options.documentId) takeTokenFromAddressBar(params.documentId, params.token);
+  return connectBridge({
+    ...options,
+    onToken: (fresh) => {
+      tokens.set(options.documentId, fresh);
+      options.onToken?.(fresh);
+    },
+  });
+}
 
 /**
  * Connects any page to the Genga editor, in any framework or none. In a preview frame,

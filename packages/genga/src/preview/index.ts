@@ -1,4 +1,4 @@
-export { connectPreview, previewToken, readPreviewParams } from './connect-preview';
+export { connectDocumentPreview, connectPreview, previewToken, readPreviewParams } from './connect-preview';
 export type { ConnectPreviewOptions, PreviewConnection, PreviewDocument, PreviewParams } from './connect-preview';
 export {
   connectBridge,
