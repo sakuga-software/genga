@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Modal, SearchField, Spinner } from '@heroui/react';
 import { ApiError, apiRequest } from '../../client/api';
 import type { MediaItem } from '../../types';
+import { focusWhenRendered } from './focus-when-rendered';
 import { LiveRegion } from './live-region';
 import { MediaThumb } from './media-thumb';
 import { MediaUpload } from './media-upload';
@@ -153,7 +154,7 @@ function appendNew(current: MediaItem[], next: MediaItem[]): MediaItem[] {
 
 function focusMedia(item: MediaItem | undefined) {
   if (!item) return;
-  window.requestAnimationFrame(() => document.getElementById(`genga-picker-media-${item.id}`)?.focus());
+  focusWhenRendered(`#${CSS.escape(`genga-picker-media-${item.id}`)}`);
 }
 
 /** The server filters the images: a page of PDFs would show as an empty page. */

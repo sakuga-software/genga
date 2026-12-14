@@ -4,6 +4,7 @@ import { FileText, Plus } from 'lucide-react';
 import { Link, useLoaderData, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, apiRequest } from '../../client/api';
 import type { CollectionPageData, DocumentSummary } from '../../types';
+import { focusWhenRendered } from '../components/focus-when-rendered';
 import { LiveRegion } from '../components/live-region';
 import { formatDateTime } from '../components/format';
 import { PageHeader } from '../components/page-header';
@@ -206,7 +207,5 @@ function focusFirst(documents: DocumentSummary[]) {
   const first = documents[0];
   if (!first) return;
   // The table moves the focus by rows: the row is the place where the arrow keys go on from.
-  window.requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(first.id)}"]`)?.focus(),
-  );
+  focusWhenRendered(`[role="row"][data-key="${CSS.escape(first.id)}"]`);
 }
