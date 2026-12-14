@@ -135,6 +135,9 @@ export function defineConfig(config: GengaConfig): GengaConfig {
   }
   const checkRelations = (fields: Fields, where: string) => {
     for (const [name, field] of Object.entries(fields)) {
+      if (field.type === 'relation' && globalNameOf(field.to) !== null) {
+        throw new Error(`Genga: the relation field "${name}" of ${where} cannot point to a global.`);
+      }
       if (field.type === 'relation' && !Object.hasOwn(config.collections, field.to)) {
         throw new Error(
           `Genga: the relation field "${name}" of ${where} points to an unknown collection "${field.to}".`,

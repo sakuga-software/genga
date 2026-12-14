@@ -375,12 +375,8 @@ export function createMedia(ctx: GengaContext) {
     `;
     return rows.map((row) => {
       const collection = ctx.config.collections[row.collection];
-      const title =
-        globalNameOf(row.collection) !== null
-          ? collection?.label
-          : collection
-            ? row.draft?.[collection.titleField]
-            : null;
+      const isGlobal = globalNameOf(row.collection) !== null;
+      const title = collection && (isGlobal ? collection.label : row.draft?.[collection.titleField]);
       return {
         id: row.id,
         collection: row.collection,

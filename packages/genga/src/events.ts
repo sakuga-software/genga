@@ -45,12 +45,12 @@ export function tagsFor(collection: string, slug?: string | null): string[] {
   return tags;
 }
 
-/** The tags that a document event invalidates: the collection, the slug, and the old slug. */
 /** The cache tags of the read of a global: `genga` and `genga:g:<name>`. */
 export function globalTagsFor(name: string): string[] {
   return [ALL_TAG, `${ALL_TAG}:g:${name}`];
 }
 
+/** The tags that a document event invalidates: the collection, the slug, and the old slug. */
 export function documentEventTags(collection: string, slug: string, previousSlug?: string | null): string[] {
   const tags = [`${ALL_TAG}:c:${collection}`, `${ALL_TAG}:d:${collection}:${slug}`];
   if (previousSlug && previousSlug !== slug) tags.push(`${ALL_TAG}:d:${collection}:${previousSlug}`);

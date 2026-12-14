@@ -19,6 +19,12 @@ describe('defineConfig with globals', () => {
     expect(() =>
       defineConfig({ ...base, globals: { site: { label: 'S', fields: { page: { type: 'relation', to: 'pages' } } } } }),
     ).toThrow(/pages/);
+    expect(() =>
+      defineConfig({
+        ...base,
+        globals: { site: { label: 'S', fields: { page: { type: 'relation', to: 'global:site' } } } },
+      }),
+    ).toThrow(/cannot point to a global/);
   });
 
   it('refuses a collection whose name starts with the prefix of the globals', () => {

@@ -56,7 +56,6 @@ const EVENTS_LOCK_ID = 7_310_442_119;
 
 type Queryable = Sql | TransactionSql;
 
-/** A document event, with the path from the collection and the tags of the old and new slug. */
 /** The cache tag of a collection, or of a global for its internal collection. */
 function collectionTag(collection: string): string {
   const global = globalNameOf(collection);
@@ -83,6 +82,7 @@ export function globalEvent(
   };
 }
 
+/** A document event, with the path from the collection and the tags of the old and new slug. */
 export function documentEvent(
   type: Extract<GengaEventType, `document.${string}`>,
   input: {
