@@ -17,7 +17,8 @@ export function localStorageAdapter(directory: string): StorageAdapter {
     async put(key, body) {
       const target = resolve(key);
       await mkdir(path.dirname(target), { recursive: true });
-      const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
+      // Two puts of one key can run at once, so each put needs its own temporary file.
+      const temporary = `${target}.${crypto.randomUUID()}.tmp`;
       await writeFile(temporary, body);
       await rename(temporary, target);
     },
