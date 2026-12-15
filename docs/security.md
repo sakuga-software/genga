@@ -13,9 +13,19 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ## CSRF
 
-Every non-GET request must carry an `Origin` header from the allowed origins, or
-`Sec-Fetch-Site: same-origin`. A request with neither is refused. The allowed origins are the
-origin of `siteUrl` plus `allowedOrigins`.
+Every request to the admin API that is not `GET`, `HEAD` or `OPTIONS` must carry an `Origin`
+header from the allowed origins, or `Sec-Fetch-Site: same-origin`. A request with neither is
+refused. The allowed origins are the origin of `siteUrl` plus `allowedOrigins`.
+
+Two paths use no cookie, so they have other rules:
+
+- The OAuth endpoints under `<adminPath>/api/oauth/*` (token, registration, revocation) have no
+  origin check and answer `Access-Control-Allow-Origin: *`. A client authenticates with its code,
+  its PKCE verifier, its refresh token or its secret, never with a cookie. The consent page is
+  part of the admin app and needs a session.
+- The MCP endpoint accepts a request without `Origin`, from a CLI or a desktop client. A request
+  with an `Origin` must come from `mcp.allowedOrigins` (default: the allowed origins of the
+  admin). A bearer token authenticates every request.
 
 ## Login limits
 
@@ -97,9 +107,32 @@ On another origin:
 Personal access tokens (`gga_…`) authenticate the [MCP endpoint](./mcp.md). The database
 stores their SHA-256 only. Their rights are their scopes and the role of their user, both.
 Disabling a user revokes its tokens. Only a signed-in session of the admin can create or revoke a token, never a token.
-Writes through MCP add `via: "mcp"` and the token id to the audit entry. `upload_media`
-downloads a URL only from public addresses on ports 80 and 443, and checks each redirect again. See
-[the security model of the MCP server](./mcp.md#security-model).
+Writes through MCP add `via: "mcp"` to the audit entry, with `tokenId` for a personal access
+token, or `grantId` and `clientId` for an OAuth token. `upload_media` downloads a URL only from
+public addresses, on the ports of `mcp.uploadPorts` (default: 80 and 443), and checks each
+redirect again. See [the security model of the MCP server](./mcp.md#security-model).
+
+## OAuth for MCP
+
+An MCP client can also get a token through OAuth 2.1 instead of a personal access token. OAuth
+is on when MCP is on. `mcp.oauth: false` (`GENGA_MCP_OAUTH=off` on the headless server) turns it
+off. See [the design note](./mcp-oauth.md).
+
+- Access tokens (`ggo_…`) last one hour. Refresh tokens (`ggr_…`) last 30 days and rotate at each
+  use. A refresh token used twice, after a grace of 30 seconds, revokes its grant. The database
+  stores the SHA-256 of codes, tokens and client secrets only.
+- PKCE with `S256` is required. An authorization code lasts 5 minutes and works once. A code used
+  twice revokes the grant of its first use.
+- Dynamic client registration is open, as the MCP specification asks. A registration gives no
+  access: a signed-in user must approve the client on the consent page. Each address can register
+  30 clients per hour, and a registered client that no user approved goes away after 24 hours.
+  The consent page shows where the browser goes after the consent, because any client can
+  register any name.
+- A grant is one consent of a user to a client. The user can revoke it in the admin, and an admin
+  who manages users can revoke the grants of all users. A token never has more rights than its scopes and the role
+  of its user, both.
+- The OAuth endpoints answer `Access-Control-Allow-Origin: *` (see [CSRF](#csrf)). No site can
+  frame the consent page.
 
 ## Audit log
 
@@ -150,9 +183,10 @@ them.
 
 ## Public API
 
-The [headless server](./headless-server.md) serves published content only. It limits each
-client address with a token bucket (`GENGA_RATE_LIMIT` per minute) and sends CORS headers
-only to `GENGA_CORS_ORIGINS`. Media files of the server send
+The public API (the `publicApi` option, on by default on the headless server) serves published
+content only. It limits each client address with a token bucket (`publicApi.rateLimit` per minute,
+default 300; `GENGA_RATE_LIMIT` on the headless server) and sends CORS headers only to
+`publicApi.corsOrigins` (`GENGA_CORS_ORIGINS`). Media files of the server send
 `Cross-Origin-Resource-Policy: cross-origin`, so that other origins can show them.
 
 ## Webhooks

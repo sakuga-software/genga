@@ -1,8 +1,15 @@
 # Architecture
 
-Genga (原画, the key drawings of an animation) is a content system that lives inside a
-React Router app (v7 or v8). It gives the app an admin, access control, versions, a media library
-and a live editor of the app's own React components.
+Genga (原画, the key drawings of an animation) is a content system for JavaScript sites. It gives
+the site an admin, access control, versions, a media library and a live editor of the site's own
+components. It runs in two modes:
+
+- **Embedded.** Genga runs in the process of the site: a React Router, Next.js or Node app calls
+  `createGenga()` and routes `<adminPath>/*` and the media to `genga.handle(request)`.
+- **Remote.** The [headless server](./headless-server.md) runs Genga. The site reads the public API
+  over HTTP with `genga/remote`, for example from Astro, Nuxt or SvelteKit.
+
+The [framework adapters](./adapters.md) package both modes for each framework.
 
 ## Goals
 
@@ -22,8 +29,8 @@ and a live editor of the app's own React components.
 
 ## Non-goals for v1
 
-Localization, scheduled publication, GraphQL, plugins, multi-tenant, real-time co-editing,
-relation fields, nested blocks, video, an S3 adapter (the interface exists).
+Localization of the content, GraphQL, plugins, multi-tenant, real-time co-editing, nested blocks,
+video. Scheduled publication, relation fields and the S3 adapter shipped in 0.3.
 
 ## Package layout
 
@@ -35,19 +42,32 @@ packages/genga
     fields/            field builders -> zod schema, default values, tolerant reads
     access.ts          roles, can(user, action, collection, doc?)
     rich-text.ts       TipTap JSON schema, sanitizer, URL rule
-    populate.ts        resolves media ids to media objects
+    populate.ts        resolves media and relation ids to objects
+    source.ts          the content source contract, shared by the embedded and the remote source
+    events.ts          publish event types; webhooks.ts signs and verifies them
+    i18n/              message catalogs of the admin and the server (English, French)
     server/            entry "genga/server": createGenga()
+      handle.ts        genga.handle(request): the one Fetch handler
+      admin-app.ts     serves the prebuilt admin app and its HTML shell
+      api.ts           admin API under <adminPath>/api/*
       auth.ts          scrypt password hash, sessions, setup and invite tokens
       documents.ts     create, saveDraft, publish, unpublish, restore, list, delete
-      published.ts     findPublished, list, sitemap, loadForRoute (preview aware)
+      published.ts     findPublished, list, sitemap (preview aware)
+      relations.ts     relation fields: targets, checks, population
+      schedules.ts     scheduled publish and unpublish
+      events.ts        outbox of publish events, listeners and webhook delivery
       media.ts         upload, sizes with sharp, serve, delete
       storage/         StorageAdapter interface, local and S3 adapters
-      admin.ts         loaders and actions of the admin routes
-      api.ts           JSON API under /admin/api/*
-    admin/             entry "genga/admin": route components of the admin
+      public-api.ts    public read API under /api/v1
+      mcp.ts           MCP endpoint; api-tokens.ts and oauth.ts authenticate it
+      admin.ts         loaders and actions of the deprecated admin route modules
+    remote/            entry "genga/remote": the content source over the public API
+    admin/             the admin app
+      app/             the single-page app: data router, routes, loaders
       shell/           app shell (sidebar, top bar, command palette)
       ui/              own components: split pane, segmented control, KPI, empty state
       editor/          document editor, field inputs, rich text editor, preview pane
+      index.ts         entry "genga/admin": the deprecated route modules
       admin.css        compiled to dist/admin.css with Tailwind v4 at build time
     render/            entry "genga/render": RenderBlocks, RichText, usePreviewData
     client/            entry "genga/client": the same renderers, the preview bridge, apiRequest
@@ -56,13 +76,18 @@ packages/genga
     public-data.ts     the public API shape: absolute media URLs, rich text HTML
   migrations/          plain .mjs migrations and their runner (shipped as is)
   bin/genga-migrate.mjs
+packages/react         @genga-cms/react: blocks, rich text and the live preview for React
+packages/react-router  @genga-cms/react-router: one resource route, loadPage
+packages/next          @genga-cms/next: embedded and remote modes for the App Router
+packages/node          @genga-cms/node: toNodeListener for node:http and Express
+packages/astro, nuxt, sveltekit   adapters of the remote mode
+apps/server            the headless server (Docker image)
 ```
 
-The app owns the config: its collections, its blocks (React components of the site) and
-its access overrides. The app mounts the admin route modules under `/admin/*` (or the
-`adminPath` option). `genga.handle(request)` answers the admin API under `/admin/api/*`, the
-media under `/media/*` (the `mediaPath` option), and when they are on, the public API and the
-MCP endpoint. See
+The app owns the config: its collections, its blocks (components of the site) and its access
+overrides. `genga.handle(request)` serves the admin app under `/admin/*` (the `adminPath`
+option), its API under `/admin/api/*`, the media under `/media/*` (the `mediaPath` option), and
+when they are on, the public API and the MCP endpoint. See
 [examples/react-router](../examples/react-router) for a complete app.
 
 ## Data model (Postgres)
@@ -72,7 +97,7 @@ Reads tolerate old JSONB: unknown keys are ignored, missing keys take their defa
 
 - `genga_users(id, email, name, password_hash, role, created_at, disabled_at)`
 - `genga_sessions(id, user_id, token_hash, expires_at, refreshed_at, created_at, user_agent)`
-- `genga_documents(id, collection, slug, draft, draft_rev, published_version_id, published_at, created_by, deleted_at, …)`,
+- `genga_documents(id, collection, slug, draft, draft_rev, published_version_id, published_at, first_published_at, created_by, deleted_at, …)`,
   unique `(collection, slug)` among the rows that are not deleted
 - `genga_versions(id, document_id, data, created_at, created_by, kind, note)`
 - `genga_media(id, key, filename, mime, size, width, height, alt, sizes, lqip, created_at, created_by)`
@@ -81,6 +106,14 @@ Reads tolerate old JSONB: unknown keys are ignored, missing keys take their defa
 - `genga_audit(id, at, user_id, action, collection, document_id, detail)`
 - `genga_api_tokens(id, user_id, name, token_hash, scopes, created_at, last_used_at, expires_at, revoked_at)`:
   personal access tokens of the [MCP endpoint](./mcp.md) (hashed)
+- `genga_events(seq, id, type, at, event)`: the outbox of [publish events](./events.md), kept 8 days
+- `genga_webhook_deliveries(event_seq, url, attempts, next_attempt_at, delivered_at, failed_at, last_status, last_error)`:
+  one row per event and webhook URL, with the retry state
+- `genga_schedules(document_id, action, run_at, created_by, created_at, failed_at, last_error, attempts)`:
+  scheduled publish and unpublish, one row per document and action
+- `genga_oauth_clients`, `genga_oauth_grants`, `genga_oauth_codes`, `genga_oauth_tokens`: OAuth 2.1
+  of the [MCP endpoint](./mcp-oauth.md). The database keeps the sha256 of codes, tokens and secrets only.
+- `genga_media_file_deletes`: a sequence that counts the file deletes of the media (see [media](#media))
 
 `findPublished(collection, slug)` reads the version that `published_version_id` points to.
 The site never reads `draft` outside preview mode.
@@ -95,12 +128,13 @@ Roles: `admin`, `editor`, `author`. Actions: `read`, `create`, `update`, `publis
 `media.upload`, `media.delete`, `users.manage`. A collection can override the matrix.
 An `author` updates only the documents it created (checked in SQL) and cannot publish.
 
-Every admin loader and action calls `requireUser`, then `can`. See [security](./security.md).
+The services of the server (documents, media, users, tokens) call `can` for each operation, so the
+admin API, MCP and the deprecated route modules share the same checks. See [security](./security.md).
 
 ## Fields
 
 `text`, `textarea`, `slug` (from another field), `number`, `boolean`, `select`, `date`,
-`url`, `tags`, `media`, `richText`, `array`, `blocks`, `group`. See
+`url`, `tags`, `media`, `relation`, `richText`, `array`, `blocks`, `group`. See
 [configuration](./configuration.md).
 
 ## Versions and slugs
@@ -147,7 +181,9 @@ Publish and unpublish invalidate it. It serves stale data if the database fails.
 The change also sends `NOTIFY genga_cache` at commit. Each process listens on a dedicated
 connection and clears the collections it receives, so the other replicas do not serve old
 content. When that connection comes back after a cut, the process clears its whole cache. The browser
-gets `Cache-Control: public, max-age=0, must-revalidate` with an `ETag` from the version id.
+gets `Cache-Control: public, max-age=0, must-revalidate` with an `ETag` made of the version id and
+a hash of the populated data, so a change of a linked media item changes it too. The public API
+sends an `ETag` from the sha256 of the response body.
 
 ## Operations
 
