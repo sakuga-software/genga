@@ -43,7 +43,10 @@ export const gengaConfig = defineConfig({
 - `titleField` names a field of the collection.
 - Each block type is unique.
 
-The slugs `admin`, `media` and `api` are reserved.
+A slug is reserved when its path is under a path that `genga.handle` serves before your site: the
+admin path, the media path, `/api/v1` when the public API is on, the MCP path and `/.well-known`.
+With `adminPath: '/cms'` and `path: (slug) => '/' + slug`, the slug `cms` is reserved. Under
+`path: (slug) => '/blog/' + slug`, the slug `admin` is free.
 
 ### A preview on another origin
 

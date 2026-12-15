@@ -1,6 +1,7 @@
 import type { Sql, TransactionSql } from 'postgres';
 import { can, isOwnOnly, type DocumentAction } from '../access';
-import { contentCollections, globalCollection, globalNameOf, RESERVED_SLUGS, type CollectionConfig } from '../config';
+import { contentCollections, globalCollection, globalNameOf, type CollectionConfig } from '../config';
+import { isUnderPath } from '../paths';
 import { checkFields, defaultValues, SLUG_PATTERN, tolerantRead, type ValidationIssue } from '../fields/schema';
 import { collectImageMediaRefs, collectMediaIds, collectRelationIds } from '../populate';
 import { slugify } from '../slugify';
@@ -187,10 +188,16 @@ export function createDocuments(ctx: GengaContext) {
     return rows[0];
   }
 
-  function checkSlug(value: unknown): string {
+  /** True when the path of `slug` is under a path that `genga.handle` serves before the site. */
+  function isReservedSlug(collection: CollectionConfig, slug: string): boolean {
+    const path = collection.path(slug).toLowerCase();
+    return ctx.reservedPaths.some((reserved) => isUnderPath(path, reserved.toLowerCase()));
+  }
+
+  function checkSlug(collection: CollectionConfig, value: unknown): string {
     const slug = typeof value === 'string' ? value.trim() : '';
     if (!SLUG_PATTERN.test(slug)) throw badRequest(text('slugInvalid'));
-    if (RESERVED_SLUGS.has(slug)) throw badRequest(text('slugReserved', { slug }));
+    if (isReservedSlug(collection, slug)) throw badRequest(text('slugReserved', { slug }));
     return slug;
   }
 
@@ -391,7 +398,8 @@ export function createDocuments(ctx: GengaContext) {
   }
 
   async function uniqueSlug(collectionName: string, base: string): Promise<string> {
-    const root = RESERVED_SLUGS.has(base) || !base ? `${base || 'document'}-1` : base;
+    const collection = ctx.config.collections[collectionName];
+    const root = !base || isReservedSlug(collection, base) ? `${base || 'document'}-1` : base;
     for (let attempt = 0; attempt < 50; attempt += 1) {
       const candidate = attempt === 0 ? root : `${root}-${attempt + 1}`;
       const [taken] = await sql`
@@ -509,7 +517,7 @@ export function createDocuments(ctx: GengaContext) {
       let slugError: LocalText | null = null;
       const wanted = typeof data.slug === 'string' ? data.slug.trim() : '';
       if (!row.first_published_at && wanted && wanted !== row.slug) {
-        if (RESERVED_SLUGS.has(wanted)) {
+        if (isReservedSlug(collection, wanted)) {
           slugError = text('slugReserved', { slug: wanted });
         } else {
           try {
@@ -567,7 +575,7 @@ export function createDocuments(ctx: GengaContext) {
       // A draft saved before this check can hold a PDF in an image field.
       const notImages = await imageIssues(tx, collection, checked.data);
       if (notImages.length) throw new GengaError(422, 'invalid', text('fixFieldsBeforePublish'), notImages);
-      const slug = checkSlug(checked.data.slug || row.slug);
+      const slug = checkSlug(collection, checked.data.slug || row.slug);
       // FOR SHARE makes a concurrent media delete wait for this publish, then see the new reference.
       const mediaIds = [...new Set(collectMediaIds(collection.fields, checked.data, ctx.blocks).filter(isUuid))];
       if (mediaIds.length) {

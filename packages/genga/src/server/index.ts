@@ -167,6 +167,17 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
   const events = createEventBus(sql, log, webhooks, options.webhookDelivery);
   const siteOrigin = originOf(options.siteUrl);
   const allowedOrigins = [...new Set([...(options.allowedOrigins ?? []), ...(siteOrigin ? [siteOrigin] : [])])];
+  const adminPath = normalizeAdminPath(options.adminPath ?? process.env.GENGA_ADMIN_PATH);
+  const mediaPath = normalizeBasePath(options.mediaPath, DEFAULT_MEDIA_PATH, 'media path');
+  const publicApiOptions = publicApiOptionsOf(options.publicApi);
+  const mcpOptions = options.mcp || null;
+  const mcpPath = mcpOptions ? normalizeBasePath(mcpOptions.path, '/mcp', 'MCP path') : null;
+  checkPathCollisions({
+    'admin path': adminPath,
+    'media path': mediaPath,
+    'public API path': publicApiOptions ? PUBLIC_API_PATH : null,
+    'MCP path': mcpPath,
+  });
   const ctx: GengaContext = {
     sql,
     config: withGlobals(config),
@@ -176,9 +187,12 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     events,
     log,
     siteUrl: options.siteUrl.replace(/\/+$/, ''),
-    adminPath: normalizeAdminPath(options.adminPath ?? process.env.GENGA_ADMIN_PATH),
+    adminPath,
     adminLocale: normalizeLocale(options.adminLocale ?? process.env.GENGA_ADMIN_LOCALE, 'admin locale'),
-    mediaPath: normalizeBasePath(options.mediaPath, DEFAULT_MEDIA_PATH, 'media path'),
+    mediaPath,
+    reservedPaths: [adminPath, mediaPath, publicApiOptions ? PUBLIC_API_PATH : null, mcpPath, '/.well-known'].filter(
+      (path): path is string => path !== null,
+    ),
     siteLink: options.siteLink === undefined ? '/' : options.siteLink,
     allowedOrigins,
     secureCookies: options.secureCookies ?? process.env.NODE_ENV === 'production',
@@ -190,15 +204,6 @@ export function createGenga(config: GengaConfig, options: GengaOptions) {
     mediaResourcePolicy: options.mediaResourcePolicy ?? 'same-origin',
   };
   checkPreviewConfig(ctx);
-  const publicApiOptions = publicApiOptionsOf(options.publicApi);
-  const mcpOptions = options.mcp || null;
-  const mcpPath = mcpOptions ? normalizeBasePath(mcpOptions.path, '/mcp', 'MCP path') : null;
-  checkPathCollisions({
-    'admin path': ctx.adminPath,
-    'media path': ctx.mediaPath,
-    'public API path': publicApiOptions ? PUBLIC_API_PATH : null,
-    'MCP path': mcpPath,
-  });
   const auth = createAuth(ctx);
   const documents = createDocuments(ctx);
   const media = createMedia(ctx);
