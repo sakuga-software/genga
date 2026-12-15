@@ -350,6 +350,7 @@ export function createDocuments(ctx: GengaContext) {
       preview: previewTarget(ctx, row.collection, row),
       media: Object.fromEntries(media),
       related,
+      canUpdate: can(user, 'update', collection.access, { createdBy: row.created_by }),
       canPublish: can(user, 'publish', collection.access, { createdBy: row.created_by }),
       canDelete:
         globalNameOf(row.collection) === null && can(user, 'delete', collection.access, { createdBy: row.created_by }),

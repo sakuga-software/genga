@@ -121,6 +121,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     initialStatus: doc.status,
     initialSlug: doc.slug,
     initialPreviewPath: doc.previewPath,
+    readOnly: !doc.canUpdate,
   });
 
   const rememberMedia = useCallback((item: MediaObject) => {
@@ -143,7 +144,7 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
     errors: draft.fieldErrors,
     selectedBlockId,
     selectBlock,
-    readOnly: false,
+    readOnly: !doc.canUpdate,
   };
 
   const [preview, setPreview] = useState<PreviewTarget | null>(doc.preview);
@@ -330,7 +331,11 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
             <h1 className="genga-display truncate text-xl font-semibold">{title}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-3">
               <StatusChip status={draft.status} />
-              <SaveIndicator state={draft.saveState} savedAt={draft.savedAt} />
+              {doc.canUpdate ? (
+                <SaveIndicator state={draft.saveState} savedAt={draft.savedAt} />
+              ) : (
+                <span className="text-xs text-[var(--muted)]">{t('readOnly')}</span>
+              )}
               <ScheduleSummary schedule={doc.schedule} />
             </div>
           </div>
@@ -449,23 +454,26 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
                           draft.change({ ...draft.data, slug: value.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
                         }}
                         isRequired
+                        isReadOnly={!doc.canUpdate}
                         isInvalid={Boolean(draft.slugError || draft.fieldErrors.slug)}
                         fullWidth
                       >
                         <Label>{field.label ?? t('slug')}</Label>
                         <div className="flex gap-2">
                           <Input className="genga-mono flex-1" />
-                          <Button
-                            isIconOnly
-                            variant="secondary"
-                            aria-label={t('generateSlug')}
-                            onPress={() => {
-                              setSlugTouched(true);
-                              draft.change({ ...draft.data, slug: slugify(title) });
-                            }}
-                          >
-                            <Wand2 aria-hidden className="size-4" />
-                          </Button>
+                          {doc.canUpdate && (
+                            <Button
+                              isIconOnly
+                              variant="secondary"
+                              aria-label={t('generateSlug')}
+                              onPress={() => {
+                                setSlugTouched(true);
+                                draft.change({ ...draft.data, slug: slugify(title) });
+                              }}
+                            >
+                              <Wand2 aria-hidden className="size-4" />
+                            </Button>
+                          )}
                         </div>
                         <Description>
                           {slugPending
@@ -496,8 +504,8 @@ function DocumentEditor({ loaded }: { loaded: DocumentPageData }) {
         isOpen={versionsOpen}
         onOpenChange={setVersionsOpen}
         versions={versions}
-        onRestore={restore}
-        onSaveVersion={saveVersion}
+        onRestore={doc.canUpdate ? restore : null}
+        onSaveVersion={doc.canUpdate ? saveVersion : null}
       />
 
       <AlertDialog.Backdrop

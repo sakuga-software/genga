@@ -57,6 +57,8 @@ export type AdminDocument = DocumentSummary & {
   media: Record<string, MediaObject>;
   /** The published targets of the relation fields of the draft, by `<collection>\u0000<id>`. */
   related: Record<string, RelatedDocument>;
+  /** False: the editor shows the document read-only, with no autosave. */
+  canUpdate: boolean;
   canPublish: boolean;
   canDelete: boolean;
   schedule: DocumentSchedule;
