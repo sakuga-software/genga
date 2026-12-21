@@ -52,7 +52,7 @@
   },
   "devDependencies": {
     "@sveltejs/kit": "^3.5.2",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "genga": "workspace:*",
     "svelte": "^5.59.2",
     "tsdown": "^0.23.7",

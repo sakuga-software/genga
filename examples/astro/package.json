@@ -18,7 +18,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "postgres": "^4.1.1",
     "typescript": "^6.0.3"
   }

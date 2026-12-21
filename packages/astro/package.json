@@ -51,7 +51,7 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "astro": "^7.4.14",
     "genga": "workspace:*",
     "tsdown": "^0.23.7",
