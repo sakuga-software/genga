@@ -354,8 +354,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/genga
       isbot:
-        specifier: ^5.2.4
-        version: 5.2.4
+        specifier: ^5.2.6
+        version: 5.2.6
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -5517,8 +5517,8 @@ packages:
   isarray@1.0.0:
     resolution: {integrity: sha512-VLghIWNM6ELQzo7zwmcg0NmTVyWKYjvIeM83yjp0wRDTmUnrM678fQbcKBo6n2CJEF0szoG//ytg+TKla89ALQ==}
 
-  isbot@5.2.4:
-    resolution: {integrity: sha512-qFPSy82nnxEUrHdKpIQPVpYwsGJqL/+VGWYVYP5c8XMOyRRPDVb1C5ZMwmKs3nB4Evsw/ux0WqHBkf2UUawC1A==}
+  isbot@5.2.6:
+    resolution: {integrity: sha512-o2QvNgpEkbUBUiFaQ0rJyFV4ZArNNFalAFqbK0fKMLAs4icBnDYZQGpwF1jg4IkwlTE6DVcFSJBg9SnXS4fNWw==}
     engines: {node: '>=18'}
 
   isexe@2.0.0:
@@ -10040,7 +10040,7 @@ snapshots:
       dedent: 1.7.2
       es-module-lexer: 2.3.2
       exit-hook: 5.1.0
-      isbot: 5.2.4
+      isbot: 5.2.6
       jsesc: 3.1.0
       lodash: 4.18.1
       p-map: 7.1.1
@@ -12922,7 +12922,7 @@ snapshots:
 
   isarray@1.0.0: {}
 
-  isbot@5.2.4: {}
+  isbot@5.2.6: {}
 
   isexe@2.0.0: {}
 
