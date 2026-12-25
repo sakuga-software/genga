@@ -19,7 +19,7 @@
   "devDependencies": {
     "@genga-cms/node": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "genga": "workspace:*",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
