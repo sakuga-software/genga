@@ -1,5 +1,33 @@
 # genga
 
+## 0.6.0
+
+### Minor Changes
+
+- [#88](https://github.com/sakuga-software/genga/pull/88) [`06ee6ca`](https://github.com/sakuga-software/genga/commit/06ee6ca7c3199984fa6059fdbb5355a5a9b96c4d) - Add globals: single documents without a slug or a URL, for the settings of a site. Declare them in `globals` of the config, edit them under **Site** in the admin, and read them with `getGlobal(name)` in both modes or with `GET /api/v1/globals/{name}`. A publish gives a `global.published` event with the tag `genga:g:<name>`; `globalTagsFor(name)` gives the tags of the read. Events now have a `global` field, `null` for document and media events.
+
+- [#96](https://github.com/sakuga-software/genga/pull/96) [`1ec85e1`](https://github.com/sakuga-software/genga/commit/1ec85e19be4cbc88d8461e49ec69929af61f2848) - Media: each uploaded image gets `lqip`, a blurred preview 16 pixels wide as a WebP data URI of less than 1 KB, to show while the image loads. It travels with every media object: populated fields, `getDocument`, the public API, the remote source and MCP. It is `null` for other files and animated GIFs. Migration `0009_media_lqip` adds the column; `await genga.media.backfillLqip()` computes it for the images of before, from their stored files.
+
+### Patch Changes
+
+- [#86](https://github.com/sakuga-software/genga/pull/86) [`cd78365`](https://github.com/sakuga-software/genga/commit/cd7836594ba09652b6a1a73a5ba4677c433ceca0) - Admin: after "Load more", the focus moves to the new item only if the user has not moved it elsewhere in the meantime, for example by closing the media picker.
+
+- [#87](https://github.com/sakuga-software/genga/pull/87) [`e04ce17`](https://github.com/sakuga-software/genga/commit/e04ce17cf5ed74b129b26b4be7a0048f771c903a) - The README and the description on npm match Genga 0.5 (GNG-51): `react-router` is an optional peer dependency, `genga/admin` and `genga/admin.css` are deprecated, and Genga runs in React Router, Next.js and Node apps, or as a headless server. The README of `@genga-cms/next` says that `onEvent` must be idempotent: `webhookRoute` remembers the handled ids in one instance only.
+
+- [#91](https://github.com/sakuga-software/genga/pull/91) [`82aa0a0`](https://github.com/sakuga-software/genga/commit/82aa0a05f32e5f5af4545de10a9d7ced93c2e170) - The editor shows a document read-only when the user cannot update it: no autosave, no restore, no new version. The document of the admin API has `canUpdate`. The rich text toolbar has an H4 button.
+
+- [#89](https://github.com/sakuga-software/genga/pull/89) [`b775e3e`](https://github.com/sakuga-software/genga/commit/b775e3e1f87a62f839a630c984b3d18a94db0943) - Fix two uploads of the same file at once with the local storage: they used one temporary file, and one upload failed with ENOENT.
+
+- [#93](https://github.com/sakuga-software/genga/pull/93) [`38cbd81`](https://github.com/sakuga-software/genga/commit/38cbd81acacac7eaa44be7dd067e1a2c437acd32) - `usePreviewData` keeps the preview token: it takes it from the address bar and keeps each fresh token of the editor, so `previewToken(doc.id)` stays valid after 10 minutes. It also takes `onToken`. In the preview frame, a click in a block selects the block, but buttons and other controls of the block keep their click; only a link does not navigate. New export `connectDocumentPreview` in `genga/preview`.
+
+- [#94](https://github.com/sakuga-software/genga/pull/94) [`4e3d9a3`](https://github.com/sakuga-software/genga/commit/4e3d9a3e9b6e4f6dc4d991f55f6de7fef8cafdf5) - Each hour, the server deletes the expired sessions and OAuth tokens, the setup and invitation links 30 days after their use or expiry, the expired OAuth codes and the revoked OAuth grants after 30 days. The security page documents the retention of each table.
+
+- [#92](https://github.com/sakuga-software/genga/pull/92) [`666b246`](https://github.com/sakuga-software/genga/commit/666b246ab4d30c864e6b2a5102fc8fe4da9b0eb0) - `createRemoteSource` refuses a `url` that is not an http origin (a path such as `/cms` was dropped in silence), stops a read after `timeout` milliseconds (default 10000), and turns network failures, timeouts and answers that are not JSON into a `GengaSourceError` (502 or 504).
+
+- [#95](https://github.com/sakuga-software/genga/pull/95) [`361c779`](https://github.com/sakuga-software/genga/commit/361c77947a94fda9552c93b2f1863b154b93dd93) - A slug is reserved when its path is under a path that `genga.handle` serves: the admin path, the media path, `/api/v1`, the MCP path and `/.well-known`. With `adminPath: '/cms'`, a root page can no longer take the slug `cms`; under `/blog/`, the slug `admin` is now free. `RESERVED_SLUGS` is deprecated.
+
+- [#90](https://github.com/sakuga-software/genga/pull/90) [`991edc8`](https://github.com/sakuga-software/genga/commit/991edc803536530957d9bd85ead7ab020d4240f4) - A setup link stays valid after a restart or on another replica: each start adds a link and removes only the expired ones. The first admin ends every setup link. `auth.userCount()` becomes `auth.activeAdminCount()`; the old name stays as a deprecated alias.
+
 ## 0.5.0
 
 ### Minor Changes
