@@ -1,5 +1,13 @@
 # @genga-cms/react
 
+## 0.6.0
+
+### Patch Changes
+
+- [#93](https://github.com/sakuga-software/genga/pull/93) [`38cbd81`](https://github.com/sakuga-software/genga/commit/38cbd81acacac7eaa44be7dd067e1a2c437acd32) - `usePreviewData` keeps the preview token: it takes it from the address bar and keeps each fresh token of the editor, so `previewToken(doc.id)` stays valid after 10 minutes. It also takes `onToken`. In the preview frame, a click in a block selects the block, but buttons and other controls of the block keep their click; only a link does not navigate. New export `connectDocumentPreview` in `genga/preview`.
+- Updated dependencies [[`cd78365`](https://github.com/sakuga-software/genga/commit/cd7836594ba09652b6a1a73a5ba4677c433ceca0), [`e04ce17`](https://github.com/sakuga-software/genga/commit/e04ce17cf5ed74b129b26b4be7a0048f771c903a), [`82aa0a0`](https://github.com/sakuga-software/genga/commit/82aa0a05f32e5f5af4545de10a9d7ced93c2e170), [`06ee6ca`](https://github.com/sakuga-software/genga/commit/06ee6ca7c3199984fa6059fdbb5355a5a9b96c4d), [`b775e3e`](https://github.com/sakuga-software/genga/commit/b775e3e1f87a62f839a630c984b3d18a94db0943), [`1ec85e1`](https://github.com/sakuga-software/genga/commit/1ec85e19be4cbc88d8461e49ec69929af61f2848), [`38cbd81`](https://github.com/sakuga-software/genga/commit/38cbd81acacac7eaa44be7dd067e1a2c437acd32), [`4e3d9a3`](https://github.com/sakuga-software/genga/commit/4e3d9a3e9b6e4f6dc4d991f55f6de7fef8cafdf5), [`666b246`](https://github.com/sakuga-software/genga/commit/666b246ab4d30c864e6b2a5102fc8fe4da9b0eb0), [`361c779`](https://github.com/sakuga-software/genga/commit/361c77947a94fda9552c93b2f1863b154b93dd93), [`991edc8`](https://github.com/sakuga-software/genga/commit/991edc803536530957d9bd85ead7ab020d4240f4)]:
+  - genga@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
